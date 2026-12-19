@@ -1,6 +1,7 @@
 package dev.wifivc.app.audio
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.speech.tts.TextToSpeech
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
@@ -37,10 +38,20 @@ class Speech @Inject constructor(@ApplicationContext private val context: Contex
         _available.value = voice != null
     }
 
+    /**
+     * Goes to the same ears as music. But the voice belongs to another app, and as
+     * music the whole group would hear it while the DJ records the other apps.
+     */
+    private val guidance = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+
     /** Returns false when the rider will not hear it. */
     fun say(text: String): Boolean {
         val engine = engine.takeIf { _available.value == true } ?: return false
-        engine.setAudioAttributes(router.view.value.path.attributes)
+        val path = router.view.value.path
+        engine.setAudioAttributes(if (path == SoundPath.Music) guidance else path.attributes)
         return engine.speak(text, TextToSpeech.QUEUE_ADD, null, text) == TextToSpeech.SUCCESS
     }
 
