@@ -43,10 +43,13 @@ struct Microphone {
 
 impl Microphone {
     fn active(&self) -> bool {
-        match self.settings.mode {
-            TalkMode::Hold => self.key_down,
-            TalkMode::Tap => self.tapped_at.is_some(),
-            TalkMode::Voice => true,
+        self.key_down || self.tapped_at.is_some() || self.settings.mode == TalkMode::Voice
+    }
+
+    fn tap(&mut self) {
+        self.tapped_at = match self.tapped_at {
+            Some(_) => None,
+            None => Some(Instant::now()),
         }
     }
 
@@ -175,18 +178,31 @@ impl Voice {
         }
         match mic.settings.mode {
             TalkMode::Hold => mic.key_down = down,
-            TalkMode::Tap if down => {
-                mic.tapped_at = match mic.tapped_at {
-                    Some(_) => None,
-                    None => Some(Instant::now()),
-                }
-            }
+            TalkMode::Tap if down => mic.tap(),
             TalkMode::Tap | TalkMode::Voice => {}
         }
         if !mic.active() && self.end_talk(&mut mic) {
             return Some(Notice::TalkStopped);
         }
         None
+    }
+
+    /// The button of the earwear only knows presses. So one press starts and the
+    /// next one stops, in every mode. Where the voice opens the microphone, it
+    /// mutes.
+    pub fn talk_button(&self) -> Option<Notice> {
+        let online = self.client.read().is_some();
+        let mut mic = self.mic.lock();
+        if mic.settings.mode == TalkMode::Voice {
+            let silent = mic.silenced();
+            drop(mic);
+            return self.set_silence(!silent, false);
+        }
+        if !online || mic.silenced() {
+            return Some(Notice::TalkRefused);
+        }
+        mic.tap();
+        (!mic.active() && self.end_talk(&mut mic)).then_some(Notice::TalkStopped)
     }
 
     pub fn set_silence(&self, muted: bool, deafened: bool) -> Option<Notice> {

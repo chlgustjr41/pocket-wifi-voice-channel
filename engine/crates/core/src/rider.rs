@@ -239,7 +239,9 @@ impl RiderHub {
             ServerEvent::Range { name, change } => return core.rider_alert(&name, change),
             ServerEvent::HubMoved { url, id, .. } => match marker::local_url(&url) {
                 Some(url) => {
-                    let pin = self.id.lock().as_ref().and_then(|id| core.pins.get(id));
+                    // Only to the very hub that the old one names.
+                    let own = self.id.lock().clone().filter(|_| id.is_some());
+                    let pin = own.and_then(|own| core.pins.get(&own));
                     return core.use_hub(core.look_up_hub(url, id), pin);
                 }
                 None => return tracing::warn!("the hub wants to move to a strange address"),

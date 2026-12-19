@@ -351,6 +351,12 @@ async fn phones_talk_and_know_each_other() {
     let notices = mina.seen.notices.lock().clone();
     assert!(notices.contains(&Notice::TalkStarted) && notices.contains(&Notice::TalkStopped));
 
+    // The earwear button starts and stops, although the key must be held.
+    mina.engine.talk_button();
+    mina.until("the microphone", |s| s.mic_wanted).await;
+    mina.engine.talk_button();
+    mina.until("no microphone", |s| !s.mic_wanted).await;
+
     // Muted people cannot talk, and everybody sees it.
     mina.engine.set_silence(true, false);
     mina.engine.talk_key(true);

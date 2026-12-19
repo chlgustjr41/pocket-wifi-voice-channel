@@ -64,6 +64,13 @@ fn load_identity(folder: &Path) -> Result<Identity, RoomError> {
 }
 
 impl Engine {
+    fn talk_changed(&self, notice: Option<Notice>) {
+        match notice {
+            Some(notice) => self.core.notify(notice),
+            None => self.core.changed(),
+        }
+    }
+
     /// Runs work on the engine's own threads, whoever waits for it.
     async fn run<T: Send + 'static>(
         &self,
@@ -171,21 +178,19 @@ impl Engine {
         self.core.changed();
     }
 
-    /// The talk zone, a volume key or the earwear button. `Tap` mode reacts to
-    /// `down` only.
+    /// The talk zone or a volume key. `Tap` mode reacts to `down` only.
     pub fn talk_key(&self, down: bool) {
-        match self.core.voice.talk_key(down) {
-            Some(notice) => self.core.notify(notice),
-            None => self.core.changed(),
-        }
+        self.talk_changed(self.core.voice.talk_key(down));
+    }
+
+    /// The button of the earwear: one press starts, the next one stops.
+    pub fn talk_button(&self) {
+        self.talk_changed(self.core.voice.talk_button());
     }
 
     /// Deafened people are muted too.
     pub fn set_silence(&self, muted: bool, deafened: bool) {
-        match self.core.voice.set_silence(muted || deafened, deafened) {
-            Some(notice) => self.core.notify(notice),
-            None => self.core.changed(),
-        }
+        self.talk_changed(self.core.voice.set_silence(muted || deafened, deafened));
     }
 
     /// Keeps the microphone on for the level meter in the settings.
