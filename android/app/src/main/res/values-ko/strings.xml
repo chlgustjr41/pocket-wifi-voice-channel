@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The notification -->
+    <string name="notification_channel">음성 채널</string>
+    <string name="status_connected">연결됨</string>
+    <string name="status_connecting">연결 중…</string>
+    <string name="status_lost">연결 끊김</string>
+    <string name="status_offline">오프라인</string>
+    <string name="status_weak">신호 약함</string>
+    <string name="status_muted">내 마이크 꺼짐</string>
+    <string name="action_play">재생</string>
+    <string name="action_pause">일시정지</string>
+    <string name="action_next">다음 곡</string>
+    <string name="action_mute">마이크 끄기</string>
+    <string name="action_unmute">마이크 켜기</string>
+    <string name="action_leave">나가기</string>
+
+    <!-- Spoken into the ear. Keep them short. -->
+    <string name="say_connected">연결됐어요</string>
+    <string name="say_reconnected">다시 연결됐어요</string>
+    <string name="say_connection_lost">연결이 끊겼어요</string>
+    <string name="say_signal_weak">신호가 약해요</string>
+    <string name="say_signal_edge">신호가 아주 약해요</string>
+    <string name="say_signal_good">신호가 좋아요</string>
+    <string name="say_rider_left">%1$s님이 범위를 벗어났어요</string>
+    <string name="say_rider_at_risk">%1$s님의 신호가 불안해요</string>
+    <string name="say_rider_back">%1$s님이 돌아왔어요</string>
+    <string name="say_talk_timed_out">말하기가 끝났어요</string>
+</resources>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The banner -->
+    <string name="status_failed">참여 불가</string>
+    <string name="status_edge">매우 약함</string>
+    <string name="status_silent">조용히</string>
+    <string name="no_host">호스트 없음</string>
+    <string name="signal_spoken">신호 %1$d dBm</string>
+    <string name="battery_spoken">배터리 %1$d퍼센트</string>
+
+    <!-- Riders -->
+    <string name="nobody_here">아직 다른 사람이 없어요</string>
+    <string name="rider_talking">말하는 중</string>
+    <string name="rider_at_risk">신호 불안</string>
+    <string name="rider_muted">마이크 꺼짐</string>
+    <string name="rider_here">연결됨</string>
+    <string name="rider_mumble">Mumble 앱</string>
+
+    <!-- Between the riders and the talk zone -->
+    <string name="lock">잠금</string>
+    <string name="menu">메뉴</string>
+    <string name="no_dj">DJ 없음</string>
+    <string name="choose_songs">곡 고르기</string>
+    <string name="music_on">음악 켜짐</string>
+    <string name="music_off">음악 꺼짐</string>
+    <string name="unlock">2초 동안 눌러 잠금 해제</string>
+
+    <!-- The talk zone -->
+    <string name="zone_join">참여하기</string>
+    <string name="zone_joining">연결 중…</string>
+    <string name="zone_joining_hint">자동으로 계속 시도해요.</string>
+    <string name="zone_trouble_hint">여기를 눌러 해결하기</string>
+    <string name="zone_allow_mic">마이크 허용하기</string>
+    <string name="reason_microphone">말할 때만 그룹에 들려요.</string>
+    <string name="zone_muted">마이크 꺼짐</string>
+    <string name="zone_muted_hint">누르면 켜져요</string>
+    <string name="zone_hold">누르고 말하기</string>
+    <string name="zone_tap">눌러서 말하기</string>
+    <string name="zone_stop_tap">누르면 끝나요</string>
+    <string name="zone_voice">그냥 말하세요</string>
+    <string name="zone_voice_hint">누르면 마이크가 꺼져요</string>
+    <string name="zone_talking">말하는 중</string>
+
+    <!-- The menu -->
+    <string name="silence_on">조용히 하기</string>
+    <string name="silence_off">다시 듣기</string>
+    <string name="music_title">음악</string>
+    <string name="chat_title">채팅</string>
+    <string name="riders_title">라이더</string>
+    <string name="host_title">호스트</string>
+    <string name="settings_title">설정</string>
+
+    <!-- Sound -->
+    <string name="sound_title">소리</string>
+    <string name="sound_earwear">이어웨어</string>
+    <string name="sound_earwear_hint">이어웨어로 말하고 들어요. 음악은 통화 음질이에요.</string>
+    <string name="sound_phone_mic">휴대폰 마이크, 좋은 음질</string>
+    <string name="sound_phone_mic_hint">음악이 가장 좋게 들려요. 휴대폰을 가슴 주머니에 넣어 주세요.</string>
+    <string name="sound_auto">자동</string>
+    <string name="sound_auto_hint">음질이 좋고, 말할 때만 이어웨어 마이크를 써요. 말을 시작할 때 조금 걸려요.</string>
+    <string name="sound_no_earwear">이어웨어가 없어요. 휴대폰에서 소리가 나요.</string>
+    <string name="sound_now">지금</string>
+    <string name="sound_you_hear">듣는 기기</string>
+    <string name="sound_microphone">말하는 기기</string>
+    <string name="sound_phone">이 휴대폰</string>
+    <string name="sound_quality">음질</string>
+    <string name="sound_quality_call">통화</string>
+    <string name="sound_quality_music">음악</string>
+</resources>

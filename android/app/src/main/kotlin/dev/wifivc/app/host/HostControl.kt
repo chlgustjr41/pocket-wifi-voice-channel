@@ -1,0 +1,115 @@
+package dev.wifivc.app.host
+
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.wifivc.app.core.AppResult
+import dev.wifivc.app.core.Problem
+import dev.wifivc.app.core.result
+import dev.wifivc.app.network.WifiLink
+import dev.wifivc.app.room.VoiceRoom
+import dev.wifivc.app.settings.AppSettings
+import dev.wifivc.app.settings.SecretStore
+import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.engine.HostSettings
+import dev.wifivc.engine.HostStatus
+import dev.wifivc.engine.HubLimits
+import dev.wifivc.engine.MusicSettings
+import dev.wifivc.engine.ScanResult
+import java.security.SecureRandom
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+sealed interface ScanState {
+    data object Idle : ScanState
+    data object Running : ScanState
+    data class Done(val result: ScanResult) : ScanState
+}
+
+/** Turns this phone into the host: the DJ and the web page for the group. */
+@Singleton
+class HostControl @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val room: VoiceRoom,
+    private val settings: SettingsStore,
+    private val secrets: SecretStore,
+    private val wifi: WifiLink,
+    private val folders: MusicFolders,
+) {
+    private val _status = MutableStateFlow<HostStatus?>(null)
+    private val _scan = MutableStateFlow<ScanState>(ScanState.Idle)
+
+    /** Null while this phone is not the host. */
+    val status: StateFlow<HostStatus?> = _status
+    val scan: StateFlow<ScanState> = _scan
+
+    suspend fun start(): AppResult<Unit> {
+        val address = wifi.state.value?.address ?: return AppResult.Failed(Problem.NoWifi)
+        val all = settings.change { if (it.host.pin.isEmpty()) it.copy(host = it.host.copy(pin = newPin())) else it }
+        val started = room.ask { startHost(engineSettings(all, address)) }
+        _status.value = room.engine.hostStatus()
+        if (started is AppResult.Done) scanMusic()
+        return started
+    }
+
+    /** With [movedTo], the web page of another phone, everybody goes there. */
+    suspend fun stop(movedTo: String?) {
+        room.ask { stopHost(movedTo) }
+        _status.value = null
+        _scan.value = ScanState.Idle
+    }
+
+    /** Takes over changed settings while the host mode runs. */
+    suspend fun applySettings() {
+        val address = wifi.state.value?.address ?: return
+        val changed = engineSettings(settings.now(), address)
+        result { room.engine.setHostSettings(changed) }
+    }
+
+    suspend fun scanMusic() {
+        _scan.value = ScanState.Running
+        val files = folders.files(settings.now().host.folders)
+        val scanned = room.ask { scanMusic(files) }
+        _scan.value = if (scanned is AppResult.Done) ScanState.Done(scanned.value) else ScanState.Idle
+        _status.value = room.engine.hostStatus()
+    }
+
+    /** Keeps the numbers of the host panel fresh. */
+    fun watch(scope: CoroutineScope) {
+        scope.launch {
+            while (true) {
+                _status.value = room.engine.hostStatus()
+                delay(REFRESH_MS)
+            }
+        }
+    }
+
+    private suspend fun engineSettings(all: AppSettings, address: String): HostSettings {
+        val server = all.server
+        val host = all.host
+        return HostSettings(
+            name = all.riderName,
+            pin = host.pin,
+            bind = address,
+            voiceAddress = server.host,
+            voicePort = server.port.toUShort(),
+            voicePassword = secrets.get(SecretStore.voice(server.id)),
+            shortUrl = SHORT_URL.takeIf { host.shortAddress },
+            appFile = context.applicationInfo.sourceDir.takeIf { host.offerApp },
+            limits = HubLimits(host.maxUploadMb.toUInt(), host.maxUploadsTotalMb.toUInt(), host.maxListeners.toUInt()),
+            music = MusicSettings(host.musicBitrate.toUInt(), host.duck, host.duckPercent.toUByte()),
+        )
+    }
+
+    companion object {
+        const val SHORT_URL = "http://slope.lan"
+        private const val REFRESH_MS = 2_000L
+
+        fun newPin(): String = "%04d".format(Locale.ROOT, SecureRandom().nextInt(10_000))
+    }
+}

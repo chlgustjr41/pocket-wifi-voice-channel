@@ -1,0 +1,301 @@
+package dev.wifivc.app.service
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.media.projection.MediaProjectionManager
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.PowerManager
+import androidx.core.app.ServiceCompat
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.lifecycleScope
+import dagger.hilt.android.AndroidEntryPoint
+import dev.wifivc.app.audio.Announcer
+import dev.wifivc.app.audio.AudioRouter
+import dev.wifivc.app.audio.CapturePump
+import dev.wifivc.app.audio.CuePlayer
+import dev.wifivc.app.audio.MicPump
+import dev.wifivc.app.audio.SoundPath
+import dev.wifivc.app.audio.SpeakerPump
+import dev.wifivc.app.audio.Speech
+import dev.wifivc.app.core.inLanguage
+import dev.wifivc.app.core.result
+import dev.wifivc.app.core.textLocale
+import dev.wifivc.app.host.HostControl
+import dev.wifivc.app.network.WifiLink
+import dev.wifivc.app.room.VoiceRoom
+import dev.wifivc.app.settings.AppSettings
+import dev.wifivc.app.settings.SecretStore
+import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.app.settings.levelToGain
+import dev.wifivc.engine.Notice
+import dev.wifivc.engine.PlayerAction
+import dev.wifivc.engine.ServerProfile
+import dev.wifivc.engine.SignalLimits
+import dev.wifivc.engine.TalkSettings
+import dev.wifivc.engine.model.MemberKind
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the voice channel alive while the screen is off. It runs from joining to
+ * leaving, and holds everything that costs battery only for that long.
+ */
+@AndroidEntryPoint
+class RoomService : LifecycleService() {
+    @Inject lateinit var room: VoiceRoom
+    @Inject lateinit var settings: SettingsStore
+    @Inject lateinit var secrets: SecretStore
+    @Inject lateinit var wifi: WifiLink
+    @Inject lateinit var router: AudioRouter
+    @Inject lateinit var cues: CuePlayer
+    @Inject lateinit var speech: Speech
+    @Inject lateinit var host: HostControl
+    @Inject lateinit var keys: TalkKeys
+
+    private val notification by lazy { RoomNotification(this) }
+    private val wakeLock by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wifivc:room") }
+    private val wifiLock by lazy {
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        getSystemService(WifiManager::class.java).createWifiLock(mode, "wifivc:room")
+    }
+    private var texts: Context = this
+    private var speaker: SpeakerPump? = null
+    private var microphone: MicPump? = null
+    private var capture: CapturePump? = null
+    private var running = false
+    private val mayRecord = MutableStateFlow(false)
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        when (intent?.action) {
+            JOIN -> join()
+            LEAVE -> leave()
+            MUTE -> room.engine.setSilence(muted = true, deafened = room.state.value.deafened)
+            UNMUTE -> room.engine.setSilence(muted = false, deafened = false)
+            PLAY -> play(PlayerAction.Play)
+            PAUSE -> play(PlayerAction.Pause)
+            NEXT -> play(PlayerAction.Next)
+            MICROPHONE -> if (running) useMicrophone()
+            CAPTURE -> startCapture(intent)
+            STOP_CAPTURE -> stopCapture()
+        }
+        if (!running) stopSelf()
+        // Android may not start a service with a microphone by itself.
+        return START_NOT_STICKY
+    }
+
+    private fun play(action: PlayerAction) {
+        result { room.engine.player(action) }
+    }
+
+    private fun join() {
+        useMicrophone()
+        if (!running) {
+            running = true
+            wakeLock.acquire()
+            wifiLock.acquire()
+            wifi.start()
+            router.start()
+            keys.open()
+            watch()
+        }
+        lifecycleScope.launch { connect() }
+    }
+
+    private suspend fun connect() {
+        val all = settings.now()
+        val server = all.server
+        val profile = ServerProfile(
+            host = server.host,
+            port = server.port.toUShort(),
+            name = all.riderName,
+            password = secrets.get(SecretStore.voice(server.id)),
+            adminPassword = secrets.get(SecretStore.admin(server.id)).ifEmpty { null },
+            fingerprint = server.fingerprint,
+        )
+        room.engine.connect(profile)
+    }
+
+    private fun watch() {
+        lifecycleScope.launch { settings.settings.collect(::useSettings) }
+        lifecycleScope.launch { room.notices.collect(::onNotice) }
+        lifecycleScope.launch {
+            val dj = room.state.map { state -> state.members.firstOrNull { it.kind == MemberKind.DJ }?.name }
+            combine(settings.settings, dj.distinctUntilChanged(), ::Pair).collect { (all, name) -> setVolumes(all, name) }
+        }
+        lifecycleScope.launch {
+            wifi.state.filterNotNull().distinctUntilChanged().collect { room.engine.networkAvailable() }
+        }
+        lifecycleScope.launch {
+            combine(settings.settings.map { it.audioMode }, room.state.map { it.micWanted }, ::Pair)
+                .distinctUntilChanged()
+                .collect { (mode, micWanted) -> router.set(mode, micWanted) }
+        }
+        lifecycleScope.launch {
+            router.view.map { it.path }.distinctUntilChanged().collect { path ->
+                speaker?.stop()
+                speaker = SpeakerPump(room.engine, path)
+            }
+        }
+        lifecycleScope.launch {
+            combine(router.view.map { it.path }, room.state.map { it.micWanted }, mayRecord) { path, wanted, allowed -> path to (wanted && allowed) }
+                .distinctUntilChanged()
+                .collect { (path, wanted) -> setMicrophone(if (wanted) path else null) }
+        }
+        lifecycleScope.launch {
+            // Only what the notification shows. The state itself changes many times a second.
+            room.state.distinctUntilChanged { old, new ->
+                old.link == new.link && old.signal == new.signal && old.muted == new.muted &&
+                    old.hub?.isMine == new.hub?.isMine && old.player?.status == new.player?.status &&
+                    old.player?.item?.id == new.player?.item?.id
+            }.collect { notification.show(it, texts) }
+        }
+        lifecycleScope.launch {
+            while (true) {
+                room.engine.report(wifi.batteryPercent()?.toUByte(), wifi.signal())
+                delay(REPORT_EVERY_MS)
+            }
+        }
+        host.watch(lifecycleScope)
+    }
+
+    private fun setMicrophone(path: SoundPath?) {
+        microphone?.stop()
+        microphone = path?.let { MicPump(room.engine, it) }
+    }
+
+    private fun useSettings(all: AppSettings) {
+        texts = inLanguage(all.language)
+        if (all.alerts.speech) speech.start(texts.textLocale) else speech.stop()
+        keys.set(all.talk)
+        val talk = all.talk
+        room.engine.setTalk(
+            TalkSettings(talk.mode, talk.thresholdDb.toFloat(), talk.holdMs.toUInt(), talk.tapLimitS.toUInt(), talk.bitrate.toUInt()),
+        )
+        room.engine.setSignalLimits(SignalLimits(all.alerts.weakDbm, all.alerts.edgeDbm, SIGNAL_MARGIN_DB))
+    }
+
+    private fun setVolumes(all: AppSettings, dj: String?) {
+        all.riderLevels.forEach { (name, level) -> room.engine.setVolume(name, levelToGain(level)) }
+        if (dj != null) room.engine.setVolume(dj, if (all.musicOn) levelToGain(all.musicLevel) else 0f)
+    }
+
+    private suspend fun onNotice(notice: Notice) {
+        val all = settings.now()
+        if (notice is Notice.NewServer) settings.changeServer(all.serverId) { it.copy(fingerprint = notice.fingerprint) }
+        Announcer(cues, speech).announce(notice, all.alerts, texts)
+    }
+
+    /** The rider can allow the microphone at any time, also after joining. */
+    private fun useMicrophone() {
+        mayRecord.value = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        showInStatusBar(capturing = capture != null)
+    }
+
+    /** Must come right after the start, or Android stops the app. */
+    private fun showInStatusBar(capturing: Boolean) {
+        var kind = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            kind = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            if (capturing) kind = kind or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mayRecord.value) kind = kind or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        }
+        ServiceCompat.startForeground(this, RoomNotification.ID, notification.build(room.state.value, texts), kind)
+    }
+
+    /** [intent] carries what Android gave us after the rider agreed to the recording. */
+    private fun startCapture(intent: Intent) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !running) return
+        val consent = IntentCompat.getParcelableExtra(intent, CONSENT, Intent::class.java) ?: return
+        showInStatusBar(capturing = true)
+        val projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, consent) ?: return
+        capture?.stop()
+        capture = CapturePump(room.engine, projection, onEnd = { lifecycleScope.launch { stopCapture() } })
+    }
+
+    private fun stopCapture() {
+        capture?.stop() ?: return
+        capture = null
+        if (running) showInStatusBar(capturing = false)
+    }
+
+    private var leaving: Job? = null
+
+    private fun leave() {
+        if (!running || leaving != null) return
+        leaving = lifecycleScope.launch {
+            stopCapture()
+            host.stop(movedTo = null)
+            room.engine.disconnect()
+            stopSelf()
+        }
+    }
+
+    override fun onDestroy() {
+        if (running) {
+            running = false
+            capture?.stop()
+            microphone?.stop()
+            speaker?.stop()
+            keys.close()
+            router.stop()
+            speech.stop()
+            wifi.stop()
+            wifiLock.release()
+            wakeLock.release()
+        }
+        super.onDestroy()
+    }
+
+    companion object {
+        const val JOIN = "join"
+        const val LEAVE = "leave"
+        const val MUTE = "mute"
+        const val UNMUTE = "unmute"
+        const val PLAY = "play"
+        const val PAUSE = "pause"
+        const val NEXT = "next"
+        private const val MICROPHONE = "microphone"
+        private const val CAPTURE = "capture"
+        private const val STOP_CAPTURE = "stopCapture"
+        private const val CONSENT = "consent"
+        private const val REPORT_EVERY_MS = 2_000L
+        private const val SIGNAL_MARGIN_DB = 4
+
+        fun intent(context: Context, action: String): Intent = Intent(context, RoomService::class.java).setAction(action)
+
+        /** Joins the voice channel, or joins again with new settings. */
+        fun join(context: Context) {
+            context.startForegroundService(intent(context, JOIN))
+        }
+
+        fun leave(context: Context) {
+            context.startService(intent(context, LEAVE))
+        }
+
+        fun microphoneAllowed(context: Context) {
+            context.startService(intent(context, MICROPHONE))
+        }
+
+        fun startCapture(context: Context, consent: Intent) {
+            context.startService(intent(context, CAPTURE).putExtra(CONSENT, consent))
+        }
+
+        fun stopCapture(context: Context) {
+            context.startService(intent(context, STOP_CAPTURE))
+        }
+    }
+}

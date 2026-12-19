@@ -1,0 +1,74 @@
+package dev.wifivc.app.audio
+
+import android.annotation.SuppressLint
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioRecord
+import android.media.projection.MediaProjection
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import androidx.annotation.RequiresApi
+import dev.wifivc.engine.Engine
+import dev.wifivc.engine.RoomException
+import kotlin.concurrent.thread
+
+/** Sends what another app plays to the DJ. Never our own voices. */
+@RequiresApi(Build.VERSION_CODES.Q)
+@SuppressLint("MissingPermission") // Android grants it together with the recording.
+class CapturePump(private val engine: Engine, private val projection: MediaProjection, private val onEnd: () -> Unit) {
+    @Volatile
+    private var running = true
+
+    private val callback = object : MediaProjection.Callback() {
+        /** The rider ended it in the status bar. */
+        override fun onStop() = onEnd()
+    }
+
+    private val worker = thread(name = "capture") {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+        projection.registerCallback(callback, Handler(Looper.getMainLooper()))
+        val others = AudioPlaybackCaptureConfiguration.Builder(projection)
+            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+            .addMatchingUsage(AudioAttributes.USAGE_GAME)
+            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+            .excludeUid(Process.myUid())
+            .build()
+        val format = AudioFormat.Builder()
+            .setSampleRate(SAMPLE_RATE)
+            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .build()
+        val record = AudioRecord.Builder()
+            .setAudioPlaybackCaptureConfig(others)
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(BUFFER_MS * BYTES_PER_10_MS / 10)
+            .build()
+        try {
+            engine.setCapture(true)
+            record.startRecording()
+            val sound = ByteArray(2 * BYTES_PER_10_MS)
+            while (running && record.read(sound, 0, sound.size) == sound.size) engine.pushCapture(sound)
+            engine.setCapture(false)
+        } catch (_: RoomException) {
+            // The host mode has ended, so there is nobody to send to.
+            onEnd()
+        } finally {
+            record.release()
+        }
+    }
+
+    fun stop() {
+        running = false
+        worker.join(STOP_MS)
+        projection.unregisterCallback(callback)
+        projection.stop()
+    }
+
+    private companion object {
+        const val BUFFER_MS = 200
+        const val STOP_MS = 500L
+    }
+}

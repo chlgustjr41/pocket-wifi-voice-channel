@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The banner -->
+    <string name="status_failed">Cannot join</string>
+    <string name="status_edge">Very weak</string>
+    <string name="status_silent">Silent</string>
+    <string name="no_host">No host</string>
+    <string name="signal_spoken">Signal %1$d dBm</string>
+    <string name="battery_spoken">Battery %1$d percent</string>
+
+    <!-- Riders -->
+    <string name="nobody_here">Nobody else is here yet</string>
+    <string name="rider_talking">Talking</string>
+    <string name="rider_at_risk">Out of range?</string>
+    <string name="rider_muted">Mic is off</string>
+    <string name="rider_here">Connected</string>
+    <string name="rider_mumble">Mumble app</string>
+
+    <!-- Between the riders and the talk zone -->
+    <string name="lock">Lock</string>
+    <string name="menu">Menu</string>
+    <string name="no_dj">No DJ</string>
+    <string name="choose_songs">Choose songs</string>
+    <string name="music_on">Music is on</string>
+    <string name="music_off">Music is off</string>
+    <string name="unlock">Hold 2 s to unlock</string>
+
+    <!-- The talk zone -->
+    <string name="zone_join">Join</string>
+    <string name="zone_joining">Joining…</string>
+    <string name="zone_joining_hint">This phone keeps trying by itself.</string>
+    <string name="zone_trouble_hint">Touch here to fix it</string>
+    <string name="zone_allow_mic">Allow the microphone</string>
+    <string name="reason_microphone">Your group hears you only while you talk.</string>
+    <string name="zone_muted">Mic is off</string>
+    <string name="zone_muted_hint">Touch to switch it on</string>
+    <string name="zone_hold">Hold to talk</string>
+    <string name="zone_tap">Touch to talk</string>
+    <string name="zone_stop_tap">Touch to stop</string>
+    <string name="zone_voice">Just talk</string>
+    <string name="zone_voice_hint">Touch to switch the mic off</string>
+    <string name="zone_talking">Talking</string>
+
+    <!-- The menu -->
+    <string name="silence_on">Silence</string>
+    <string name="silence_off">Hear again</string>
+    <string name="music_title">Music</string>
+    <string name="chat_title">Chat</string>
+    <string name="riders_title">Riders</string>
+    <string name="host_title">Host</string>
+    <string name="settings_title">Settings</string>
+
+    <!-- Sound -->
+    <string name="sound_title">Sound</string>
+    <string name="sound_earwear">Earwear</string>
+    <string name="sound_earwear_hint">Talk and listen with the earwear. Music sounds like a phone call.</string>
+    <string name="sound_phone_mic">Phone mic, good sound</string>
+    <string name="sound_phone_mic_hint">Music sounds best. Keep the phone in a chest pocket.</string>
+    <string name="sound_auto">Automatic</string>
+    <string name="sound_auto_hint">Good sound, and the mic of the earwear while you talk. Starting to talk takes a moment.</string>
+    <string name="sound_no_earwear">No earwear found. The phone itself plays the sound.</string>
+    <string name="sound_now">Right now</string>
+    <string name="sound_you_hear">You hear with</string>
+    <string name="sound_microphone">You talk into</string>
+    <string name="sound_phone">This phone</string>
+    <string name="sound_quality">Quality</string>
+    <string name="sound_quality_call">Phone call</string>
+    <string name="sound_quality_music">Music</string>
+</resources>

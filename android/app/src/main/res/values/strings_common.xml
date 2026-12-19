@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Buttons and words that many screens use -->
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="later">Later</string>
+    <string name="delete">Delete</string>
+    <string name="less">Less</string>
+    <string name="more">More</string>
+    <string name="try_again">Try again</string>
+    <string name="percent">%1$d%%</string>
+    <string name="unread">%1$d new messages</string>
+
+    <!-- Servers -->
+    <string name="server_slope">Slope</string>
+    <string name="server_home">Home test</string>
+
+    <!-- Short messages -->
+    <string name="news_music_failed">Cannot play this song: %1$s</string>
+    <string name="news_music_limited">The voice server only allows %1$s kbit/s for music.</string>
+    <string name="news_denied">The voice server does not allow this: %1$s</string>
+    <string name="news_private_text">Private message from %1$s. Open the chat to read it.</string>
+
+    <!-- Problems -->
+    <string name="problem_no_hub">There is no host right now.</string>
+    <string name="problem_no_wifi">Join the Wi-Fi of the group first.</string>
+    <string name="problem_no_answer">Cannot reach the host. Check the Wi-Fi and try again.</string>
+    <string name="problem_other">That did not work: %1$s</string>
+
+    <!-- What the hub can refuse. The web page uses the same words. -->
+    <string name="refused_bad_request">That did not work. Check what you entered.</string>
+    <string name="refused_unauthorized">Your session ended. Join again.</string>
+    <string name="refused_forbidden">You cannot do this.</string>
+    <string name="refused_not_found">Not found. It may have been removed.</string>
+    <string name="refused_wrong_pin">Wrong PIN. Check it with the host.</string>
+    <string name="refused_name_taken">Somebody else uses this name. Choose another one.</string>
+    <string name="refused_removed">The host removed you. Ask the host to let you back in later.</string>
+    <string name="refused_blocked">Too many wrong PINs. Wait a minute and try again.</string>
+    <string name="refused_rate_limited">Too fast. Wait a moment and try again.</string>
+    <string name="refused_too_large">The file is too large.</string>
+    <string name="refused_not_audio">This is not a supported audio file.</string>
+    <string name="refused_storage_full">The host phone is out of space.</string>
+    <string name="refused_queue_full">The queue is full. Wait for a song to finish.</string>
+    <string name="refused_offline">The host is not connected to the voice server.</string>
+    <string name="refused_internal">Something went wrong on the hub. Try again.</string>
+
+    <!-- Why joining did not work -->
+    <string name="link_wrong_password">Wrong password</string>
+    <string name="link_name_in_use">Name already in use</string>
+    <string name="link_name_refused">Name not allowed</string>
+    <string name="link_certificate_changed">This may be a false server</string>
+    <string name="link_kicked">You were removed</string>
+    <string name="link_refused">The server said no</string>
+    <string name="trouble_title">Cannot join</string>
+    <string name="trouble_wrong_password">The voice server does not accept the password. Check it with the host.</string>
+    <string name="trouble_open_server">Change the password</string>
+    <string name="trouble_name_in_use">Somebody called %1$s is already connected. If that was you, wait 15 seconds and try again.</string>
+    <string name="trouble_name_refused">The server does not accept the name %1$s. Use letters, numbers and spaces only.</string>
+    <string name="trouble_change_name">Change my name</string>
+    <string name="trouble_certificate">This server shows a different certificate than last time. Maybe the router was set up again. If nobody did that, somebody may be pretending to be your server.</string>
+    <string name="trouble_known">Last time</string>
+    <string name="trouble_seen">Now</string>
+    <string name="trouble_do_not_join">Do not join</string>
+    <string name="trouble_trust">The router is new, trust it</string>
+    <string name="trouble_kicked">The host removed you from the channel.</string>
+    <string name="trouble_refused">The voice server refused the connection. It may be full.</string>
+
+    <!-- Questions -->
+    <string name="pin_title">Group PIN</string>
+    <string name="pin_ask">%1$s is the host. Ask for the 4 numbers of the group.</string>
+    <string name="pin_typed">%1$d of %2$d numbers typed</string>
+    <string name="pin_without">Without the PIN you can talk, but not chat or choose music.</string>
+    <string name="other_host_title">New host</string>
+    <string name="other_host_text">%1$s has become a host too. Only one host should play music for the group.</string>
+    <string name="other_host_switch">Go to %1$s</string>
+    <string name="other_host_stay">Stay here</string>
+    <string name="other_host_text_for_host">%1$s has become a host too. Your music stops and the whole group goes to %1$s.</string>
+    <string name="other_host_hand_over">Hand over to %1$s</string>
+    <string name="other_host_keep">Stay the host</string>
+</resources>

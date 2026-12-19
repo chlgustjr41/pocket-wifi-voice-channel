@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">WiFiVC</string>
+
+    <!-- The notification -->
+    <string name="notification_channel">Voice channel</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_connecting">Joining…</string>
+    <string name="status_lost">Connection lost</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_weak">Weak signal</string>
+    <string name="status_muted">Your microphone is off</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Next song</string>
+    <string name="action_mute">Mic off</string>
+    <string name="action_unmute">Mic on</string>
+    <string name="action_leave">Leave</string>
+
+    <!-- Spoken into the ear. Keep them short. -->
+    <string name="say_connected">Connected</string>
+    <string name="say_reconnected">Connected again</string>
+    <string name="say_connection_lost">Connection lost</string>
+    <string name="say_signal_weak">Weak signal</string>
+    <string name="say_signal_edge">Very weak signal</string>
+    <string name="say_signal_good">Signal is good</string>
+    <string name="say_rider_left">%1$s left range</string>
+    <string name="say_rider_at_risk">%1$s may be out of range</string>
+    <string name="say_rider_back">%1$s is back</string>
+    <string name="say_talk_timed_out">Talking stopped</string>
+</resources>

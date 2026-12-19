@@ -1,0 +1,80 @@
+package dev.wifivc.app.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import dev.wifivc.app.R
+import dev.wifivc.app.core.Problem
+import dev.wifivc.app.settings.AudioMode
+import dev.wifivc.app.settings.Server
+import dev.wifivc.engine.LinkProblem
+import dev.wifivc.engine.model.ErrorCode
+
+// Words for things that several screens show.
+
+@Composable
+fun Problem.text(): String = when (this) {
+    Problem.NoHub -> stringResource(R.string.problem_no_hub)
+    Problem.NoWifi -> stringResource(R.string.problem_no_wifi)
+    Problem.NoAnswer -> stringResource(R.string.problem_no_answer)
+    is Problem.Refused -> code.text()
+    is Problem.Other -> stringResource(R.string.problem_other, reason)
+}
+
+@Composable
+fun ErrorCode.text(): String = stringResource(
+    when (this) {
+        ErrorCode.BAD_REQUEST -> R.string.refused_bad_request
+        ErrorCode.UNAUTHORIZED -> R.string.refused_unauthorized
+        ErrorCode.FORBIDDEN -> R.string.refused_forbidden
+        ErrorCode.NOT_FOUND -> R.string.refused_not_found
+        ErrorCode.WRONG_PIN -> R.string.refused_wrong_pin
+        ErrorCode.NAME_TAKEN -> R.string.refused_name_taken
+        ErrorCode.REMOVED -> R.string.refused_removed
+        ErrorCode.BLOCKED -> R.string.refused_blocked
+        ErrorCode.RATE_LIMITED -> R.string.refused_rate_limited
+        ErrorCode.TOO_LARGE -> R.string.refused_too_large
+        ErrorCode.NOT_AUDIO -> R.string.refused_not_audio
+        ErrorCode.STORAGE_FULL -> R.string.refused_storage_full
+        ErrorCode.QUEUE_FULL -> R.string.refused_queue_full
+        ErrorCode.OFFLINE -> R.string.refused_offline
+        ErrorCode.INTERNAL -> R.string.refused_internal
+    },
+)
+
+@Composable
+fun LinkProblem.title(): String = stringResource(
+    when (this) {
+        LinkProblem.WrongPassword -> R.string.link_wrong_password
+        LinkProblem.NameInUse -> R.string.link_name_in_use
+        LinkProblem.NameRefused -> R.string.link_name_refused
+        is LinkProblem.CertificateChanged -> R.string.link_certificate_changed
+        is LinkProblem.Kicked -> R.string.link_kicked
+        is LinkProblem.Refused -> R.string.link_refused
+    },
+)
+
+@Composable
+fun Server.title(): String = when {
+    label.isNotEmpty() -> label
+    id == Server.SLOPE -> stringResource(R.string.server_slope)
+    id == Server.HOME -> stringResource(R.string.server_home)
+    else -> host
+}
+
+@Composable
+fun AudioMode.title(): String = stringResource(
+    when (this) {
+        AudioMode.Earwear -> R.string.sound_earwear
+        AudioMode.PhoneMic -> R.string.sound_phone_mic
+        AudioMode.Auto -> R.string.sound_auto
+    },
+)
+
+@get:DrawableRes
+val AudioMode.icon: Int
+    get() = when (this) {
+        AudioMode.Earwear -> R.drawable.ic_headphones
+        AudioMode.PhoneMic -> R.drawable.ic_phone
+        AudioMode.Auto -> R.drawable.ic_repeat
+    }

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Buttons and words that many screens use -->
+    <string name="back">뒤로</string>
+    <string name="close">닫기</string>
+    <string name="later">나중에</string>
+    <string name="delete">지우기</string>
+    <string name="less">줄이기</string>
+    <string name="more">늘리기</string>
+    <string name="try_again">다시 시도</string>
+    <string name="percent">%1$d%%</string>
+    <string name="unread">새 메시지 %1$d개</string>
+
+    <!-- Servers -->
+    <string name="server_slope">슬로프</string>
+    <string name="server_home">집에서 테스트</string>
+
+    <!-- Short messages -->
+    <string name="news_music_failed">재생할 수 없는 곡이에요: %1$s</string>
+    <string name="news_music_limited">음성 서버가 음악을 %1$s kbit/s까지만 허용해요.</string>
+    <string name="news_denied">음성 서버가 허용하지 않아요: %1$s</string>
+    <string name="news_private_text">%1$s님의 개인 메시지가 왔어요. 채팅에서 읽어 보세요.</string>
+
+    <!-- Problems -->
+    <string name="problem_no_hub">지금은 호스트가 없어요.</string>
+    <string name="problem_no_wifi">먼저 그룹 Wi-Fi에 연결해 주세요.</string>
+    <string name="problem_no_answer">호스트에 연결할 수 없어요. Wi-Fi를 확인하고 다시 시도해 주세요.</string>
+    <string name="problem_other">처리하지 못했어요: %1$s</string>
+
+    <!-- What the hub can refuse. The web page uses the same words. -->
+    <string name="refused_bad_request">처리하지 못했어요. 입력한 내용을 확인해 주세요.</string>
+    <string name="refused_unauthorized">세션이 끝났어요. 다시 참여해 주세요.</string>
+    <string name="refused_forbidden">이 작업은 할 수 없어요.</string>
+    <string name="refused_not_found">찾을 수 없어요. 이미 삭제되었을 수 있어요.</string>
+    <string name="refused_wrong_pin">PIN이 맞지 않아요. 호스트에게 확인해 주세요.</string>
+    <string name="refused_name_taken">다른 사람이 쓰고 있는 이름이에요. 다른 이름을 입력해 주세요.</string>
+    <string name="refused_removed">호스트가 내보냈어요. 나중에 다시 들어올 수 있는지 호스트에게 물어보세요.</string>
+    <string name="refused_blocked">PIN을 너무 많이 틀렸어요. 1분 뒤에 다시 시도해 주세요.</string>
+    <string name="refused_rate_limited">너무 빨라요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="refused_too_large">파일이 너무 커요.</string>
+    <string name="refused_not_audio">지원하지 않는 오디오 파일이에요.</string>
+    <string name="refused_storage_full">호스트 휴대폰의 저장 공간이 부족해요.</string>
+    <string name="refused_queue_full">대기열이 가득 찼어요. 곡이 끝날 때까지 기다려 주세요.</string>
+    <string name="refused_offline">호스트가 음성 서버에 연결되어 있지 않아요.</string>
+    <string name="refused_internal">허브에 문제가 생겼어요. 다시 시도해 주세요.</string>
+
+    <!-- Why joining did not work -->
+    <string name="link_wrong_password">비밀번호가 틀렸어요</string>
+    <string name="link_name_in_use">이미 쓰는 이름이에요</string>
+    <string name="link_name_refused">쓸 수 없는 이름이에요</string>
+    <string name="link_certificate_changed">가짜 서버일 수 있어요</string>
+    <string name="link_kicked">내보내졌어요</string>
+    <string name="link_refused">서버가 거절했어요</string>
+    <string name="trouble_title">참여할 수 없어요</string>
+    <string name="trouble_wrong_password">음성 서버 비밀번호가 맞지 않아요. 호스트에게 확인해 주세요.</string>
+    <string name="trouble_open_server">비밀번호 바꾸기</string>
+    <string name="trouble_name_in_use">%1$s님이 이미 연결되어 있어요. 본인이라면 15초 뒤에 다시 시도해 주세요.</string>
+    <string name="trouble_name_refused">서버에서 %1$s이라는 이름을 쓸 수 없어요. 글자, 숫자, 공백만 써 주세요.</string>
+    <string name="trouble_change_name">내 이름 바꾸기</string>
+    <string name="trouble_certificate">서버 인증서가 지난번과 달라요. 공유기를 새로 설정했다면 정상이에요. 아무도 설정하지 않았다면 누군가 서버인 척하는 것일 수 있어요.</string>
+    <string name="trouble_known">지난번</string>
+    <string name="trouble_seen">지금</string>
+    <string name="trouble_do_not_join">참여하지 않기</string>
+    <string name="trouble_trust">새로 설정했어요, 믿을게요</string>
+    <string name="trouble_kicked">호스트가 채널에서 내보냈어요.</string>
+    <string name="trouble_refused">음성 서버가 연결을 거절했어요. 자리가 다 찼을 수 있어요.</string>
+
+    <!-- Questions -->
+    <string name="pin_title">그룹 PIN</string>
+    <string name="pin_ask">%1$s님이 호스트예요. 그룹 번호 4자리를 물어보세요.</string>
+    <string name="pin_typed">숫자 %2$d개 중 %1$d개 입력됨</string>
+    <string name="pin_without">PIN이 없어도 대화는 할 수 있지만 채팅과 음악 선택은 할 수 없어요.</string>
+    <string name="other_host_title">새 호스트</string>
+    <string name="other_host_text">%1$s님도 호스트가 됐어요. 그룹 음악은 호스트 한 명만 틀어야 해요.</string>
+    <string name="other_host_switch">%1$s님에게 가기</string>
+    <string name="other_host_stay">그대로 있기</string>
+    <string name="other_host_text_for_host">%1$s님도 호스트가 됐어요. 넘겨주면 내 음악은 멈추고 모두 %1$s님에게 가요.</string>
+    <string name="other_host_hand_over">%1$s님에게 넘기기</string>
+    <string name="other_host_keep">계속 호스트 하기</string>
+</resources>
