@@ -2,9 +2,13 @@
 //!   docker compose -f tools/test-server/compose.yaml up -d
 //! Then: cargo test -p wifivc-testbot --test live_voice -- --ignored --test-threads=1
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use futures_util::future::join_all;
+use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::time::sleep;
 use wifivc_mumble::{ConnectError, DisconnectReason, Event, RejectKind, TextTarget};
 use wifivc_testbot::{Bot, BotOptions};
 
@@ -53,6 +57,160 @@ async fn voice_arrives_complete_over_udp_and_tcp() {
             assert!(heard.tone(1000.0) > 0.25, "{way}: the tone is damaged");
         }
     }
+}
+
+/// Passes everything between one client and a server on, and can lose its UDP packets.
+struct Relay {
+    port: u16,
+    up_is_dead: Arc<AtomicBool>,
+    down_is_dead: Arc<AtomicBool>,
+}
+
+impl Relay {
+    async fn to(server: u16) -> Self {
+        let (tcp, client) = same_port().await;
+        let port = client.local_addr().unwrap().port();
+        let onward = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        onward.connect(("127.0.0.1", server)).await.unwrap();
+        let relay = Self {
+            port,
+            up_is_dead: Arc::default(),
+            down_is_dead: Arc::default(),
+        };
+        tokio::spawn(async move {
+            let (mut from, _) = tcp.accept().await.unwrap();
+            let mut to = TcpStream::connect(("127.0.0.1", server)).await.unwrap();
+            let _ = tokio::io::copy_bidirectional(&mut from, &mut to).await;
+        });
+        let (up_is_dead, down_is_dead) = (relay.up_is_dead.clone(), relay.down_is_dead.clone());
+        tokio::spawn(async move {
+            let (mut up, mut down) = ([0; 2048], [0; 2048]);
+            let mut peer = None;
+            loop {
+                tokio::select! {
+                    Ok((len, from)) = client.recv_from(&mut up) => {
+                        peer = Some(from);
+                        if !up_is_dead.load(Relaxed) {
+                            let _ = onward.send(&up[..len]).await;
+                        }
+                    }
+                    Ok(len) = onward.recv(&mut down) => {
+                        if let (Some(peer), false) = (peer, down_is_dead.load(Relaxed)) {
+                            let _ = client.send_to(&down[..len], peer).await;
+                        }
+                    }
+                    else => {}
+                }
+            }
+        });
+        relay
+    }
+}
+
+/// Windows keeps blocks of high ports for itself, and not the same ones for TCP and UDP.
+async fn same_port() -> (TcpListener, UdpSocket) {
+    for port in 20_000..21_000 {
+        let address = ("127.0.0.1", port);
+        if let (Ok(tcp), Ok(udp)) = (
+            TcpListener::bind(address).await,
+            UdpSocket::bind(address).await,
+        ) {
+            return (tcp, udp);
+        }
+    }
+    panic!("no port is free for both TCP and UDP");
+}
+
+/// One person talks for 5 s, and for half of that time UDP is dead on the way of `victim`.
+/// Returns how much of the sound is missing.
+async fn missing_when_udp_dies(
+    talker: &Bot,
+    listener: &Bot,
+    victim: &Relay,
+    (up, down): (bool, bool),
+) -> Duration {
+    for bot in [talker, listener] {
+        assert!(bot.wait_for_udp(10 * SECOND).await, "UDP works");
+    }
+    let trouble = async {
+        sleep(SECOND).await;
+        victim.up_is_dead.store(up, Relaxed);
+        victim.down_is_dead.store(down, Relaxed);
+        sleep(SECOND * 5 / 2).await;
+        victim.up_is_dead.store(false, Relaxed);
+        victim.down_is_dead.store(false, Relaxed);
+    };
+    let (_, heard, ()) = tokio::join!(
+        talker.say_tone(1000.0, 5 * SECOND, 32_000),
+        listener.record(6 * SECOND),
+        trouble
+    );
+    let (sound, gap) = heard.sound_and_gap();
+    (5 * SECOND).saturating_sub(sound) + gap
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the test servers"]
+async fn voice_goes_on_when_udp_dies() {
+    let all = SERVERS.map(async |(server, port)| {
+        let (near_talker, near_listener) = (Relay::to(port).await, Relay::to(port).await);
+        let talker = join(near_talker.port, "Talker").await;
+        let listener = join(near_listener.port, "Listener").await;
+        let mut worst = Duration::ZERO;
+        for (who, victim) in [("talker", &near_talker), ("listener", &near_listener)] {
+            for dead in [(true, true), (true, false), (false, true)] {
+                let missing = missing_when_udp_dies(&talker, &listener, victim, dead).await;
+                println!("{server}, {who}, dead (up, down) {dead:?}: {missing:?} missing");
+                worst = worst.max(missing);
+            }
+        }
+        worst
+    });
+    for worst in join_all(all).await {
+        assert!(worst < 2 * SECOND, "{worst:?} missing");
+    }
+}
+
+/// Three voices at once lose more than 128 packets in a second. Then the counters
+/// of the encryption do not fit any more, and the two sides must agree again.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the test servers"]
+async fn a_listener_gets_udp_back_after_many_lost_packets() {
+    let port = SERVERS[0].1;
+    let relay = Relay::to(port).await;
+    let listener = join(relay.port, "Listener").await;
+    let talkers = join_all(["Mina", "Sora", "Haru"].map(|name| join(port, name))).await;
+    for bot in talkers.iter().chain([&listener]) {
+        assert!(bot.wait_for_udp(SECOND).await);
+    }
+    let trouble = async {
+        sleep(SECOND).await;
+        relay.down_is_dead.store(true, Relaxed);
+        sleep(4 * SECOND).await;
+        relay.down_is_dead.store(false, Relaxed);
+        let start = Instant::now();
+        assert!(
+            listener
+                .wait(SECOND, |b| (!b.client.stats().udp).then_some(()))
+                .await
+                .is_some()
+        );
+        assert!(listener.wait_for_udp(10 * SECOND).await, "UDP comes back");
+        start.elapsed()
+    };
+    let voices = join_all(
+        talkers
+            .iter()
+            .map(|t| t.say_tone(1000.0, 9 * SECOND, 32_000)),
+    );
+    let (_, heard, back) = tokio::join!(voices, listener.record(10 * SECOND), trouble);
+    let (sound, gap) = heard.sound_and_gap();
+    println!("UDP is back after {back:?}, {sound:?} of sound, longest gap {gap:?}");
+    assert!(sound > 8 * SECOND && gap < 2 * SECOND);
+    // A sudden end of several connections would crash this server.
+    drop(talkers);
+    let alone = |b: &Bot| b.client.with_model(|m| m.users.len() == 1).then_some(());
+    assert!(listener.wait(3 * SECOND, alone).await.is_some());
 }
 
 #[tokio::test(flavor = "multi_thread")]

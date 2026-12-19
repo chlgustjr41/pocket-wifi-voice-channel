@@ -5,6 +5,8 @@ use crate::varint;
 const TYPE_PING: u8 = 1;
 const TYPE_OPUS: u8 = 4;
 const TERMINATOR: u64 = 0x2000;
+/// The voice target that a server sends back to the speaker and to nobody else.
+const LOOPBACK: u8 = 0x1f;
 
 /// One Opus packet from another user.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +28,13 @@ pub enum Incoming {
 pub fn encode_ping(timestamp: u64) -> Vec<u8> {
     let mut out = vec![TYPE_PING << 5];
     varint::write(&mut out, timestamp);
+    out
+}
+
+/// Voice without any sound that nobody else gets.
+pub fn encode_loopback() -> Vec<u8> {
+    let mut out = encode_voice(0, &[], true);
+    out[0] |= LOOPBACK;
     out
 }
 
@@ -101,5 +110,6 @@ mod tests {
         assert_eq!(decode(&[TYPE_OPUS << 5, 1, 2, 50, 1]), None);
         assert_eq!(decode(&[0, 1, 2, 3]), None);
         assert_eq!(decode(&encode_ping(99)), Some(Incoming::Ping(99)));
+        assert_eq!(encode_loopback()[0], 0x9f);
     }
 }

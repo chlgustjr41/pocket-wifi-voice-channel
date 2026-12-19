@@ -16,5 +16,7 @@ services:
     image: mumblevoip/mumble-server:latest
     environment:
       MUMBLE_CONFIG_SERVER_PASSWORD: test-voice
+      # The tests connect more often than people do.
+      MUMBLE_CONFIG_AUTOBAN_ATTEMPTS: "0"
       MUMBLE_CONFIG_BANDWIDTH: "128000"
     ports: ["64740:64738/tcp", "64740:64738/udp"]

@@ -1,6 +1,7 @@
 //! One connection to a voice server.
 
 use std::collections::BTreeMap;
+use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
@@ -13,7 +14,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
-use tokio::time::{MissedTickBehavior, interval, timeout};
+use tokio::time::{MissedTickBehavior, interval, sleep, timeout};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
@@ -30,8 +31,13 @@ const PING_INTERVAL: Duration = Duration::from_secs(3);
 const SILENCE_LIMIT: Duration = Duration::from_secs(10);
 /// Longer than the server waits for a silent client (15 s).
 const GOODBYE_LIMIT: Duration = Duration::from_secs(20);
-/// Without a UDP answer for this long, voice moves into the TCP connection.
-const UDP_SILENCE_LIMIT: Duration = Duration::from_secs(8);
+const UDP_PING_INTERVAL: Duration = Duration::from_millis(500);
+/// Without an answer to a UDP ping for this long, voice moves into the TCP
+/// connection. Nobody hears anything until then. One lost ping is normal.
+const UDP_SILENCE_LIMIT: Duration = Duration::from_millis(1200);
+const UDP_RETRY_INTERVAL: Duration = Duration::from_secs(2);
+/// UDP and TCP packets can overtake each other by this much.
+const UDP_PING_AHEAD: Duration = Duration::from_millis(100);
 /// Guards against a broken or hostile server asking us to buffer gigabytes.
 const MAX_FRAME: usize = 8 * 1024 * 1024;
 /// 1.2.4: the newest version that still uses the classic voice format.
@@ -188,7 +194,11 @@ struct Shared {
     udp_ok: AtomicBool,
     force_tcp: bool,
     started: Instant,
-    last_udp_ms: AtomicU64,
+    /// Only an answer shows that UDP works in both directions.
+    last_udp_answer_ms: AtomicU64,
+    /// Packets come that we cannot decrypt. After more than 128 lost ones the
+    /// counters of the two sides do not fit any more.
+    lost_step: AtomicBool,
     tcp_ping_ms: AtomicU32,
     udp_ping_ms: AtomicU32,
     handler: Arc<dyn Handler>,
@@ -253,7 +263,8 @@ impl Client {
             udp_ok: AtomicBool::new(false),
             force_tcp: options.force_tcp,
             started: Instant::now(),
-            last_udp_ms: AtomicU64::new(0),
+            last_udp_answer_ms: AtomicU64::new(0),
+            lost_step: AtomicBool::new(false),
             tcp_ping_ms: AtomicU32::new(0),
             udp_ping_ms: AtomicU32::new(0),
             handler,
@@ -519,6 +530,7 @@ async fn run(
     mut stop: watch::Receiver<bool>,
 ) {
     let last_tcp = AtomicU64::new(shared.now_ms());
+    shared.last_udp_answer_ms.store(shared.now_ms(), Relaxed);
 
     let control = async {
         loop {
@@ -542,7 +554,7 @@ async fn run(
             match udp.recv(&mut buf).await {
                 Ok(len) => handle_datagram(&shared, &buf[..len]),
                 // "Port unreachable" and similar. The ping loop decides what it means.
-                Err(_) => tokio::time::sleep(Duration::from_millis(200)).await,
+                Err(_) => sleep(Duration::from_millis(200)).await,
             }
         }
     };
@@ -550,23 +562,13 @@ async fn run(
     let pings = async {
         let mut ticks = interval(PING_INTERVAL);
         ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        let mut first = interval(Duration::from_millis(250));
-        let mut early = 0;
         loop {
-            tokio::select! {
-                _ = ticks.tick() => {
-                    let silent = shared.now_ms().saturating_sub(last_tcp.load(Relaxed));
-                    if silent > SILENCE_LIMIT.as_millis() as u64 {
-                        break DisconnectReason::Lost("the server went silent".into());
-                    }
-                    send_pings(&shared, &out);
-                }
-                // A few quick tries, so voice uses UDP from the first word.
-                _ = first.tick(), if early < 8 && !shared.udp_ok.load(Relaxed) => {
-                    early += 1;
-                    send_udp_ping(&shared);
-                }
+            ticks.tick().await;
+            let silent = shared.now_ms().saturating_sub(last_tcp.load(Relaxed));
+            if silent > SILENCE_LIMIT.as_millis() as u64 {
+                break DisconnectReason::Lost("the server went silent".into());
             }
+            send_tcp_ping(&shared, &out);
         }
     };
 
@@ -574,6 +576,7 @@ async fn run(
         reason = control => reason,
         reason = pings => reason,
         () = datagrams => DisconnectReason::Lost("the voice socket closed".into()),
+        never = watch_udp(&shared, &out), if !shared.force_tcp => match never {},
         _ = stop.wait_for(|s| *s) => DisconnectReason::Requested,
     };
     shared.udp_ok.store(false, Relaxed);
@@ -597,7 +600,7 @@ async fn say_goodbye(reader: Reader, writer: JoinHandle<Writer>) {
     let _ = timeout(GOODBYE_LIMIT, read_all).await;
 }
 
-fn send_pings(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>) {
+fn send_tcp_ping(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>) {
     let (good, late, lost) = shared
         .crypt
         .lock()
@@ -610,24 +613,35 @@ fn send_pings(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>) {
         lost: Some(lost),
     };
     let _ = out.send(ping.to_frame());
-    send_udp_ping(shared);
-
-    let silent = shared
-        .now_ms()
-        .saturating_sub(shared.last_udp_ms.load(Relaxed));
-    if silent > UDP_SILENCE_LIMIT.as_millis() as u64 && shared.udp_ok.swap(false, Relaxed) {
-        tracing::warn!("UDP stopped working, voice now uses TCP");
-    }
 }
 
-fn send_udp_ping(shared: &Shared) {
-    if shared.force_tcp {
-        return;
-    }
-    if let Some(crypt) = shared.crypt.lock().as_mut() {
-        let _ = shared
-            .udp
-            .send(&crypt.encrypt(&voice::encode_ping(shared.now_ms())));
+/// Keeps voice on UDP while that works, and in the TCP connection otherwise.
+async fn watch_udp(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>) -> Infallible {
+    loop {
+        if let Some(crypt) = shared.crypt.lock().as_mut() {
+            let _ = shared
+                .udp
+                .send(&crypt.encrypt(&voice::encode_ping(shared.now_ms())));
+        }
+        let silent = shared
+            .now_ms()
+            .saturating_sub(shared.last_udp_answer_ms.load(Relaxed));
+        if silent <= UDP_SILENCE_LIMIT.as_millis() as u64 {
+            sleep(UDP_PING_INTERVAL).await;
+            continue;
+        }
+        if shared.udp_ok.swap(false, Relaxed) {
+            tracing::warn!("UDP stopped working, voice now uses TCP");
+        }
+        if shared.lost_step.swap(false, Relaxed) {
+            // An empty message asks the server for its nonce.
+            let _ = out.send(proto::CryptSetup::default().to_frame());
+        }
+        // A server sends voice the way it got the last packet, and that was the
+        // ping. So who only listens has to say something over TCP after it.
+        sleep(UDP_PING_AHEAD).await;
+        let _ = out.send(proto::frame(proto::UDP_TUNNEL, &voice::encode_loopback()));
+        sleep(UDP_RETRY_INTERVAL).await;
     }
 }
 
@@ -637,14 +651,15 @@ fn handle_datagram(shared: &Shared, data: &[u8]) {
         Some(Ok(plain)) => plain,
         Some(Err(e)) => {
             tracing::trace!("dropped a voice packet: {e:?}");
+            shared.lost_step.store(true, Relaxed);
             return;
         }
         None => return,
     };
-    let now = shared.now_ms();
-    shared.last_udp_ms.store(now, Relaxed);
     match voice::decode(&plain) {
         Some(Incoming::Ping(sent)) => {
+            let now = shared.now_ms();
+            shared.last_udp_answer_ms.store(now, Relaxed);
             shared
                 .udp_ping_ms
                 .store(now.saturating_sub(sent) as u32, Relaxed);
@@ -652,8 +667,15 @@ fn handle_datagram(shared: &Shared, data: &[u8]) {
                 tracing::info!("voice uses UDP");
             }
         }
-        Some(Incoming::Voice(v)) => shared.handler.on_voice(v),
+        Some(Incoming::Voice(v)) => hear(shared, v),
         None => {}
+    }
+}
+
+/// Passes voice on, but not what came back from `encode_loopback`.
+fn hear(shared: &Shared, voice: IncomingVoice) {
+    if voice.session != shared.model.read().session {
+        shared.handler.on_voice(voice);
     }
 }
 
@@ -677,7 +699,7 @@ fn handle_control(
     let event = match id {
         proto::UDP_TUNNEL => {
             if let Some(Incoming::Voice(v)) = voice::decode(body) {
-                shared.handler.on_voice(v);
+                hear(shared, v);
             }
             return None;
         }
