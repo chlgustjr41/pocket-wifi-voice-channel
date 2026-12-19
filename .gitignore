@@ -1,0 +1,45 @@
+# Secrets: never commit
+*.jks
+*.keystore
+keystore.properties
+signing.gradle
+.env
+.env.*
+!.env.example
+local.properties
+*.pem
+*.key
+router-backup*/
+*.backup.tar.gz
+
+# Android and Gradle
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Rust
+target/
+
+# Web
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Test output
+test-results/
+coverage/
+*.wav
+
+# Editors and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
