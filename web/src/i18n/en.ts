@@ -132,6 +132,7 @@ export const en = {
   'player.idle': 'Nothing playing',
   'player.idleHint': 'Add a song to the queue.',
   'player.readyHint': 'The host can start the music.',
+  'player.pressPlay': 'Press play to start the music.',
   'player.capturing': 'Playing from the host’s phone',
   'player.capturingHint': 'Sound from another app on the host’s phone.',
   'player.unknownArtist': 'Unknown artist',

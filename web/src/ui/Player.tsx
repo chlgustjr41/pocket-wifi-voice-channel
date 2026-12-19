@@ -47,8 +47,9 @@ export function NowPlaying(props: { compact?: boolean }) {
   const item = player.item;
   const duration = item?.track.durationMs ?? 0;
   const capturing = player.status === 'capturing';
+  const ready = s.session?.role === 'host' ? 'player.pressPlay' : 'player.readyHint';
   const title = capturing ? t('player.capturing') : item ? item.track.title : t('player.idle');
-  const sub = capturing ? t('player.capturingHint') : item ? (item.track.artist ?? t('player.unknownArtist')) : t(s.hub?.queue.length ? 'player.readyHint' : 'player.idleHint');
+  const sub = capturing ? t('player.capturingHint') : item ? (item.track.artist ?? t('player.unknownArtist')) : t(s.hub?.queue.length ? ready : 'player.idleHint');
   return (
     <div className={props.compact ? 'now compact' : 'now'}>
       <div className="now-text">
