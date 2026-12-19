@@ -1,5 +1,6 @@
 //! The one object that the Android app talks to.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -113,16 +114,20 @@ impl Engine {
         }))
     }
 
-    /// Signs in to the Wi-Fi router. `known_key` is the key from the first visit.
+    /// Signs in to the Wi-Fi router. `address` may end with a port.
+    /// `known_key` is the key from the first visit.
     pub async fn open_router(
         &self,
         address: String,
         password: String,
         known_key: Option<String>,
     ) -> Result<Arc<Router>, RouterError> {
+        let place = address
+            .split_once(':')
+            .and_then(|(host, port)| Some((host.to_owned(), port.parse().ok()?)));
         Router::connect(
             self.core.runtime.clone(),
-            (address, SSH_PORT),
+            place.unwrap_or((address, SSH_PORT)),
             password,
             known_key,
         )
@@ -407,6 +412,14 @@ impl Engine {
 
     pub fn host_status(&self) -> Option<HostStatus> {
         self.core.host().map(|h| h.status())
+    }
+
+    /// The names of the people on the web page, by their Wi-Fi address. Empty
+    /// while this phone is not the host.
+    pub fn riders_by_address(&self) -> HashMap<String, String> {
+        let devices = self.core.host().map(|h| h.hub().devices());
+        let devices = devices.into_iter().flatten();
+        devices.map(|(ip, name)| (ip.to_string(), name)).collect()
     }
 
     /// Opens the web page with full rights, for a browser on this phone only.

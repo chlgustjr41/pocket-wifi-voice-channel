@@ -168,7 +168,14 @@ async fn wifi_settings_arrive_and_stay_only_when_confirmed() {
     let new = wifi("a new # \"key\" \\ 'x'");
     assert_eq!(router.set_wifi(new.clone()).await.unwrap(), 90);
     assert!(router.status().await.unwrap().wifi_undo_s > 80);
-    router.keep_wifi().await.unwrap();
+    assert!(
+        router.keep_wifi().await.is_err(),
+        "the new Wi-Fi is not in use yet"
+    );
+    until("confirmed", 20, async || {
+        router.keep_wifi().await == Ok(true)
+    })
+    .await;
     assert_eq!(router.status().await.unwrap().wifi_undo_s, 0);
     assert!(router.wifi().await.unwrap() == new);
     assert_ne!(inside(ROUTER, "cat /etc/config/wireless"), factory);
@@ -178,7 +185,7 @@ async fn wifi_settings_arrive_and_stay_only_when_confirmed() {
         config.contains("$(id)") && config.contains("guest2g.ssid='Test Guest'"),
         "{config}"
     );
-    assert!(router.keep_wifi().await.is_err());
+    assert_eq!(router.keep_wifi().await, Ok(false));
 
     let confirmed = inside(ROUTER, "cat /etc/config/wireless");
 
@@ -208,7 +215,7 @@ async fn wifi_settings_arrive_and_stay_only_when_confirmed() {
         inside(ROUTER, "cat /etc/config/wireless") == confirmed
     })
     .await;
-    assert!(open().await.keep_wifi().await.is_err());
+    assert_eq!(open().await.keep_wifi().await, Ok(false));
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -90,6 +90,10 @@ impl Ssh {
         Ok(Self { session, key })
     }
 
+    pub fn is_closed(&self) -> bool {
+        self.session.is_closed()
+    }
+
     /// Runs one of our own commands. No text from outside can become a command,
     /// because the compiler only accepts constants here. Values go in `input`.
     pub async fn run(

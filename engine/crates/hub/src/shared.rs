@@ -1,7 +1,7 @@
 //! The state of the hub, and everything people can do with it. The web API and
 //! the host's own screens use the same functions.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -203,6 +203,11 @@ impl Shared {
 
     pub fn listeners(&self) -> u32 {
         self.inner.lock().sessions.listeners()
+    }
+
+    /// Who is here, by the address of their device.
+    pub fn devices(&self) -> HashMap<IpAddr, String> {
+        self.inner.lock().sessions.devices()
     }
 
     /// 20 ms of mono sound: `VOICE_RATE` or `MUSIC_RATE`, depending on the bus.

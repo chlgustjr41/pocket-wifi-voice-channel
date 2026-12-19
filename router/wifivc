@@ -14,6 +14,7 @@ VOICE_CONF=/etc/umurmur.conf
 VOICE_CERT=/etc/umurmur/cert.crt
 VOICE_KEY=/etc/umurmur/key.key
 UNDO_S=90
+SETTLE_S=15                  # until the new Wi-Fi is really in use
 
 say() { printf '%s=%s\n' "$1" "$2"; }
 done_() { say ok 1; exit 0; }
@@ -175,8 +176,14 @@ wifi_undo() {
 	logger -t wifivc "nobody confirmed the new Wi-Fi settings, the old ones are back"
 }
 
+# A phone that calls too early still uses the old Wi-Fi, which proves nothing.
 wifi_keep() {
-	[ -e $KEEP/wireless.old ] || fail "too late"
+	if [ ! -e $KEEP/wireless.old ]; then
+		say kept 0
+		return
+	fi
+	[ "$(undo_left)" -le $((UNDO_S - SETTLE_S)) ] || fail "too early"
+	say kept 1
 	rm -f $KEEP/wireless.old $STATE/undo_from
 	sync
 }

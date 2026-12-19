@@ -162,6 +162,11 @@ fn stopped(e: tokio::task::JoinError) -> RouterError {
 
 #[uniffi::export]
 impl Router {
+    /// A closed connection stays closed. Sign in again.
+    pub fn is_closed(&self) -> bool {
+        self.connection.ssh.is_closed()
+    }
+
     /// Remember it for the next visit.
     pub fn key(&self) -> String {
         self.connection.ssh.key.clone()
@@ -211,10 +216,13 @@ impl Router {
         Ok(answer.number("undo_s").unwrap_or_default())
     }
 
-    pub async fn keep_wifi(&self) -> Result<(), RouterError> {
-        self.ask("wifivc wifi_keep", Default::default(), SHORT)
-            .await
-            .map(drop)
+    /// Call it from the new Wi-Fi, 15 seconds after `set_wifi` or later. False
+    /// when the old settings are already back.
+    pub async fn keep_wifi(&self) -> Result<bool, RouterError> {
+        let answer = self
+            .ask("wifivc wifi_keep", Default::default(), SHORT)
+            .await?;
+        Ok(answer.is_on("kept"))
     }
 
     pub async fn voice(&self) -> Result<VoiceSettings, RouterError> {

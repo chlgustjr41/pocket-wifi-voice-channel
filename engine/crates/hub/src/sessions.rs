@@ -323,6 +323,16 @@ impl Sessions {
         self.by_token.values().map(|s| s.listening).sum()
     }
 
+    /// The names of the people who are here with a PIN, by the address of their
+    /// device.
+    pub fn devices(&self) -> HashMap<IpAddr, String> {
+        self.by_token
+            .values()
+            .filter(|s| s.you.role == Role::Member && s.sockets > 0)
+            .map(|s| (s.address, s.you.name.clone()))
+            .collect()
+    }
+
     /// Everybody who showed the PIN.
     pub fn presences(&self) -> Vec<Presence> {
         self.by_token
@@ -455,6 +465,19 @@ mod tests {
             s.check_pin(here, Some("1234"), "1234", later),
             Ok(Role::Member)
         );
+    }
+
+    #[test]
+    fn devices_have_the_names_of_members_who_are_here() {
+        let mut s = Sessions::new();
+        let now = Instant::now();
+        let mina = join(&mut s, "Mina", Role::Member, 1, now);
+        let guest = join(&mut s, "Guest", Role::Guest, 2, now);
+        join(&mut s, "Away", Role::Member, 3, now);
+        for token in [&mina.token, &guest.token] {
+            s.get(token).unwrap().sockets = 1;
+        }
+        assert_eq!(s.devices(), HashMap::from([(device(1), "Mina".into())]));
     }
 
     #[test]
