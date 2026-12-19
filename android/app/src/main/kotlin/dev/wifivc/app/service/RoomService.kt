@@ -96,7 +96,7 @@ class RoomService : LifecycleService() {
             PLAY -> play(PlayerAction.Play)
             PAUSE -> play(PlayerAction.Pause)
             NEXT -> play(PlayerAction.Next)
-            MICROPHONE -> if (running) useMicrophone()
+            MICROPHONE -> if (running) showInStatusBar()
             CAPTURE -> startCapture(intent)
             STOP_CAPTURE -> stopCapture()
         }
@@ -113,7 +113,7 @@ class RoomService : LifecycleService() {
     private fun join() {
         leaving?.cancel()
         leaving = null
-        useMicrophone()
+        showInStatusBar()
         if (!running) {
             running = true
             wakeLock.acquire()
@@ -214,14 +214,12 @@ class RoomService : LifecycleService() {
         Announcer(cues, speech).announce(notice, all.alerts, texts)
     }
 
-    /** The rider can allow the microphone at any time, also after joining. */
-    private fun useMicrophone() {
+    /**
+     * Must come right after the start, or Android stops the app. And again when the
+     * rider has allowed the microphone, which can happen at any time.
+     */
+    private fun showInStatusBar(capturing: Boolean = capture != null) {
         mayRecord.value = mayRecord()
-        showInStatusBar(capturing = capture != null)
-    }
-
-    /** Must come right after the start, or Android stops the app. */
-    private fun showInStatusBar(capturing: Boolean) {
         var kind = 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             kind = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
@@ -246,7 +244,7 @@ class RoomService : LifecycleService() {
         capture?.close() ?: return
         capture = null
         others.onAir = false
-        if (running) showInStatusBar(capturing = false)
+        if (running) showInStatusBar()
     }
 
     private fun leave() {

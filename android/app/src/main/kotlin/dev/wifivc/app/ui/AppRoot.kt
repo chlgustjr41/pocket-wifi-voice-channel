@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifivc.app.core.inLanguage
 import dev.wifivc.app.settings.Language
@@ -52,6 +54,7 @@ import dev.wifivc.app.ui.theme.Palette
 import dev.wifivc.app.ui.theme.WiFiVcTheme
 import dev.wifivc.app.ui.theme.palette
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun AppRoot(app: AppViewModel = hiltViewModel()) {
@@ -117,11 +120,17 @@ private fun InLanguage(language: Language, content: @Composable () -> Unit) {
 
 /** Locks after some time without a finger on the screen. */
 @Composable
-private fun AutoLock(active: Boolean, seconds: Int, onLock: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+internal fun AutoLock(active: Boolean, seconds: Int, onLock: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var touched by remember { mutableStateOf(false) }
     if (active && seconds > 0 && !touched) {
         LaunchedEffect(seconds) {
-            delay(seconds * 1000L)
+            do {
+                delay(seconds * 1000L)
+                // Android asks something on top of the app. Locking now would lose the answer.
+                val covered = lifecycle.currentState == Lifecycle.State.STARTED
+                lifecycle.currentStateFlow.first { it != Lifecycle.State.STARTED }
+            } while (covered)
             onLock()
         }
     }

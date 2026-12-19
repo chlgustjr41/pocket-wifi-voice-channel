@@ -33,6 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -275,11 +278,17 @@ private fun MusicButton(word: String, title: String?, @DrawableRes icon: Int, pa
 @Composable
 fun rememberMicrophoneQuestion(onAnswer: () -> Unit): () -> Unit {
     val activity = LocalActivity.current
+    // True after one "no". A second one is an answer too, and no reason to open the settings.
+    val refusedOnce = { activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == true }
+    var hadRefused by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         onAnswer()
-        if (!granted && activity != null && !activity.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) activity.openAppSettings()
+        if (!granted && !hadRefused && !refusedOnce()) activity?.openAppSettings()
     }
-    return { launcher.launch(Manifest.permission.RECORD_AUDIO) }
+    return {
+        hadRefused = refusedOnce()
+        launcher.launch(Manifest.permission.RECORD_AUDIO)
+    }
 }
 
 private fun Activity.openAppSettings() =
