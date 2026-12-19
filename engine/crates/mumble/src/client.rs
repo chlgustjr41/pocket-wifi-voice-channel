@@ -32,12 +32,14 @@ const SILENCE_LIMIT: Duration = Duration::from_secs(10);
 /// Longer than the server waits for a silent client (15 s).
 const GOODBYE_LIMIT: Duration = Duration::from_secs(20);
 const UDP_PING_INTERVAL: Duration = Duration::from_millis(500);
-/// Without an answer to a UDP ping for this long, voice moves into the TCP
-/// connection. Nobody hears anything until then. One lost ping is normal.
-const UDP_SILENCE_LIMIT: Duration = Duration::from_millis(1200);
+/// When an answer is missing after the first time, we ask again and again in the
+/// second one.
+const UDP_ANSWER_WITHIN: Duration = Duration::from_millis(200);
+const UDP_QUICK_PING: Duration = Duration::from_millis(100);
+/// So many pings in a row without an answer mean that UDP is dead. A weak link
+/// loses single ones, and there UDP is still better than TCP.
+const UDP_IS_DEAD: u32 = 8;
 const UDP_RETRY_INTERVAL: Duration = Duration::from_secs(2);
-/// UDP and TCP packets can overtake each other by this much.
-const UDP_PING_AHEAD: Duration = Duration::from_millis(100);
 /// Guards against a broken or hostile server asking us to buffer gigabytes.
 const MAX_FRAME: usize = 8 * 1024 * 1024;
 /// 1.2.4: the newest version that still uses the classic voice format.
@@ -194,8 +196,8 @@ struct Shared {
     udp_ok: AtomicBool,
     force_tcp: bool,
     started: Instant,
-    /// Only an answer shows that UDP works in both directions.
-    last_udp_answer_ms: AtomicU64,
+    /// UDP pings since the last answer. Only an answer shows that both directions work.
+    unanswered: AtomicU32,
     /// Packets come that we cannot decrypt. After more than 128 lost ones the
     /// counters of the two sides do not fit any more.
     lost_step: AtomicBool,
@@ -263,7 +265,7 @@ impl Client {
             udp_ok: AtomicBool::new(false),
             force_tcp: options.force_tcp,
             started: Instant::now(),
-            last_udp_answer_ms: AtomicU64::new(0),
+            unanswered: AtomicU32::new(0),
             lost_step: AtomicBool::new(false),
             tcp_ping_ms: AtomicU32::new(0),
             udp_ping_ms: AtomicU32::new(0),
@@ -530,7 +532,6 @@ async fn run(
     mut stop: watch::Receiver<bool>,
 ) {
     let last_tcp = AtomicU64::new(shared.now_ms());
-    shared.last_udp_answer_ms.store(shared.now_ms(), Relaxed);
 
     let control = async {
         loop {
@@ -623,26 +624,35 @@ async fn watch_udp(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>) -> Inf
                 .udp
                 .send(&crypt.encrypt(&voice::encode_ping(shared.now_ms())));
         }
-        let silent = shared
-            .now_ms()
-            .saturating_sub(shared.last_udp_answer_ms.load(Relaxed));
-        if silent <= UDP_SILENCE_LIMIT.as_millis() as u64 {
-            sleep(UDP_PING_INTERVAL).await;
-            continue;
+        let is_first = shared.unanswered.fetch_add(1, Relaxed) == 0;
+        sleep(if is_first {
+            UDP_ANSWER_WITHIN
+        } else {
+            UDP_QUICK_PING
+        })
+        .await;
+        match shared.unanswered.load(Relaxed) {
+            0 => sleep(UDP_PING_INTERVAL - UDP_ANSWER_WITHIN).await,
+            1..UDP_IS_DEAD => {}
+            _ => {
+                use_tcp(shared, out);
+                sleep(UDP_RETRY_INTERVAL).await;
+            }
         }
-        if shared.udp_ok.swap(false, Relaxed) {
-            tracing::warn!("UDP stopped working, voice now uses TCP");
-        }
-        if shared.lost_step.swap(false, Relaxed) {
-            // An empty message asks the server for its nonce.
-            let _ = out.send(proto::CryptSetup::default().to_frame());
-        }
-        // A server sends voice the way it got the last packet, and that was the
-        // ping. So who only listens has to say something over TCP after it.
-        sleep(UDP_PING_AHEAD).await;
-        let _ = out.send(proto::frame(proto::UDP_TUNNEL, &voice::encode_loopback()));
-        sleep(UDP_RETRY_INTERVAL).await;
     }
+}
+
+fn use_tcp(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>) {
+    if shared.udp_ok.swap(false, Relaxed) {
+        tracing::warn!("UDP stopped working, voice now uses TCP");
+    }
+    if shared.lost_step.swap(false, Relaxed) {
+        // An empty message asks the server for its nonce.
+        let _ = out.send(proto::CryptSetup::default().to_frame());
+    }
+    // A server sends voice the way it got the last packet, and that was the
+    // ping. So who only listens has to say something over TCP after it.
+    let _ = out.send(proto::frame(proto::UDP_TUNNEL, &voice::encode_loopback()));
 }
 
 fn handle_datagram(shared: &Shared, data: &[u8]) {
@@ -659,7 +669,7 @@ fn handle_datagram(shared: &Shared, data: &[u8]) {
     match voice::decode(&plain) {
         Some(Incoming::Ping(sent)) => {
             let now = shared.now_ms();
-            shared.last_udp_answer_ms.store(now, Relaxed);
+            shared.unanswered.store(0, Relaxed);
             shared
                 .udp_ping_ms
                 .store(now.saturating_sub(sent) as u32, Relaxed);

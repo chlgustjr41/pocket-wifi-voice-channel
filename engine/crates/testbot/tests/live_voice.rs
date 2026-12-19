@@ -62,6 +62,7 @@ async fn voice_arrives_complete_over_udp_and_tcp() {
 /// Passes everything between one client and a server on, and can lose its UDP packets.
 struct Relay {
     port: u16,
+    is_weak: Arc<AtomicBool>,
     up_is_dead: Arc<AtomicBool>,
     down_is_dead: Arc<AtomicBool>,
 }
@@ -74,6 +75,7 @@ impl Relay {
         onward.connect(("127.0.0.1", server)).await.unwrap();
         let relay = Self {
             port,
+            is_weak: Arc::default(),
             up_is_dead: Arc::default(),
             down_is_dead: Arc::default(),
         };
@@ -83,19 +85,26 @@ impl Relay {
             let _ = tokio::io::copy_bidirectional(&mut from, &mut to).await;
         });
         let (up_is_dead, down_is_dead) = (relay.up_is_dead.clone(), relay.down_is_dead.clone());
+        let is_weak = relay.is_weak.clone();
         tokio::spawn(async move {
             let (mut up, mut down) = ([0; 2048], [0; 2048]);
+            let (mut ups, mut downs) = (0, 0);
             let mut peer = None;
+            // A weak link loses every fourth packet.
+            let passes = |count: &mut u32, is_dead: &AtomicBool| {
+                *count += 1;
+                !is_dead.load(Relaxed) && !(is_weak.load(Relaxed) && count.is_multiple_of(4))
+            };
             loop {
                 tokio::select! {
                     Ok((len, from)) = client.recv_from(&mut up) => {
                         peer = Some(from);
-                        if !up_is_dead.load(Relaxed) {
+                        if passes(&mut ups, &up_is_dead) {
                             let _ = onward.send(&up[..len]).await;
                         }
                     }
                     Ok(len) = onward.recv(&mut down) => {
-                        if let (Some(peer), false) = (peer, down_is_dead.load(Relaxed)) {
+                        if let (Some(peer), true) = (peer, passes(&mut downs, &down_is_dead)) {
                             let _ = client.send_to(&down[..len], peer).await;
                         }
                     }
@@ -169,6 +178,33 @@ async fn voice_goes_on_when_udp_dies() {
     for worst in join_all(all).await {
         assert!(worst < 2 * SECOND, "{worst:?} missing");
     }
+}
+
+/// With many lost packets TCP is worse than UDP, because one lost packet holds up
+/// all the others. So a weak link is not a dead one.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the test servers"]
+async fn a_weak_link_stays_on_udp() {
+    let port = SERVERS[0].1;
+    let (near_talker, near_listener) = (Relay::to(port).await, Relay::to(port).await);
+    let talker = join(near_talker.port, "Talker").await;
+    let listener = join(near_listener.port, "Listener").await;
+    for bot in [&talker, &listener] {
+        assert!(bot.wait_for_udp(SECOND).await);
+    }
+    near_talker.is_weak.store(true, Relaxed);
+    near_listener.is_weak.store(true, Relaxed);
+    let uses_tcp = |b: &Bot| (!b.client.stats().udp).then_some(());
+    let (_, heard, talker_moved, listener_moved) = tokio::join!(
+        talker.say_tone(1000.0, 15 * SECOND, 32_000),
+        listener.record(16 * SECOND),
+        talker.wait(15 * SECOND, uses_tcp),
+        listener.wait(15 * SECOND, uses_tcp),
+    );
+    let (sound, gap) = heard.sound_and_gap();
+    println!("weak link: {sound:?} of 15 s, longest gap {gap:?}");
+    assert_eq!((talker_moved, listener_moved), (None, None));
+    assert!(sound > 14 * SECOND && gap < SECOND / 5);
 }
 
 /// Three voices at once lose more than 128 packets in a second. Then the counters
