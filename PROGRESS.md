@@ -51,6 +51,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 7. **Wi-Fi with the screen off.** Since Android 14 there is only the low-latency Wi-Fi lock, and it works only while the screen is on. The voice delay with the screen off must be measured on the S24 Ultra.
 8. **Short UDP outages.** The first 30-minute test had one hole of 6.9 s. UDP had stopped for a moment, and the engine needed 8 s to notice. The cause of the outage is not known (emulator or Docker). Now the engine asks twice a second and changes to TCP after 8 missing answers in a row. That takes about 1.4 s. A weak link that only loses single packets stays on UDP.
 9. **A stopped host.** Open browsers kept the old hub and its music alive. Now they are let go and find the new hub by themselves.
+10. **Setup with another server.** A server chosen under "More server settings" was lost in step 4 of the setup, and saving a server forgot its certificate. Both screens now start with what is saved.
 
 ## Test results
 
@@ -63,7 +64,7 @@ All voices, songs and settings in these tests are generated test data.
 | Rust unit tests | 101 pass |
 | Live voice tests (9) and room tests (9) against the test servers | pass |
 | Live router tests on the stand-in (6) | pass |
-| App tests (347) and Android lint | pass |
+| App tests (353) and Android lint | pass |
 | Web page tests (65) | pass; page is 91.4 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
@@ -198,12 +199,7 @@ Write "ok" or what went wrong in the last column.
 
 ### At home, without the router
 
-Prepare:
-1. PC: start Docker, then `docker compose -f tools/test-server/compose.yaml up -d`. Turn the VPN of the PC off.
-2. Phone: switch on USB debugging and connect the cable. PC, in PowerShell: `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\app\build\outputs\apk\debug\app-debug.apk`.
-3. Phone: use the same Wi-Fi as the PC.
-
-In the app choose the server **Home test** and type the address of the PC.
+Prepare the PC and the phone with "Try it at home without the router" in `docs/HOST_GUIDE.md`.
 
 | Test | Do this | It is right when | Result |
 |---|---|---|---|

@@ -93,5 +93,62 @@ To get help, open **Settings**, **Diagnostics**, **Save as a file**. The file ha
 
 ## Try it at home without the router
 
-`tools/test-server` runs the same voice server on a PC with Docker. Phones must be on the same Wi-Fi as the PC,
-and Windows must allow port 64738. In the app, choose the server **Home test** and type the address of the PC.
+At home the PC does the work of the router: it runs the voice server. The phone is the host, as on the slope.
+The PC is also the second rider.
+
+| Device | Job |
+|---|---|
+| PC | Voice server (Docker), second rider (Mumble), web page (browser) |
+| Phone | WiFiVC app, host, music |
+
+Phone and PC must be on the same home network. Do not use a guest Wi-Fi. Run all commands in the project folder.
+
+### PC
+
+1. Turn off every VPN on the PC. It can block the phone.
+2. Start Docker Desktop. Then start the voice server:
+   `docker compose -f tools/test-server/compose.yaml up -d umurmur`
+3. Windows must allow port 64738 for TCP and UDP from other devices.
+4. Find the address of the PC: run `ipconfig` and take the IPv4 address of the home network, for example `192.168.1.20`.
+5. Install Mumble: `winget install --id Mumble.Mumble.Client -e`
+
+### Phone (Samsung Galaxy)
+
+1. **Settings**, **About phone**, **Software information**: touch **Build number** 7 times.
+2. **Settings**, **Developer options**: turn on **USB debugging**. If it is blocked, turn off
+   **Settings**, **Security and privacy**, **Auto Blocker** for the test.
+3. Connect the cable. Allow the PC on the phone. Then on the PC, in PowerShell:
+   `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\app\build\outputs\apk\debug\app-debug.apk`
+4. Turn off every VPN on the phone and join the home Wi-Fi.
+5. Open WiFiVC and go through the setup. Step 4 is different at home:
+   1. Touch **More server settings**, then **Home test**.
+   2. Type the address of the PC and the password `test-voice`. It is only for this test server.
+   3. Touch **Save**, then **Back**, then **Next**.
+6. After the setup touch **Join**. You see **Connected**.
+
+### Talk
+
+1. Use a headset on the PC. Without it you hear an echo.
+2. Open Mumble on the PC. Add a server: address `127.0.0.1`, port `64738`, any name, password `test-voice`.
+   Accept the certificate.
+3. Hold the big button on the phone and talk. Then talk on the PC.
+
+### Host
+
+1. On the phone: **Menu**, **Host**. Choose a **Group PIN** and touch **Become the host**.
+2. Touch **Add a folder** and choose a folder with songs. Then **Menu**, **Music**, **Add songs**.
+3. On the PC open the address that the phone shows under **Channel page**. Type a name and the PIN.
+4. Chat, add a song, and touch **Listen here**.
+
+### When something does not work
+
+| Problem | Try this |
+|---|---|
+| The phone stays on "Joining…" | VPN off on both. Same Wi-Fi. Is the address of the PC still the same? |
+| "Wrong password" | The password of the test server is `test-voice`. |
+| "This may be a false server" | Only if you have built the test server again: **The router is new, trust it**. |
+| The PC cannot open the page | Type `http://` in front. VPN off. The app must still say **You are the host**. |
+| The PC does not find the phone by cable | Copy `app-debug.apk` to the phone and open it there in **My Files**. |
+
+When you finish: `docker compose -f tools/test-server/compose.yaml stop`, and turn **Auto Blocker** on again.
+On the slope change back: **Menu**, **Settings**, **Voice server**, **Slope**, **Save**.
