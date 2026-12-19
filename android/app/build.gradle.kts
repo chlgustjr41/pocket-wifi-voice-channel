@@ -84,6 +84,8 @@ android {
         disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi")
         // The app is one APK file with both languages inside, never a bundle.
         disable += "AppBundleLocaleChanges"
+        // Nobody rides with a laptop.
+        disable += "ChromeOsAbiSupport"
         error += listOf("HardcodedText", "MissingTranslation", "ExtraTranslation")
     }
 }

@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 use std::fs::File;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU8, AtomicU32, Ordering::Relaxed};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
@@ -68,6 +68,12 @@ struct Setup {
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
+/// Every test has its own address of this computer, so no test takes a port from another one.
+fn own_address() -> IpAddr {
+    static NEXT: AtomicU8 = AtomicU8::new(2);
+    Ipv4Addr::new(127, 0, 0, NEXT.fetch_add(1, Relaxed)).into()
+}
+
 impl Setup {
     async fn new() -> Self {
         let folder = tempfile::tempdir().unwrap();
@@ -88,7 +94,7 @@ impl Setup {
         );
         let backend = Arc::new(FakeBackend::default());
         let config = HubConfig {
-            bind: "127.0.0.1".parse().unwrap(),
+            bind: own_address(),
             folder: folder.path().join("hub"),
             host_name: "Jacob".into(),
             signer: test_signer(),
