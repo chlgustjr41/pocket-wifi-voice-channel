@@ -3,3 +3,6 @@
 pub mod model;
 pub mod store;
 pub mod text;
+
+#[cfg(feature = "uniffi")]
+uniffi::setup_scaffolding!();

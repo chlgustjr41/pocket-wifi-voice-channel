@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
-use sha2::{Digest, Sha256};
 use wifivc_common::model::{Channel, ClientKind, Member, MemberKind, Telemetry};
 
 /// App riders send a sign of life every five seconds.
@@ -17,17 +16,18 @@ pub struct VoiceUser {
     pub channel_id: u32,
     pub muted: bool,
     pub deafened: bool,
+    pub is_host: bool,
+    pub is_dj: bool,
 }
 
-/// What the host phone sees on the voice server.
+/// What one phone sees on the voice server.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VoiceView {
     pub online: bool,
-    /// The voice sessions of the host and of its DJ.
-    pub host: Option<u32>,
-    pub dj: Option<u32>,
     pub channels: Vec<Channel>,
     pub users: Vec<VoiceUser>,
+    /// The state of the host phone itself.
+    pub host_telemetry: Option<Telemetry>,
 }
 
 /// One member who has a session on the hub.
@@ -41,13 +41,6 @@ pub struct Presence {
     pub left: bool,
     pub telemetry: Option<Telemetry>,
     pub last_seen: Instant,
-}
-
-/// The same name is the same person, on every device and in every browser.
-pub fn person_id(name: &str) -> String {
-    let hash = Sha256::digest(name.to_lowercase());
-    let hex: String = hash.iter().take(5).map(|b| format!("{b:02x}")).collect();
-    format!("w:{hex}")
 }
 
 pub fn voice_id(session: u32) -> String {
@@ -64,28 +57,31 @@ pub fn build(
     talking: &BTreeSet<u32>,
     now: Instant,
 ) -> Vec<Member> {
-    let mut by_person: BTreeMap<&str, Vec<&Presence>> = BTreeMap::new();
+    let mut by_name: BTreeMap<String, Vec<&Presence>> = BTreeMap::new();
     for p in people {
-        by_person.entry(&p.id).or_default().push(p);
+        by_name.entry(p.name.to_lowercase()).or_default().push(p);
     }
 
     let mut members: Vec<Member> = voice
         .users
         .iter()
         .map(|user| {
-            let is_dj = voice.dj == Some(user.session);
-            let is_host = voice.host == Some(user.session);
+            let VoiceUser { is_host, is_dj, .. } = *user;
             let mine = if is_dj {
                 None
             } else {
-                by_person.remove(person_id(&user.name).as_str())
+                by_name.remove(&user.name.to_lowercase())
             };
             let mine = mine.unwrap_or_default();
             let app = mine
                 .iter()
                 .filter(|p| p.client == ClientKind::App && !p.left)
                 .max_by_key(|p| p.last_seen);
-            let telemetry = app.and_then(|p| p.telemetry.as_ref());
+            let telemetry = if is_host {
+                voice.host_telemetry.as_ref()
+            } else {
+                app.and_then(|p| p.telemetry.as_ref())
+            };
             Member {
                 id: voice_id(user.session),
                 kind: match (is_dj, is_host || app.is_some()) {
@@ -108,14 +104,14 @@ pub fn build(
         })
         .collect();
 
-    for (id, mine) in by_person {
-        if !mine.iter().any(|p| p.connected) {
+    for mine in by_name.into_values() {
+        let Some(first) = mine.iter().find(|p| p.connected) else {
             continue;
-        }
+        };
         members.push(Member {
-            id: id.into(),
+            id: first.id.clone(),
             kind: MemberKind::Web,
-            name: mine[0].name.clone(),
+            name: first.name.clone(),
             channel_id: None,
             talking: false,
             muted: false,
@@ -142,12 +138,14 @@ mod tests {
             channel_id: 1,
             muted: false,
             deafened: false,
+            is_host: session == 1,
+            is_dj: session == 2,
         }
     }
 
     fn visitor(name: &str, client: ClientKind, seen: Instant) -> Presence {
         Presence {
-            id: person_id(name),
+            id: format!("w:{name}"),
             name: name.into(),
             client,
             connected: true,
@@ -166,9 +164,8 @@ mod tests {
         let now = Instant::now();
         let voice = VoiceView {
             online: true,
-            host: Some(1),
-            dj: Some(2),
             channels: vec![],
+            host_telemetry: None,
             users: vec![
                 user(2, "DJ_Jacob"),
                 user(3, "Mina"),

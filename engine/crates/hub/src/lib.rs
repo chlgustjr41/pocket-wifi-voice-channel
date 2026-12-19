@@ -19,11 +19,11 @@ use std::time::Duration;
 use axum::serve::ListenerExt;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
-use wifivc_common::model::{ServerEvent, VoiceServer};
+use wifivc_common::model::{ChatSource, ServerEvent, VoiceServer};
 use wifivc_dj::{Dj, Library};
 
-pub use members::{VoiceUser, VoiceView, person_id};
-pub use shared::{Failure, Shared};
+pub use members::{VoiceUser, VoiceView, build as build_members, parse_voice_id, voice_id};
+pub use shared::{DJ_PREFIX, Failure, Shared};
 
 const FIRST_PORT: u16 = 8080;
 const LAST_PORT: u16 = 8089;
@@ -33,8 +33,9 @@ const HOUSEKEEPING: Duration = Duration::from_secs(1);
 
 /// What the hub asks from the app around it.
 pub trait Backend: Send + Sync + 'static {
-    /// Writes into the voice channel. `name` is `None` for notes of the hub.
-    fn relay_chat(&self, name: Option<&str>, text: &str);
+    /// Writes into the voice channel: `Voice` for the host's own words, `Web`
+    /// for a page visitor, `System` for a note of the hub.
+    fn relay_chat(&self, source: ChatSource, name: &str, text: &str);
     /// Removes a voice user from the server.
     fn kick(&self, session: u32);
     /// Sees every event that the hub sends out.

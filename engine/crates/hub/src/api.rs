@@ -19,7 +19,7 @@ use serde::de::DeserializeOwned;
 use tokio_util::io::ReaderStream;
 use wifivc_common::model::*;
 
-use crate::sessions::Costly;
+use crate::sessions::Action;
 use crate::shared::{Failure, Shared};
 use crate::{assets, live, upload};
 
@@ -145,6 +145,7 @@ impl IntoResponse for Failure {
             Forbidden => (StatusCode::FORBIDDEN, "Your role may not do this."),
             NotFound => (StatusCode::NOT_FOUND, "There is no such thing."),
             WrongPin => (StatusCode::FORBIDDEN, "The PIN is wrong."),
+            NameTaken => (StatusCode::CONFLICT, "Somebody else uses this name."),
             Blocked => (
                 StatusCode::TOO_MANY_REQUESTS,
                 "Too many wrong PINs. Wait a minute.",
@@ -216,7 +217,7 @@ async fn chat(
 
 async fn send_chat(State(hub): Hub, caller: Caller, Input(chat): Input<ChatRequest>) -> Done {
     let you = caller.needs(Role::Member)?;
-    hub.limit(&caller.token, Costly::Chat)?;
+    hub.limit(&caller.token, Action::Chat)?;
     hub.send_chat(you, &chat.text)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -226,7 +227,7 @@ struct LibraryQuery {
     #[serde(default)]
     query: String,
     #[serde(default)]
-    page: usize,
+    page: u32,
 }
 
 async fn library(
@@ -266,7 +267,8 @@ async fn move_in_queue(State(hub): Hub, caller: Caller, Input(change): Input<Mov
 }
 
 async fn vote_skip(State(hub): Hub, caller: Caller) -> Done {
-    hub.vote_skip(caller.needs(Role::Member)?);
+    caller.needs(Role::Member)?;
+    hub.vote_skip(&caller.token);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -310,7 +312,7 @@ async fn upload_song(
     form: Multipart,
 ) -> Result<Json<Track>, Failure> {
     caller.needs(Role::Member)?;
-    hub.limit(&caller.token, Costly::Upload)?;
+    hub.limit(&caller.token, Action::Upload)?;
     upload::receive(hub, form).await.map(Json)
 }
 
@@ -318,7 +320,7 @@ async fn upload_song(
 async fn app_file(State(hub): Hub, caller: Caller) -> Result<Response, Failure> {
     caller.needs(Role::Member)?;
     let path = hub.app_file.as_ref().ok_or(Failure(ErrorCode::NotFound))?;
-    hub.limit(&caller.token, Costly::AppDownload)?;
+    hub.limit(&caller.token, Action::AppDownload)?;
     let gone = |_| Failure(ErrorCode::NotFound);
     let file = tokio::fs::File::open(path).await.map_err(gone)?;
     let size = file.metadata().await.map_err(gone)?.len();

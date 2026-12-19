@@ -13,7 +13,7 @@ use wifivc_common::store;
 
 use crate::song::{SongError, read_info};
 
-pub const PAGE_SIZE: usize = 50;
+pub const PAGE_SIZE: u32 = 50;
 
 /// Opens a song by its location: an Android content address, or a path.
 pub trait TrackOpener: Send + Sync {
@@ -147,7 +147,7 @@ impl Library {
     }
 
     /// Every word of `query` must appear in the title, artist or file name.
-    pub fn search(&self, query: &str, page: usize) -> LibraryPage {
+    pub fn search(&self, query: &str, page: u32) -> LibraryPage {
         let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
         let entries = self.entries.read();
         let mut hits: Vec<(String, &Entry)> = entries
@@ -163,13 +163,13 @@ impl Library {
             .collect();
         hits.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.track.id.cmp(&b.1.track.id)));
         LibraryPage {
-            total: hits.len(),
+            total: hits.len() as u32,
             page,
             page_size: PAGE_SIZE,
             tracks: hits
                 .iter()
-                .skip(page.saturating_mul(PAGE_SIZE))
-                .take(PAGE_SIZE)
+                .skip(page.saturating_mul(PAGE_SIZE) as usize)
+                .take(PAGE_SIZE as usize)
                 .map(|(_, e)| e.track.clone())
                 .collect(),
         }

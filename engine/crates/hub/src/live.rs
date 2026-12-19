@@ -1,7 +1,7 @@
 //! The live connection: events, signs of life and sound.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use tokio::sync::broadcast::Receiver;
@@ -11,6 +11,7 @@ use wifivc_common::model::{
     BUS_MUSIC, BUS_VOICE, CLOSE_UNAUTHORIZED, ClientEvent, Role, ServerEvent, You,
 };
 
+use crate::sessions::Bucket;
 use crate::shared::{Live, Shared, Sound};
 
 /// Larger than any message a client has to send.
@@ -30,6 +31,8 @@ struct Connection {
     sound: Option<Receiver<Sound>>,
     voice: bool,
     music: bool,
+    /// Slows down floods of messages.
+    messages: Bucket,
 }
 
 /// Why a connection ends.
@@ -57,6 +60,7 @@ pub async fn serve(mut socket: WebSocket, shared: Arc<Shared>) {
         sound: None,
         voice: false,
         music: false,
+        messages: Bucket::new(30.0, 3.0, Instant::now()),
     };
     let _ = connection.run(&mut live).await;
     connection
@@ -94,8 +98,12 @@ impl Connection {
                             return Err(Ended);
                         }
                     }
-                    // This client was too slow. A fresh state repairs it.
-                    Err(RecvError::Lagged(_)) => self.send_state().await?,
+                    // This client was too slow. A fresh state repairs it, unless
+                    // the end of the session was among the lost events.
+                    Err(RecvError::Lagged(_)) => {
+                        self.check_session()?;
+                        self.send_state().await?;
+                    }
                     Err(RecvError::Closed) => return Err(Ended),
                 },
                 sound = next_sound(&mut self.sound) => {
@@ -110,6 +118,10 @@ impl Connection {
                 }
                 message = self.socket.recv() => {
                     silence.as_mut().reset(tokio::time::Instant::now() + SILENT_FOR);
+                    self.check_session()?;
+                    if !self.messages.take(Instant::now()) {
+                        return Err(Ended);
+                    }
                     match message {
                         Some(Ok(Message::Text(text))) => self.handle(&text).await?,
                         Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
@@ -122,14 +134,16 @@ impl Connection {
     }
 
     async fn handle(&mut self, text: &str) -> Result<(), Ended> {
-        if self.shared.who(&self.token).is_err() {
-            return Err(Ended);
-        }
         match serde_json::from_str(text) {
             Ok(ClientEvent::Ping) => self.send_event(&ServerEvent::Pong).await,
             Ok(ClientEvent::Listen { voice, music }) => self.listen(voice, music).await,
             Ok(ClientEvent::Hello { .. }) | Err(_) => Err(Ended),
         }
+    }
+
+    /// Also notes that this person is alive.
+    fn check_session(&self) -> Result<(), Ended> {
+        self.shared.who(&self.token).map(|_| ()).map_err(|_| Ended)
     }
 
     async fn listen(&mut self, voice: bool, music: bool) -> Result<(), Ended> {

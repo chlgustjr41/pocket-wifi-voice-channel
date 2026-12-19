@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "camelCase")]
 pub enum Role {
     /// No PIN: sees names and the current song.
@@ -16,6 +17,7 @@ pub enum Role {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "camelCase")]
 pub enum MemberKind {
     /// Uses the WiFiVC Android app.
@@ -29,10 +31,11 @@ pub enum MemberKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct Member {
-    /// `m:<session>` for voice users, `w:<hash of the name>` for web-only
-    /// visitors. `You::id` always has the second form.
+    /// `m:<session>` for voice users, `w:<hash>` for web-only visitors.
+    /// `You::id` always has the second form.
     pub id: String,
     pub kind: MemberKind,
     pub name: String,
@@ -51,6 +54,7 @@ pub struct Member {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct Channel {
     pub id: u32,
@@ -59,6 +63,7 @@ pub struct Channel {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct Track {
     pub id: String,
@@ -70,6 +75,7 @@ pub struct Track {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct QueueItem {
     pub id: u64,
@@ -80,6 +86,7 @@ pub struct QueueItem {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "camelCase")]
 pub enum PlayerStatus {
     #[default]
@@ -91,6 +98,7 @@ pub enum PlayerStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "camelCase")]
 pub enum Repeat {
     #[default]
@@ -100,6 +108,7 @@ pub enum Repeat {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct Player {
     pub status: PlayerStatus,
@@ -115,6 +124,7 @@ pub struct Player {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "camelCase")]
 pub enum ChatSource {
     Voice,
@@ -124,6 +134,7 @@ pub enum ChatSource {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct ChatMessage {
     pub id: u64,
@@ -197,6 +208,7 @@ pub struct SessionResponse {
 
 /// What a member needs to connect a Mumble app.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceServer {
     pub address: String,
@@ -211,6 +223,7 @@ pub struct ChatRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct ChatPage {
     /// Oldest first.
@@ -219,12 +232,13 @@ pub struct ChatPage {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryPage {
     pub tracks: Vec<Track>,
-    pub total: usize,
-    pub page: usize,
-    pub page_size: usize,
+    pub total: u32,
+    pub page: u32,
+    pub page_size: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -238,7 +252,7 @@ pub struct AddToQueue {
 pub struct MoveInQueue {
     pub id: u64,
     /// The new place, counted from 0.
-    pub to: usize,
+    pub to: u32,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -253,7 +267,7 @@ pub struct PlayerCommand {
     pub repeat: Option<Repeat>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Telemetry {
     pub battery: Option<u8>,
@@ -269,6 +283,7 @@ pub struct ApiError {
 
 /// Stable names. The page and the app translate these, not `message`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "camelCase")]
 pub enum ErrorCode {
     BadRequest,
@@ -278,6 +293,8 @@ pub enum ErrorCode {
     Forbidden,
     NotFound,
     WrongPin,
+    /// Another person, or the host, uses this name.
+    NameTaken,
     /// Too many wrong PINs. Wait a minute.
     Blocked,
     RateLimited,
@@ -291,6 +308,7 @@ pub enum ErrorCode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "camelCase")]
 pub enum RangeChange {
     /// Vanished without saying goodbye.

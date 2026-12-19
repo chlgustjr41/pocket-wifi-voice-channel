@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::fs::File;
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::time::Duration;
@@ -41,13 +42,13 @@ impl DjOutput for FakeOutput {
 
 #[derive(Default)]
 struct FakeBackend {
-    chat: Mutex<Vec<(Option<String>, String)>>,
+    chat: Mutex<Vec<(String, String)>>,
     kicked: AtomicU32,
 }
 
 impl Backend for FakeBackend {
-    fn relay_chat(&self, name: Option<&str>, text: &str) {
-        self.chat.lock().push((name.map(Into::into), text.into()));
+    fn relay_chat(&self, _: ChatSource, name: &str, text: &str) {
+        self.chat.lock().push((name.into(), text.into()));
     }
     fn kick(&self, session: u32) {
         self.kicked.store(session, Relaxed);
@@ -111,11 +112,12 @@ impl Setup {
             channel_id: 1,
             muted: false,
             deafened: false,
+            is_host: session == 1,
+            is_dj: session == 2,
         };
         hub.shared().set_voice(VoiceView {
             online: true,
-            host: Some(1),
-            dj: Some(2),
+            host_telemetry: None,
             channels: vec![Channel {
                 id: 1,
                 parent_id: None,
@@ -154,12 +156,21 @@ impl Setup {
     }
 
     async fn join(&self, name: &str, pin: Option<&str>) -> String {
-        let body = json!({ "name": name, "pin": pin, "client": "web" });
-        let (status, answer) = self
-            .call(Method::POST, "/api/session", None, Some(body))
-            .await;
+        let (status, answer) = self.try_join(name, pin, name.len() as u8).await;
         assert_eq!(status, StatusCode::OK, "{answer}");
         answer["token"].as_str().unwrap().into()
+    }
+
+    /// Every device has its own loopback address, like phones on a Wi-Fi.
+    async fn try_join(&self, name: &str, pin: Option<&str>, device: u8) -> (StatusCode, Value) {
+        let http = Client::builder()
+            .local_address(IpAddr::from([127, 0, 1, device]))
+            .build()
+            .unwrap();
+        let body = json!({ "name": name, "pin": pin, "client": "web" });
+        let url = format!("{}/api/session", self.hub.url());
+        let answer = http.post(url).json(&body).send().await.unwrap();
+        (answer.status(), answer.json().await.unwrap())
     }
 
     async fn connect(&self, token: &str) -> Socket {
@@ -234,7 +245,7 @@ async fn every_route_checks_the_role() {
     let s = Setup::new().await;
     let guest = s.join("Guest", None).await;
     let member = s.join("Mina", Some("2468")).await;
-    let host = s.hub.shared().host_token();
+    let host = s.hub.shared().host_token().unwrap();
 
     // Route, body, and what nobody, a guest, a member and the host get.
     let (get, post, delete) = (Method::GET, Method::POST, Method::DELETE);
@@ -410,10 +421,7 @@ async fn chat_goes_both_ways_as_plain_text() {
         (&message["text"], &message["from"]),
         (&json!(nasty), &json!("Sora"))
     );
-    assert_eq!(
-        *s.backend.chat.lock(),
-        [(Some("Sora".into()), nasty.into())]
-    );
+    assert_eq!(*s.backend.chat.lock(), [("Sora".into(), nasty.into())]);
 
     s.hub.shared().chat_from_voice("Mina", "hello");
     assert_eq!(
@@ -504,7 +512,7 @@ async fn listening_is_limited_and_announced() {
     assert_eq!(chat["message"]["text"], "Sora started listening");
     assert_eq!(
         *s.backend.chat.lock(),
-        [(None, "Sora started listening".into())]
+        [("WiFiVC".into(), "Sora started listening".into())]
     );
 
     let mut second = s.connect(&b).await;
@@ -592,10 +600,31 @@ async fn uploads_are_checked_and_can_be_queued() {
 }
 
 #[tokio::test]
+async fn names_belong_to_the_person_who_is_here() {
+    let s = Setup::new().await;
+    for name in ["Jacob", "jacob", "dj_jacob"] {
+        let (status, answer) = s.try_join(name, Some("2468"), 9).await;
+        assert_eq!(
+            (status.as_u16(), &answer["code"]),
+            (409, &json!("nameTaken")),
+            "{name}"
+        );
+    }
+    let (_, sora) = s.try_join("Sora", Some("2468"), 1).await;
+    let mut socket = s.connect(sora["token"].as_str().unwrap()).await;
+    event(&mut socket, "state").await;
+    let (status, _) = s.try_join("sora", Some("2468"), 2).await;
+    assert_eq!(status, 409, "from another phone");
+    let (status, again) = s.try_join("Sora", Some("2468"), 1).await;
+    assert_eq!(status, 200, "from a second browser on the same phone");
+    assert_eq!(again["you"]["id"], sora["you"]["id"]);
+}
+
+#[tokio::test]
 async fn kicks_and_new_pins_end_sessions() {
     let s = Setup::new().await;
     let token = s.join("Sora", Some("2468")).await;
-    let host = s.hub.shared().host_token();
+    let host = s.hub.shared().host_token().unwrap();
     let mut socket = s.connect(&token).await;
     let state = event(&mut socket, "state").await["state"].clone();
     let id = state["you"]["id"].clone();

@@ -1,7 +1,8 @@
 //! Songs that members send.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::Multipart;
@@ -17,13 +18,45 @@ const MB: u64 = 1024 * 1024;
 /// Enough to recognise every format below.
 const HEAD: usize = 12;
 
-/// Removes the file unless it was kept.
-struct Unfinished(Option<PathBuf>);
+/// Bytes of all stored uploads and of those on their way.
+pub struct Storage {
+    used: AtomicU64,
+}
 
-impl Drop for Unfinished {
+impl Storage {
+    pub fn measure(folder: &Path) -> std::io::Result<Self> {
+        let mut used = 0;
+        for file in std::fs::read_dir(folder)? {
+            used += file?.metadata()?.len();
+        }
+        Ok(Self {
+            used: AtomicU64::new(used),
+        })
+    }
+
+    fn take(&self, bytes: u64, limit: u64) -> bool {
+        let add = |used: u64| used.checked_add(bytes).filter(|total| *total <= limit);
+        self.used.try_update(Relaxed, Relaxed, add).is_ok()
+    }
+
+    pub fn give_back(&self, bytes: u64) {
+        self.used.fetch_sub(bytes, Relaxed);
+    }
+}
+
+/// Removes the file and frees its room, unless it was kept.
+struct Unfinished<'a> {
+    path: &'a Path,
+    storage: &'a Storage,
+    size: u64,
+    kept: bool,
+}
+
+impl Drop for Unfinished<'_> {
     fn drop(&mut self) {
-        if let Some(path) = self.0.take() {
-            let _ = std::fs::remove_file(path);
+        if !self.kept {
+            let _ = std::fs::remove_file(self.path);
+            self.storage.give_back(self.size);
         }
     }
 }
@@ -48,8 +81,7 @@ pub async fn receive(shared: Arc<Shared>, mut form: Multipart) -> Result<Track, 
 async fn save(shared: Arc<Shared>, mut field: Field<'_>, name: String) -> Result<Track, Failure> {
     let settings = shared.settings();
     let limit = u64::from(settings.max_upload_mb) * MB;
-    let room = (u64::from(settings.max_uploads_total_mb) * MB)
-        .saturating_sub(folder_size(&shared.uploads).await);
+    let total_limit = u64::from(settings.max_uploads_total_mb) * MB;
 
     // The name on disk is random and never comes from the sender.
     let path = shared
@@ -60,21 +92,26 @@ async fn save(shared: Arc<Shared>, mut field: Field<'_>, name: String) -> Result
         Failure(ErrorCode::StorageFull)
     };
     let mut file = tokio::fs::File::create(&path).await.map_err(disk_full)?;
-    let mut unfinished = Unfinished(Some(path.clone()));
-    let mut size = 0;
+    let mut upload = Unfinished {
+        path: &path,
+        storage: &shared.storage,
+        size: 0,
+        kept: false,
+    };
     let mut head = Vec::with_capacity(HEAD);
     while let Some(chunk) = field
         .chunk()
         .await
         .map_err(|_| Failure(ErrorCode::BadRequest))?
     {
-        size += chunk.len() as u64;
-        if size > limit {
+        let bytes = chunk.len() as u64;
+        if upload.size + bytes > limit {
             return Err(Failure(ErrorCode::TooLarge));
         }
-        if size > room {
+        if !shared.storage.take(bytes, total_limit) {
             return Err(Failure(ErrorCode::StorageFull));
         }
+        upload.size += bytes;
         if head.len() < HEAD {
             head.extend(chunk.iter().take(HEAD - head.len()));
             if head.len() == HEAD && !is_audio(&head) {
@@ -92,7 +129,7 @@ async fn save(shared: Arc<Shared>, mut field: Field<'_>, name: String) -> Result
     let found = FoundFile {
         location: path.to_string_lossy().into(),
         file_name: name,
-        size,
+        size: upload.size,
         modified: SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs() as i64),
@@ -105,24 +142,8 @@ async fn save(shared: Arc<Shared>, mut field: Field<'_>, name: String) -> Result
             SongError::Open(e) => disk_full(e),
             SongError::Unsupported(_) | SongError::Damaged => Failure(ErrorCode::NotAudio),
         })?;
-    unfinished.0 = None;
+    upload.kept = true;
     Ok(track)
-}
-
-async fn folder_size(folder: &Path) -> u64 {
-    let folder = folder.to_path_buf();
-    let size = tokio::task::spawn_blocking(move || {
-        let files = std::fs::read_dir(folder)?;
-        Ok::<_, std::io::Error>(
-            files
-                .flatten()
-                .filter_map(|f| f.metadata().ok())
-                .map(|m| m.len())
-                .sum(),
-        )
-    });
-    // When the folder cannot be read, refuse uploads instead of guessing.
-    size.await.ok().and_then(Result::ok).unwrap_or(u64::MAX)
 }
 
 /// Looks at the first bytes. The file name proves nothing.
@@ -140,6 +161,17 @@ fn is_audio(head: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn many_uploads_share_one_limit() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("old"), [0; 400]).unwrap();
+        let storage = Storage::measure(folder.path()).unwrap();
+        assert!(storage.take(300, 1000) && storage.take(300, 1000));
+        assert!(!storage.take(1, 1000) && !storage.take(u64::MAX, 1000));
+        storage.give_back(300);
+        assert!(storage.take(300, 1000));
+    }
 
     #[test]
     fn recognises_audio_by_content() {

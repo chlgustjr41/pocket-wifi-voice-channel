@@ -1,4 +1,8 @@
 //! Who may do what: tokens, the group PIN and request limits.
+//!
+//! On this small network one address is one device, and one device is one
+//! person. So limits and votes belong to the address, and opening more sessions
+//! gains nothing.
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -6,14 +10,19 @@ use std::time::{Duration, Instant};
 
 use rand::TryRngCore;
 use rand::rngs::OsRng;
+use sha2::{Digest, Sha256};
 use wifivc_common::model::{ClientKind, ErrorCode, Role, Telemetry, You};
 
-use crate::members::{Presence, person_id};
+use crate::members::Presence;
 
 const MAX_WRONG_PINS: u32 = 5;
 const PIN_BLOCK: Duration = Duration::from_secs(60);
-const MAX_SESSIONS: usize = 200;
+const MAX_SESSIONS: usize = 100;
+/// A phone needs two: the Wi-Fi sign-in sheet and the real browser.
+const MAX_SESSIONS_PER_DEVICE: usize = 8;
 const SESSION_LIFE: Duration = Duration::from_secs(12 * 3600);
+/// The id and the voter key of the host.
+pub const HOST_ID: &str = "w:host";
 
 /// Allows `burst` actions at once and `per_second` in the long run.
 #[derive(Debug, Clone)]
@@ -51,51 +60,48 @@ impl Bucket {
     }
 }
 
-/// Actions that cost more than a normal request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Costly {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Action {
+    /// Every request costs one of these, whatever it does.
+    Request,
     Chat,
     Upload,
     AppDownload,
+    /// Every start is told to everybody, so it must not become a flood.
+    Listen,
+}
+
+impl Action {
+    fn bucket(self, now: Instant) -> Bucket {
+        let (burst, per_second) = match self {
+            Self::Request => (120.0, 20.0),
+            Self::Chat => (5.0, 0.5),
+            Self::Upload => (5.0, 0.1),
+            Self::AppDownload => (3.0, 1.0 / 60.0),
+            Self::Listen => (4.0, 1.0 / 15.0),
+        };
+        Bucket::new(burst, per_second, now)
+    }
 }
 
 #[derive(Debug)]
 pub struct Session {
     pub you: You,
+    pub address: IpAddr,
     pub client: ClientKind,
     pub sockets: u32,
     pub listening: bool,
     pub left: bool,
     pub telemetry: Option<Telemetry>,
     pub last_seen: Instant,
-    chat: Bucket,
-    upload: Bucket,
-    download: Bucket,
 }
 
-impl Session {
-    fn new(you: You, client: ClientKind, now: Instant) -> Self {
-        Self {
-            you,
-            client,
-            sockets: 0,
-            listening: false,
-            left: false,
-            telemetry: None,
-            last_seen: now,
-            chat: Bucket::new(5.0, 0.5, now),
-            upload: Bucket::new(5.0, 0.1, now),
-            download: Bucket::new(3.0, 1.0 / 60.0, now),
-        }
-    }
-
-    pub fn may(&mut self, action: Costly, now: Instant) -> bool {
-        match action {
-            Costly::Chat => self.chat.take(now),
-            Costly::Upload => self.upload.take(now),
-            Costly::AppDownload => self.download.take(now),
-        }
-    }
+/// A new session, and old ones that had to make room for it.
+#[derive(Debug)]
+pub struct Opened {
+    pub token: String,
+    pub you: You,
+    pub ended: Vec<String>,
 }
 
 struct WrongPins {
@@ -103,19 +109,28 @@ struct WrongPins {
     blocked_until: Option<Instant>,
 }
 
-#[derive(Default)]
 pub struct Sessions {
     by_token: HashMap<String, Session>,
     wrong_pins: HashMap<IpAddr, WrongPins>,
-    requests: HashMap<IpAddr, Bucket>,
+    limits: HashMap<(IpAddr, Action), Bucket>,
+    /// Makes the ids impossible to guess.
+    salt: [u8; 16],
 }
 
 impl Sessions {
-    /// Every request costs one, whatever it is.
-    pub fn may_request(&mut self, from: IpAddr, now: Instant) -> bool {
-        self.requests
-            .entry(from)
-            .or_insert_with(|| Bucket::new(120.0, 20.0, now))
+    pub fn new() -> Self {
+        Self {
+            by_token: HashMap::new(),
+            wrong_pins: HashMap::new(),
+            limits: HashMap::new(),
+            salt: random(),
+        }
+    }
+
+    pub fn may(&mut self, from: IpAddr, action: Action, now: Instant) -> bool {
+        self.limits
+            .entry((from, action))
+            .or_insert_with(|| action.bucket(now))
             .take(now)
     }
 
@@ -156,28 +171,73 @@ impl Sessions {
         name: &str,
         role: Role,
         client: ClientKind,
+        address: IpAddr,
         now: Instant,
-    ) -> (String, You) {
-        if self.by_token.len() >= MAX_SESSIONS {
-            let oldest = self
-                .by_token
-                .iter()
-                .filter(|(_, s)| s.you.role != Role::Host)
-                .min_by_key(|(_, s)| (s.sockets > 0, s.last_seen))
-                .map(|(token, _)| token.clone());
-            if let Some(token) = oldest {
-                self.by_token.remove(&token);
-            }
+    ) -> Result<Opened, ErrorCode> {
+        // Guests are not shown anywhere, so their names do not matter.
+        let taken = |s: &Session| {
+            s.you.role != Role::Guest
+                && s.sockets > 0
+                && s.address != address
+                && s.you.name.to_lowercase() == name.to_lowercase()
+        };
+        if role == Role::Member && self.by_token.values().any(taken) {
+            return Err(ErrorCode::NameTaken);
         }
+        let ended = self.make_room(role, address)?;
+        let id = match role {
+            Role::Host => HOST_ID.into(),
+            _ => format!("w:{}", self.hash(address, &name.to_lowercase())),
+        };
         let you = You {
-            id: person_id(name),
+            id,
             name: name.into(),
             role,
         };
-        let token = new_token();
+        let token = hex(&random());
+        let session = Session {
+            you: you.clone(),
+            address,
+            client,
+            sockets: 0,
+            listening: false,
+            left: false,
+            telemetry: None,
+            last_seen: now,
+        };
+        self.by_token.insert(token.clone(), session);
+        Ok(Opened { token, you, ended })
+    }
+
+    /// Ends old sessions when there are too many. Nobody can push out people
+    /// with a higher role, and the host always stays.
+    fn make_room(&mut self, role: Role, address: IpAddr) -> Result<Vec<String>, ErrorCode> {
+        let mut ended = Vec::new();
+        let from_here = self.by_token.values().filter(|s| s.address == address);
+        if from_here.count() >= MAX_SESSIONS_PER_DEVICE {
+            ended.extend(self.oldest(|s| s.address == address));
+        } else if self.by_token.len() >= MAX_SESSIONS {
+            ended.extend(
+                self.oldest(|s| s.you.role == Role::Guest)
+                    .or_else(|| self.oldest(|s| s.you.role < role && s.sockets == 0))
+                    .or_else(|| self.oldest(|s| s.you.role == role && s.sockets == 0)),
+            );
+            if ended.is_empty() && role != Role::Host {
+                return Err(ErrorCode::RateLimited);
+            }
+        }
+        for token in &ended {
+            self.by_token.remove(token);
+        }
+        Ok(ended)
+    }
+
+    fn oldest(&self, which: impl Fn(&Session) -> bool) -> Option<String> {
         self.by_token
-            .insert(token.clone(), Session::new(you.clone(), client, now));
-        (token, you)
+            .iter()
+            .filter(|(_, s)| s.you.role != Role::Host && which(s))
+            .min_by_key(|(_, s)| (s.sockets > 0, s.last_seen))
+            .map(|(token, _)| token.clone())
     }
 
     /// Finds a session and notes that its owner is alive.
@@ -192,32 +252,20 @@ impl Sessions {
         self.by_token.get_mut(token)
     }
 
-    /// Ends all sessions of a person except the host's. Returns their tokens.
-    pub fn remove_person(&mut self, id: &str) -> Vec<String> {
-        let tokens: Vec<String> = self
-            .by_token
-            .iter()
-            .filter(|(_, s)| s.you.id == id && s.you.role != Role::Host)
-            .map(|(token, _)| token.clone())
-            .collect();
-        for token in &tokens {
-            self.by_token.remove(token);
-        }
-        tokens
+    /// Ends all sessions under a name except the host's. Returns their tokens.
+    pub fn remove_name(&mut self, name: &str) -> Vec<String> {
+        let name = name.to_lowercase();
+        self.remove(|s| s.you.role != Role::Host && s.you.name.to_lowercase() == name)
     }
 
     /// Ends every member session, for a new PIN. Returns their tokens.
     pub fn remove_members(&mut self) -> Vec<String> {
-        let tokens: Vec<String> = self
-            .by_token
-            .iter()
-            .filter(|(_, s)| s.you.role == Role::Member)
-            .map(|(token, _)| token.clone())
-            .collect();
-        for token in &tokens {
-            self.by_token.remove(token);
-        }
-        tokens
+        self.remove(|s| s.you.role == Role::Member)
+    }
+
+    fn remove(&mut self, which: impl Fn(&Session) -> bool) -> Vec<String> {
+        let gone = self.by_token.extract_if(|_, s| which(s));
+        gone.map(|(token, _)| token).collect()
     }
 
     pub fn listeners(&self) -> usize {
@@ -242,24 +290,63 @@ impl Sessions {
             .collect()
     }
 
+    /// One key per device that may vote, the host included.
+    pub fn voters(&self) -> Vec<String> {
+        let mut voters: Vec<String> = self
+            .by_token
+            .values()
+            .filter(|s| s.you.role == Role::Member && s.sockets > 0)
+            .map(|s| self.voter(s))
+            .collect();
+        voters.push(HOST_ID.into());
+        voters.sort_unstable();
+        voters.dedup();
+        voters
+    }
+
+    pub fn voter_for(&self, token: &str) -> Option<String> {
+        self.by_token.get(token).map(|s| self.voter(s))
+    }
+
+    fn voter(&self, session: &Session) -> String {
+        match session.you.role {
+            Role::Host => HOST_ID.into(),
+            _ => self.hash(session.address, ""),
+        }
+    }
+
     pub fn forget_old(&mut self, now: Instant) {
         self.by_token.retain(|_, s| {
             s.sockets > 0
                 || s.you.role == Role::Host
                 || now.saturating_duration_since(s.last_seen) < SESSION_LIFE
         });
-        self.requests.retain(|_, b| !b.is_full(now));
+        self.limits.retain(|_, b| !b.is_full(now));
         self.wrong_pins
             .retain(|_, t| t.blocked_until.is_none_or(|until| now < until));
     }
+
+    fn hash(&self, address: IpAddr, name: &str) -> String {
+        let hash = Sha256::new()
+            .chain_update(self.salt)
+            .chain_update(address.to_string())
+            .chain_update([0])
+            .chain_update(name)
+            .finalize();
+        hex(&hash[..8])
+    }
 }
 
-/// 128 random bits.
-fn new_token() -> String {
-    let mut bytes = [0u8; 16];
+/// 128 bits from the system.
+fn random() -> [u8; 16] {
+    let mut bytes = [0; 16];
     OsRng
         .try_fill_bytes(&mut bytes)
         .expect("the system has random numbers");
+    bytes
+}
+
+fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -276,75 +363,115 @@ fn same(a: &str, b: &str) -> bool {
 mod tests {
     use super::*;
 
-    const HERE: IpAddr = IpAddr::V4(std::net::Ipv4Addr::new(192, 168, 8, 20));
-    const THERE: IpAddr = IpAddr::V4(std::net::Ipv4Addr::new(192, 168, 8, 21));
+    fn device(n: u8) -> IpAddr {
+        IpAddr::from([192, 168, 8, n])
+    }
+
+    fn join(s: &mut Sessions, name: &str, role: Role, n: u8, now: Instant) -> Opened {
+        s.open(name, role, ClientKind::Web, device(n), now).unwrap()
+    }
 
     #[test]
     fn five_wrong_pins_block_one_address_for_a_minute() {
-        let mut s = Sessions::default();
+        let mut s = Sessions::new();
         let start = Instant::now();
+        let (here, there) = (device(1), device(2));
         for _ in 0..5 {
             assert_eq!(
-                s.check_pin(HERE, Some("0000"), "1234", start),
+                s.check_pin(here, Some("0000"), "1234", start),
                 Err(ErrorCode::WrongPin)
             );
         }
         assert_eq!(
-            s.check_pin(HERE, Some("1234"), "1234", start),
+            s.check_pin(here, Some("1234"), "1234", start),
             Err(ErrorCode::Blocked)
         );
         assert_eq!(
-            s.check_pin(THERE, Some("1234"), "1234", start),
+            s.check_pin(there, Some("1234"), "1234", start),
             Ok(Role::Member)
         );
-        assert_eq!(s.check_pin(HERE, None, "1234", start), Ok(Role::Guest));
+        assert_eq!(s.check_pin(here, None, "1234", start), Ok(Role::Guest));
         s.forget_old(start);
         let later = start + Duration::from_secs(61);
         assert_eq!(
-            s.check_pin(HERE, Some("0000"), "1234", later),
+            s.check_pin(here, Some("0000"), "1234", later),
             Err(ErrorCode::WrongPin)
         );
         assert_eq!(
-            s.check_pin(HERE, Some("1234"), "1234", later),
+            s.check_pin(here, Some("1234"), "1234", later),
             Ok(Role::Member)
         );
     }
 
     #[test]
-    fn tokens_are_long_and_different() {
-        let mut s = Sessions::default();
+    fn one_device_is_one_person_with_one_vote() {
+        let mut s = Sessions::new();
         let now = Instant::now();
-        let (a, you) = s.open("Mina", Role::Member, ClientKind::Web, now);
-        let (b, again) = s.open("MINA", Role::Member, ClientKind::Web, now);
-        assert_eq!((a.len(), b.len()), (32, 32));
-        assert_ne!(a, b);
-        assert_eq!(you.id, again.id, "the same person");
-        assert!(s.touch(&a, now).is_some() && s.touch("x", now).is_none());
-        assert_eq!(s.remove_person(&you.id).len(), 2);
-        assert!(s.touch(&a, now).is_none());
+        let sheet = join(&mut s, "Mina", Role::Member, 1, now);
+        let safari = join(&mut s, "MINA", Role::Member, 1, now);
+        let second_name = join(&mut s, "Nobody", Role::Member, 1, now);
+        assert_eq!(sheet.token.len(), 32);
+        assert_ne!(sheet.token, safari.token);
+        assert_eq!(sheet.you.id, safari.you.id, "the same person");
+        assert_ne!(sheet.you.id, second_name.you.id);
+        for token in [&sheet.token, &safari.token, &second_name.token] {
+            s.touch(token, now).unwrap().sockets = 1;
+        }
+        assert_eq!(s.voters().len(), 2, "one for this device, one for the host");
+        assert_eq!(s.voter_for(&sheet.token), s.voter_for(&second_name.token));
+    }
+
+    #[test]
+    fn nobody_can_take_the_name_of_a_person_who_is_here() {
+        let mut s = Sessions::new();
+        let now = Instant::now();
+        let mina = join(&mut s, "Mina", Role::Member, 1, now);
+        s.touch(&mina.token, now).unwrap().sockets = 1;
+        let other = s.open("mina", Role::Member, ClientKind::Web, device(2), now);
+        assert_eq!(other.unwrap_err(), ErrorCode::NameTaken);
+        s.touch(&mina.token, now).unwrap().sockets = 0;
+        let other = join(&mut s, "mina", Role::Member, 2, now);
+        assert_ne!(other.you.id, mina.you.id, "but it is another person");
+        assert_eq!(s.remove_name("MINA").len(), 2);
+        assert!(s.touch(&mina.token, now).is_none());
     }
 
     #[test]
     fn floods_are_slowed_down() {
-        let mut s = Sessions::default();
+        let mut s = Sessions::new();
         let now = Instant::now();
-        assert_eq!((0..500).filter(|_| s.may_request(HERE, now)).count(), 120);
-        assert!(s.may_request(THERE, now));
-        let later = now + Duration::from_secs(1);
-        assert_eq!((0..500).filter(|_| s.may_request(HERE, later)).count(), 20);
+        let mut count = |from, now| {
+            (0..500)
+                .filter(|_| s.may(from, Action::Request, now))
+                .count()
+        };
+        assert_eq!(count(device(1), now), 120);
+        assert_eq!(count(device(2), now), 120);
+        assert_eq!(count(device(1), now + Duration::from_secs(1)), 20);
     }
 
     #[test]
-    fn old_and_extra_sessions_go_but_the_host_stays() {
-        let mut s = Sessions::default();
+    fn guests_cannot_push_out_members_or_the_host() {
+        let mut s = Sessions::new();
         let now = Instant::now();
-        let (host, _) = s.open("Jacob", Role::Host, ClientKind::Web, now);
-        for i in 0..MAX_SESSIONS + 20 {
-            s.open(&format!("n{i}"), Role::Guest, ClientKind::Web, now);
+        let host = join(&mut s, "Jacob", Role::Host, 1, now);
+        let member = join(&mut s, "Mina", Role::Member, 2, now);
+        for n in 0..250u32 {
+            let from = device(3 + (n % 200) as u8);
+            join(&mut s, "x", Role::Guest, 3 + (n % 200) as u8, now);
+            assert!(s.by_token.values().filter(|s| s.address == from).count() <= 8);
         }
         assert_eq!(s.by_token.len(), MAX_SESSIONS);
+        assert!(s.touch(&member.token, now).is_some());
+
+        let last = (0..MAX_SESSIONS_PER_DEVICE + 1)
+            .map(|_| join(&mut s, "Mina", Role::Member, 2, now))
+            .last()
+            .unwrap();
+        assert_eq!(last.ended.len(), 1, "its own oldest session goes");
+
         s.forget_old(now + SESSION_LIFE * 2);
         assert_eq!(s.by_token.len(), 1);
-        assert!(s.touch(&host, now).is_some());
+        assert!(s.touch(&host.token, now).is_some());
     }
 }
