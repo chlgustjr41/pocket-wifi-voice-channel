@@ -188,7 +188,7 @@ A box is checked when the whole line is proven. "Engine" means the live tests of
 
 ## Build and release
 
-- Build the app: `cd android`, then `./gradlew assembleDebug`. It needs Rust, Node, the Android SDK 36 and the NDK.
+- Build the app: `cd android`, then `./gradlew assembleDebug`. It needs Rust, Node, the Android SDK 36 and the NDK. In a new PowerShell window first set Java: `$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'`.
 - Release: Jacob makes a keystore and the file `android/keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Then `./gradlew assembleRelease`. Both files stay out of Git.
 - Try a release on the emulator: `./gradlew assembleRelease -Pabis=x86_64`.
 
@@ -200,7 +200,7 @@ Write "ok" or what went wrong in the last column.
 
 Prepare:
 1. PC: start Docker, then `docker compose -f tools/test-server/compose.yaml up -d`. Turn the VPN of the PC off.
-2. Phone: switch on USB debugging, connect the cable, then run `./gradlew installDebug` in the folder `android`.
+2. Phone: switch on USB debugging and connect the cable. PC, in PowerShell: `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\app\build\outputs\apk\debug\app-debug.apk`.
 3. Phone: use the same Wi-Fi as the PC.
 
 In the app choose the server **Home test** and type the address of the PC.
