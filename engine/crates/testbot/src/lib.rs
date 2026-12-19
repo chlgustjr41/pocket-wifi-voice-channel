@@ -196,7 +196,9 @@ impl Recording {
     /// Level of each 10 ms step, 0.0 to 1.0.
     pub fn levels(&self) -> Vec<f32> {
         self.samples
-            .as_chunks::<TICK>().0.iter()
+            .as_chunks::<TICK>()
+            .0
+            .iter()
             .map(|c| {
                 let sum: f64 = c.iter().map(|s| (f64::from(*s) / 32_768.0).powi(2)).sum();
                 (sum / TICK as f64).sqrt() as f32

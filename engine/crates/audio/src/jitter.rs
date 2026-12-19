@@ -286,7 +286,9 @@ mod tests {
     fn packets(count: usize) -> Vec<IncomingVoice> {
         let mut encoder = Encoder::new(Profile::Voice, 32_000).unwrap();
         let tone = sine(440.0, SAMPLE_RATE, FRAME * count, 0.5);
-        tone.as_chunks::<FRAME>().0.iter()
+        tone.as_chunks::<FRAME>()
+            .0
+            .iter()
             .enumerate()
             .map(|(i, chunk)| {
                 let frame: Vec<i16> = chunk.iter().map(|s| to_i16(*s)).collect();

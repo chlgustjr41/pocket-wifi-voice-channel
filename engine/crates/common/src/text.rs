@@ -2,11 +2,20 @@
 
 pub const MAX_CHAT_CHARS: usize = 500;
 pub const MAX_NAME_CHARS: usize = 20;
+/// Longer messages are cut before any work is spent on them. Some desktop
+/// clients send whole pictures as text.
+const MAX_HTML_BYTES: usize = 16 * 1024;
+/// The longest code is something like `&#x1f600;`.
+const MAX_CODE_BYTES: usize = 10;
 
 /// Turns a Mumble message, which may be HTML, into plain text.
 pub fn html_to_text(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
+    let mut end = html.len().min(MAX_HTML_BYTES);
+    while !html.is_char_boundary(end) {
+        end -= 1;
+    }
+    let mut rest = &html[..end];
     while let Some(start) = rest.find('<') {
         out.push_str(&rest[..start]);
         let tag = &rest[start..];
@@ -87,7 +96,8 @@ fn unescape(text: &str) -> String {
     while let Some(start) = rest.find('&') {
         out.push_str(&rest[..start]);
         rest = &rest[start..];
-        let known = rest.find(';').filter(|end| *end <= 8).and_then(|end| {
+        let code_end = rest.bytes().take(MAX_CODE_BYTES).position(|b| b == b';');
+        let known = code_end.and_then(|end| {
             let c = match &rest[1..end] {
                 "amp" => '&',
                 "lt" => '<',
@@ -144,6 +154,24 @@ mod tests {
         let nasty = r#"<img src=x onerror="alert(1)"> & more"#;
         assert!(!escape_html(nasty).contains('<'));
         assert_eq!(html_to_text(&escape_html(nasty)), nasty);
+    }
+
+    #[test]
+    fn huge_messages_cost_little() {
+        let start = std::time::Instant::now();
+        for nasty in [
+            "&".repeat(5_000_000),
+            "<".repeat(5_000_000),
+            "<a>&#".repeat(1_000_000),
+        ] {
+            assert!(html_to_text(&nasty).chars().count() <= MAX_CHAT_CHARS);
+        }
+        assert!(html_to_text(&"한".repeat(50_000)).starts_with('한'));
+        assert!(
+            start.elapsed().as_millis() < 500,
+            "took {:?}",
+            start.elapsed()
+        );
     }
 
     #[test]

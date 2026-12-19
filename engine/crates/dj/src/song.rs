@@ -11,6 +11,12 @@ use symphonia::core::meta::StandardTag;
 use symphonia::core::units::{Time, TimeBase};
 use wifivc_audio::{Resampler, SAMPLE_RATE};
 
+/// The rates of real music files. A made-up rate in a damaged or hostile file
+/// would make the resampler build a huge table.
+const RATES: [u32; 14] = [
+    8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 64_000, 88_200, 96_000,
+    176_400, 192_000,
+];
 /// This many damaged packets in a row mean the rest of the file is damaged too.
 const MAX_BAD_PACKETS: u32 = 50;
 
@@ -80,7 +86,7 @@ impl Song {
         let decoder = symphonia::default::get_codecs()
             .make_audio_decoder(params, &Default::default())
             .map_err(unsupported)?;
-        let rate = params.sample_rate.unwrap_or(44_100);
+        let rate = check_rate(params.sample_rate.unwrap_or(44_100))?;
         let time_base = track.time_base;
         let length = track
             .duration
@@ -195,8 +201,8 @@ impl Song {
 
             let channels = sound.spec().channels().count().max(1);
             let rate = sound.spec().rate();
-            if rate != self.rate && rate > 0 {
-                self.rate = rate;
+            if rate != self.rate {
+                self.rate = check_rate(rate)?;
                 self.resampler = Resampler::new(rate, SAMPLE_RATE);
             }
             sound.copy_to_vec_interleaved(&mut self.interleaved);
@@ -214,6 +220,14 @@ impl Song {
                 return Ok(true);
             }
         }
+    }
+}
+
+fn check_rate(rate: u32) -> Result<u32, SongError> {
+    if RATES.contains(&rate) {
+        Ok(rate)
+    } else {
+        Err(SongError::Unsupported(format!("sample rate {rate}")))
     }
 }
 
@@ -280,6 +294,26 @@ pub(crate) mod tests {
             read_all(&path, 99_000).len() < 48_000 * 4,
             "past the end must not hang"
         );
+    }
+
+    #[test]
+    fn refuses_made_up_sample_rates() {
+        let folder = tempfile::tempdir().unwrap();
+        for rate in [1, 7_999, 44_101, 4_000_000_000] {
+            let path = write_tone(folder.path(), "a.wav", 48_000, 0.1, 440.0);
+            let mut bytes = std::fs::read(&path).unwrap();
+            let at = bytes
+                .windows(4)
+                .position(|w| w == 48_000u32.to_le_bytes())
+                .unwrap();
+            bytes[at..at + 4].copy_from_slice(&u32::to_le_bytes(rate));
+            std::fs::write(&path, bytes).unwrap();
+            let result = read_info(File::open(&path).unwrap(), "a.wav");
+            assert!(
+                matches!(result, Err(SongError::Unsupported(_))),
+                "{rate}: {result:?}"
+            );
+        }
     }
 
     #[test]

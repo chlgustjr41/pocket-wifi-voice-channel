@@ -115,7 +115,12 @@ impl Queue {
         if !self.votes.remove(voter) {
             self.votes.insert(voter.into());
         }
-        self.votes.len() >= votes_needed(people)
+        let enough = self.votes.len() >= votes_needed(people);
+        if enough {
+            // One majority skips one song, also when more votes are on the way.
+            self.votes.clear();
+        }
+        enough
     }
 
     pub fn vote_count(&self) -> usize {
@@ -227,6 +232,7 @@ mod tests {
         assert_eq!(q.vote_count(), 0);
         assert!(!q.vote("x", 3));
         assert!(q.vote("y", 3));
+        assert!(!q.vote("z", 3), "a late vote must not skip twice");
         q.advance(false);
         assert_eq!(q.vote_count(), 0, "votes belong to one song");
     }

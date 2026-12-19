@@ -31,7 +31,8 @@ pub enum MemberKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Member {
-    /// `m:<session>` for voice users, `w:<number>` for web-only visitors.
+    /// `m:<session>` for voice users, `w:<hash of the name>` for web-only
+    /// visitors. `You::id` always has the second form.
     pub id: String,
     pub kind: MemberKind,
     pub name: String,

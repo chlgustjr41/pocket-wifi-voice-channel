@@ -117,7 +117,9 @@ mod tests {
 
     fn frames(freq: f32, amplitude: f32, count: usize) -> Vec<[i16; FRAME]> {
         sine(freq, SAMPLE_RATE, FRAME * count, amplitude)
-            .as_chunks::<FRAME>().0.iter()
+            .as_chunks::<FRAME>()
+            .0
+            .iter()
             .map(|c| {
                 c.iter()
                     .map(|s| to_i16(*s))

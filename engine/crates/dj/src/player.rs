@@ -252,10 +252,16 @@ impl Dj {
         self.send(Command::Refresh);
     }
 
-    /// Adds or takes back a vote to skip.
+    /// Adds or takes back a vote to skip. Only people who are here may vote.
     pub fn vote_skip(&self, voter: &str) {
-        let people = self.shared.people.lock().len();
-        if self.change(|s| s.queue.vote(voter, people)) {
+        let count = {
+            let people = self.shared.people.lock();
+            if !people.iter().any(|p| p == voter) {
+                return;
+            }
+            people.len()
+        };
+        if self.change(|s| s.queue.vote(voter, count)) {
             self.next();
         }
     }
@@ -986,6 +992,9 @@ mod tests {
         s.dj.set_people(vec!["a".into(), "b".into(), "c".into()]);
         s.dj.play();
         s.wait("first", |s| s.now().as_deref() == Some("one"));
+        for stranger in ["x", "y", "z"] {
+            s.dj.vote_skip(stranger);
+        }
         s.dj.vote_skip("a");
         s.wait("one vote", |s| s.dj.snapshot().player.skip_votes == 1);
         assert_eq!(s.dj.snapshot().player.skip_votes_needed, 2);

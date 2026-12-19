@@ -1,0 +1,585 @@
+//! The state of the hub, and everything people can do with it. The web API and
+//! the host's own screens use the same functions.
+
+use std::collections::BTreeSet;
+use std::net::IpAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use axum::extract::ws::Utf8Bytes;
+use bytes::{BufMut, Bytes, BytesMut};
+use parking_lot::Mutex;
+use tokio::sync::broadcast;
+use wifivc_common::model::*;
+use wifivc_common::text::{MAX_CHAT_CHARS, clean, clean_name};
+use wifivc_dj::{Dj, DjError, DjSnapshot, Library};
+
+use crate::chat::Chat;
+use crate::members::{self, VoiceView};
+use crate::sessions::{Costly, Sessions};
+use crate::{Backend, HubConfig, HubSettings};
+
+const EVENT_BUFFER: usize = 256;
+/// One second of both sound streams.
+const SOUND_BUFFER: usize = 100;
+
+/// An action that the hub refuses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("{0:?}")]
+pub struct Failure(pub ErrorCode);
+
+/// What goes to the open connections.
+#[derive(Clone)]
+pub(crate) enum Live {
+    /// Every connection builds its own `state`, because `you` differs.
+    State,
+    Event {
+        json: Utf8Bytes,
+        members_only: bool,
+    },
+    /// This session has ended.
+    Closed(String),
+}
+
+#[derive(Clone)]
+pub(crate) struct Sound {
+    pub bus: u8,
+    pub frame: Bytes,
+}
+
+struct Inner {
+    settings: HubSettings,
+    voice_server: VoiceServer,
+    short_url: Option<String>,
+    sessions: Sessions,
+    chat: Chat,
+    voice: VoiceView,
+    talking: BTreeSet<u32>,
+    members: Vec<Member>,
+    music: DjSnapshot,
+}
+
+pub struct Shared {
+    pub(crate) url: String,
+    pub(crate) host_name: String,
+    pub(crate) app_file: Option<PathBuf>,
+    pub(crate) uploads: PathBuf,
+    pub(crate) library: Arc<Library>,
+    dj: Arc<Dj>,
+    backend: Arc<dyn Backend>,
+    inner: Mutex<Inner>,
+    pub(crate) live: broadcast::Sender<Live>,
+    pub(crate) sound: broadcast::Sender<Sound>,
+    sound_sequence: [AtomicU32; 2],
+}
+
+impl Shared {
+    pub(crate) fn new(
+        config: HubConfig,
+        url: String,
+        dj: Arc<Dj>,
+        library: Arc<Library>,
+        backend: Arc<dyn Backend>,
+    ) -> std::io::Result<Arc<Self>> {
+        let uploads = config.folder.join("uploads");
+        std::fs::create_dir_all(&uploads)?;
+        Ok(Arc::new(Self {
+            url,
+            host_name: config.host_name,
+            app_file: config.app_file.filter(|f| f.is_file()),
+            uploads,
+            library,
+            inner: Mutex::new(Inner {
+                settings: config.settings,
+                voice_server: config.voice,
+                short_url: config.short_url,
+                sessions: Sessions::default(),
+                chat: Chat::load(config.folder.join("chat.json")),
+                voice: VoiceView::default(),
+                talking: BTreeSet::new(),
+                members: Vec::new(),
+                music: dj.snapshot(),
+            }),
+            dj,
+            backend,
+            live: broadcast::channel(EVENT_BUFFER).0,
+            sound: broadcast::channel(SOUND_BUFFER).0,
+            sound_sequence: [AtomicU32::new(0), AtomicU32::new(0)],
+        }))
+    }
+
+    // What the app around the hub reports.
+
+    pub fn set_voice(&self, voice: VoiceView) {
+        let big_change = {
+            let mut inner = self.inner.lock();
+            let big = inner.voice.online != voice.online || inner.voice.channels != voice.channels;
+            inner
+                .talking
+                .retain(|s| voice.users.iter().any(|u| u.session == *s));
+            inner.voice = voice;
+            big
+        };
+        self.refresh_members();
+        if big_change {
+            self.send_state();
+        }
+    }
+
+    pub fn set_talking(&self, talking: BTreeSet<u32>) {
+        {
+            let mut inner = self.inner.lock();
+            if inner.talking == talking {
+                return;
+            }
+            for member in &mut inner.members {
+                member.talking = members::parse_voice_id(&member.id)
+                    .is_some_and(|session| talking.contains(&session));
+            }
+            inner.talking.clone_from(&talking);
+        }
+        self.send(&ServerEvent::Talk {
+            talking: talking.into_iter().map(members::voice_id).collect(),
+        });
+    }
+
+    pub fn set_music(&self, music: DjSnapshot) {
+        let (player, queue) = {
+            let mut inner = self.inner.lock();
+            let player = (inner.music.player != music.player).then(|| music.player.clone());
+            let queue = (inner.music.queue != music.queue).then(|| music.queue.clone());
+            inner.music = music;
+            (player, queue)
+        };
+        if let Some(queue) = queue {
+            self.send(&ServerEvent::Queue { queue });
+        }
+        if let Some(player) = player {
+            self.send(&ServerEvent::Player { player });
+        }
+    }
+
+    /// `text` must be plain text already.
+    pub fn chat_from_voice(&self, name: &str, text: &str) {
+        self.add_chat(name, text, ChatSource::Voice);
+    }
+
+    pub fn announce_range(&self, name: &str, change: RangeChange) {
+        self.send(&ServerEvent::Range {
+            name: name.into(),
+            change,
+        });
+    }
+
+    /// Sends everybody to the hub of another phone.
+    pub fn announce_move(&self, url: &str) {
+        self.send(&ServerEvent::HubMoved { url: url.into() });
+    }
+
+    /// True when at least one browser plays sound.
+    pub fn has_listeners(&self) -> bool {
+        self.sound.receiver_count() > 0
+    }
+
+    /// 20 ms of mono sound: `VOICE_RATE` or `MUSIC_RATE`, depending on the bus.
+    pub fn push_sound(&self, bus: u8, samples: &[i16]) {
+        if !self.has_listeners() {
+            return;
+        }
+        let sequence = &self.sound_sequence[usize::from(bus == BUS_MUSIC)];
+        let mut frame = BytesMut::with_capacity(5 + samples.len() * 2);
+        frame.put_u8(bus);
+        frame.put_u32_le(sequence.fetch_add(1, Relaxed));
+        for s in samples {
+            frame.put_i16_le(*s);
+        }
+        // Fails only when the last listener has just left.
+        let _ = self.sound.send(Sound {
+            bus,
+            frame: frame.freeze(),
+        });
+    }
+
+    pub fn settings(&self) -> HubSettings {
+        self.inner.lock().settings.clone()
+    }
+
+    /// A new PIN ends all member sessions, so only people who know it stay.
+    pub fn set_settings(&self, settings: HubSettings) {
+        let ended = {
+            let mut inner = self.inner.lock();
+            let new_pin = inner.settings.pin != settings.pin;
+            inner.settings = settings;
+            if new_pin {
+                inner.sessions.remove_members()
+            } else {
+                Vec::new()
+            }
+        };
+        self.end_sessions(ended);
+        self.send_state();
+    }
+
+    pub fn set_voice_server(&self, server: VoiceServer, short_url: Option<String>) {
+        {
+            let mut inner = self.inner.lock();
+            inner.voice_server = server;
+            inner.short_url = short_url;
+        }
+        self.send_state();
+    }
+
+    /// A session with full rights, for the page on the host phone itself.
+    pub fn host_token(&self) -> String {
+        let mut inner = self.inner.lock();
+        inner
+            .sessions
+            .open(&self.host_name, Role::Host, ClientKind::Web, Instant::now())
+            .0
+    }
+
+    /// The host as it appears in the checks below.
+    pub fn host(&self) -> You {
+        You {
+            id: members::person_id(&self.host_name),
+            name: self.host_name.clone(),
+            role: Role::Host,
+        }
+    }
+
+    // What people can do.
+
+    pub(crate) fn may_request(&self, from: IpAddr) -> bool {
+        self.inner.lock().sessions.may_request(from, Instant::now())
+    }
+
+    pub(crate) fn open_session(
+        &self,
+        request: &SessionRequest,
+        from: IpAddr,
+    ) -> Result<SessionResponse, Failure> {
+        let name = clean_name(&request.name).ok_or(Failure(ErrorCode::BadRequest))?;
+        let mut inner = self.inner.lock();
+        let Inner {
+            sessions, settings, ..
+        } = &mut *inner;
+        let now = Instant::now();
+        let role = sessions
+            .check_pin(from, request.pin.as_deref(), &settings.pin, now)
+            .map_err(Failure)?;
+        let (token, you) = sessions.open(&name, role, request.client, now);
+        Ok(SessionResponse { token, you })
+    }
+
+    pub(crate) fn who(&self, token: &str) -> Result<You, Failure> {
+        let mut inner = self.inner.lock();
+        let session = inner
+            .sessions
+            .touch(token, Instant::now())
+            .ok_or(Failure(ErrorCode::Unauthorized))?;
+        Ok(session.you.clone())
+    }
+
+    pub(crate) fn limit(&self, token: &str, action: Costly) -> Result<(), Failure> {
+        let now = Instant::now();
+        let mut inner = self.inner.lock();
+        let session = inner
+            .sessions
+            .touch(token, now)
+            .ok_or(Failure(ErrorCode::Unauthorized))?;
+        if session.may(action, now) {
+            Ok(())
+        } else {
+            Err(Failure(ErrorCode::RateLimited))
+        }
+    }
+
+    pub fn state(&self, you: You) -> HubState {
+        let inner = self.inner.lock();
+        HubState {
+            hub: HubInfo {
+                host_name: self.host_name.clone(),
+                version: env!("CARGO_PKG_VERSION").into(),
+                url: self.url.clone(),
+                short_url: inner.short_url.clone(),
+                voice_address: inner.voice_server.address.clone(),
+                voice_port: inner.voice_server.port,
+                online: inner.voice.online,
+                app_download: self.app_file.is_some(),
+                max_upload_mb: inner.settings.max_upload_mb,
+            },
+            you,
+            channels: inner.voice.channels.clone(),
+            members: inner.members.clone(),
+            player: inner.music.player.clone(),
+            queue: inner.music.queue.clone(),
+        }
+    }
+
+    pub fn voice_server(&self) -> VoiceServer {
+        self.inner.lock().voice_server.clone()
+    }
+
+    pub fn chat_page(&self, before: Option<u64>, limit: usize) -> ChatPage {
+        self.inner.lock().chat.page(before, limit)
+    }
+
+    pub fn send_chat(&self, you: &You, text: &str) -> Result<(), Failure> {
+        let text = clean(text, MAX_CHAT_CHARS);
+        if text.is_empty() {
+            return Err(Failure(ErrorCode::BadRequest));
+        }
+        self.add_chat(&you.name, &text, ChatSource::Web);
+        self.backend.relay_chat(Some(&you.name), &text);
+        Ok(())
+    }
+
+    pub fn queue(&self) -> Vec<QueueItem> {
+        self.inner.lock().music.queue.clone()
+    }
+
+    pub fn add_to_queue(&self, you: &You, track_id: &str) -> Result<QueueItem, Failure> {
+        self.dj
+            .add(track_id, &you.name, &you.id)
+            .map_err(|e| match e {
+                DjError::NotFound => Failure(ErrorCode::NotFound),
+                DjError::QueueFull => Failure(ErrorCode::QueueFull),
+            })
+    }
+
+    pub fn remove_from_queue(&self, you: &You, id: u64) -> Result<(), Failure> {
+        let item = self.dj.queue_item(id).ok_or(Failure(ErrorCode::NotFound))?;
+        if you.role != Role::Host && item.added_by_id != you.id {
+            return Err(Failure(ErrorCode::Forbidden));
+        }
+        self.dj.remove(id);
+        Ok(())
+    }
+
+    pub(crate) fn move_in_queue(&self, change: &MoveInQueue) -> Result<(), Failure> {
+        if self.dj.move_to(change.id, change.to) {
+            Ok(())
+        } else {
+            Err(Failure(ErrorCode::NotFound))
+        }
+    }
+
+    pub(crate) fn player(&self, action: &str, command: &PlayerCommand) -> Result<(), Failure> {
+        let missing = Failure(ErrorCode::BadRequest);
+        match action {
+            "play" => self.dj.play(),
+            "pause" => self.dj.pause(),
+            "next" => self.dj.next(),
+            "prev" => self.dj.previous(),
+            "seek" => self.dj.seek(command.position_ms.ok_or(missing)?),
+            "volume" => self.dj.set_volume(command.volume.ok_or(missing)?),
+            "mode" => self.dj.set_mode(command.shuffle, command.repeat),
+            _ => return Err(Failure(ErrorCode::NotFound)),
+        }
+        Ok(())
+    }
+
+    pub(crate) fn vote_skip(&self, you: &You) {
+        self.dj.vote_skip(&you.id);
+    }
+
+    pub(crate) fn set_telemetry(&self, token: &str, telemetry: Telemetry) {
+        if let Some(session) = self.inner.lock().sessions.get(token) {
+            session.telemetry = Some(telemetry);
+            session.left = false;
+        }
+        self.refresh_members();
+    }
+
+    pub(crate) fn goodbye(&self, token: &str) {
+        if let Some(session) = self.inner.lock().sessions.get(token) {
+            session.left = true;
+        }
+        self.refresh_members();
+    }
+
+    /// Removes a person from the voice server or from the page.
+    pub fn kick(&self, member_id: &str) -> Result<(), Failure> {
+        let (session, person) = {
+            let inner = self.inner.lock();
+            let member = inner.members.iter().find(|m| m.id == member_id);
+            let member = member.ok_or(Failure(ErrorCode::NotFound))?;
+            if member.is_host || member.kind == MemberKind::Dj {
+                return Err(Failure(ErrorCode::Forbidden));
+            }
+            (
+                members::parse_voice_id(member_id),
+                members::person_id(&member.name),
+            )
+        };
+        if let Some(session) = session {
+            self.backend.kick(session);
+        }
+        let ended = self.inner.lock().sessions.remove_person(&person);
+        self.end_sessions(ended);
+        self.refresh_members();
+        Ok(())
+    }
+
+    // Live connections.
+
+    pub(crate) fn attach(&self, token: &str) -> Result<You, Failure> {
+        let you = {
+            let mut inner = self.inner.lock();
+            let session = inner
+                .sessions
+                .touch(token, Instant::now())
+                .ok_or(Failure(ErrorCode::Unauthorized))?;
+            session.sockets += 1;
+            session.left = false;
+            session.you.clone()
+        };
+        self.refresh_members();
+        Ok(you)
+    }
+
+    pub(crate) fn detach(&self, token: &str, was_listening: bool) {
+        if let Some(session) = self.inner.lock().sessions.get(token) {
+            session.sockets = session.sockets.saturating_sub(1);
+            session.listening &= !was_listening;
+        }
+        self.refresh_members();
+    }
+
+    /// Starts or stops listening. Everybody is told when somebody starts.
+    pub(crate) fn set_listening(&self, token: &str, on: bool) -> Result<(), Failure> {
+        let started = {
+            let mut inner = self.inner.lock();
+            let (listeners, limit) = (
+                inner.sessions.listeners(),
+                inner.settings.max_listeners as usize,
+            );
+            let session = inner
+                .sessions
+                .touch(token, Instant::now())
+                .ok_or(Failure(ErrorCode::Unauthorized))?;
+            if on && session.you.role < Role::Member {
+                return Err(Failure(ErrorCode::Forbidden));
+            }
+            if on && !session.listening && listeners >= limit {
+                return Err(Failure(ErrorCode::RateLimited));
+            }
+            let started = on && !session.listening;
+            session.listening = on;
+            started.then(|| session.you.name.clone())
+        };
+        self.refresh_members();
+        if let Some(name) = started {
+            let text = format!("{name} started listening");
+            self.add_chat("WiFiVC", &text, ChatSource::System);
+            self.backend.relay_chat(None, &text);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn housekeeping(&self) {
+        let chat = {
+            let mut inner = self.inner.lock();
+            inner.sessions.forget_old(Instant::now());
+            inner.chat.take_unsaved()
+        };
+        self.refresh_members();
+        if let Some((path, messages)) = chat {
+            tokio::task::spawn_blocking(move || save_chat(&path, &messages));
+        }
+    }
+
+    pub(crate) fn close(&self) {
+        if let Some((path, messages)) = self.inner.lock().chat.take_unsaved() {
+            save_chat(&path, &messages);
+        }
+    }
+
+    fn add_chat(&self, from: &str, text: &str, source: ChatSource) {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        let message = self
+            .inner
+            .lock()
+            .chat
+            .add(now.as_millis() as u64, from, text.into(), source);
+        self.send(&ServerEvent::Chat { message });
+    }
+
+    fn refresh_members(&self) {
+        let (changed, ranges, voters) = {
+            let mut inner = self.inner.lock();
+            let people = inner.sessions.presences();
+            let fresh = members::build(&inner.voice, &people, &inner.talking, Instant::now());
+            let ranges: Vec<_> = fresh
+                .iter()
+                .filter_map(|new| {
+                    let old = inner.members.iter().find(|old| old.id == new.id)?;
+                    (old.at_risk != new.at_risk).then(|| (new.name.clone(), new.at_risk))
+                })
+                .collect();
+            let mut voters: Vec<String> = people
+                .into_iter()
+                .filter(|p| p.connected)
+                .map(|p| p.id)
+                .collect();
+            voters.push(members::person_id(&self.host_name));
+            voters.sort_unstable();
+            voters.dedup();
+            let changed = inner.members != fresh;
+            if changed {
+                inner.members.clone_from(&fresh);
+            }
+            (changed.then_some(fresh), ranges, voters)
+        };
+        self.dj.set_people(voters);
+        if let Some(members) = changed {
+            self.send(&ServerEvent::Members { members });
+        }
+        for (name, at_risk) in ranges {
+            self.announce_range(
+                &name,
+                if at_risk {
+                    RangeChange::AtRisk
+                } else {
+                    RangeChange::Back
+                },
+            );
+        }
+    }
+
+    fn end_sessions(&self, tokens: Vec<String>) {
+        for token in tokens {
+            let _ = self.live.send(Live::Closed(token));
+        }
+    }
+
+    fn send_state(&self) {
+        self.backend.on_event(&ServerEvent::State {
+            state: Box::new(self.state(self.host())),
+        });
+        let _ = self.live.send(Live::State);
+    }
+
+    fn send(&self, event: &ServerEvent) {
+        self.backend.on_event(event);
+        let members_only = matches!(event, ServerEvent::Chat { .. });
+        match serde_json::to_string(event) {
+            // Sending fails only when nobody is connected.
+            Ok(json) => drop(self.live.send(Live::Event {
+                json: json.into(),
+                members_only,
+            })),
+            Err(e) => tracing::error!("cannot write an event: {e}"),
+        }
+    }
+}
+
+fn save_chat(path: &std::path::Path, messages: &impl serde::Serialize) {
+    if let Err(e) = wifivc_common::store::save(path, messages) {
+        tracing::warn!("cannot save the chat: {e}");
+    }
+}
