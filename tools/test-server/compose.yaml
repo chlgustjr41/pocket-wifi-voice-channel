@@ -1,0 +1,18 @@
+name: wifivc-test
+services:
+  # Same version as the router.
+  umurmur:
+    build: .
+    ports: ["64738:64738/tcp", "64738:64738/udp"]
+  # Same server with the low default bandwidth limit, for test A-6.
+  umurmur-low:
+    build: .
+    ports: ["64739:64738/tcp", "64739:64738/udp"]
+    command: sh -c "sed -i 's/128000/48000/' /etc/umurmur/umurmur.conf && exec umurmurd -d -c /etc/umurmur/umurmur.conf"
+  # The big official server, to prove we are not tied to uMurmur.
+  mumble-server:
+    image: mumblevoip/mumble-server:latest
+    environment:
+      MUMBLE_CONFIG_SERVER_PASSWORD: test-voice
+      MUMBLE_CONFIG_BANDWIDTH: "128000"
+    ports: ["64740:64738/tcp", "64740:64738/udp"]

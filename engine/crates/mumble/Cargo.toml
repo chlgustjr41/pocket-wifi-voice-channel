@@ -1,0 +1,19 @@
+[package]
+name = "wifivc-mumble"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aes.workspace = true
+parking_lot.workspace = true
+prost.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+sha2.workspace = true
+socket2 = "0.6"
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tracing.workspace = true
