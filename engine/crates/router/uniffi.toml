@@ -1,0 +1,6 @@
+[bindings.kotlin]
+package_name = "dev.wifivc.engine.router"
+generate_immutable_records = true
+android = true
+android_cleaner = true
+cdylib_name = "wifivc"

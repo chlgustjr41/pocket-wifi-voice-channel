@@ -6,3 +6,4 @@ android_cleaner = true
 
 [bindings.kotlin.external_packages]
 wifivc_common = "dev.wifivc.engine.model"
+wifivc_router = "dev.wifivc.engine.router"

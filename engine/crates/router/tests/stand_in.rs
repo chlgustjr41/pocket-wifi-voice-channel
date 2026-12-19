@@ -1,0 +1,328 @@
+//! Runs against the router stand-in, which is TEST DATA. Start it fresh with:
+//!   docker compose -f tools/test-router/compose.yaml up -d --build --force-recreate
+//! Then: cargo test -p wifivc-router --test stand_in -- --ignored --test-threads=1
+
+use std::process::Command;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use tokio::runtime::Handle;
+use tokio::time::sleep;
+use wifivc_router::*;
+
+const ROUTER: &str = "wifivc-router-router-1";
+const PHONE: &str = "wifivc-router-phone-1";
+const HUB: &str = "http://172.30.64.50:8080";
+
+/// Runs a command inside a container and returns what it prints.
+fn inside(container: &str, command: &str) -> String {
+    let output = Command::new("docker")
+        .args(["exec", container, "sh", "-c", command])
+        .output()
+        .expect("docker");
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+async fn connect(password: &str, known_key: Option<String>) -> Result<Arc<Router>, RouterError> {
+    Router::connect(
+        Handle::current(),
+        ("127.0.0.1".into(), 2222),
+        password.into(),
+        known_key,
+    )
+    .await
+}
+
+/// Also waits for a router that is just starting.
+async fn open() -> Arc<Router> {
+    let start = Instant::now();
+    loop {
+        match connect("test-router", None).await {
+            Ok(router) => return router,
+            Err(e) if start.elapsed() > Duration::from_secs(40) => panic!("{e}"),
+            Err(_) => sleep(Duration::from_millis(500)).await,
+        }
+    }
+}
+
+async fn until(what: &str, limit_s: u64, mut check: impl AsyncFnMut() -> bool) {
+    let start = Instant::now();
+    while !check().await {
+        assert!(start.elapsed() < Duration::from_secs(limit_s), "{what}");
+        sleep(Duration::from_millis(250)).await;
+    }
+    println!("{what}: {} ms", start.elapsed().as_millis());
+}
+
+fn voice() -> VoiceSettings {
+    VoiceSettings {
+        password: "test-voice".into(),
+        admin_password: "test-admin".into(),
+        max_users: 12,
+        max_bandwidth: 128_000,
+    }
+}
+
+fn prompt(mode: PromptMode) -> PromptSettings {
+    PromptSettings {
+        mode,
+        note: "Meet at the <top> lift".into(),
+    }
+}
+
+fn wifi(password: &str) -> WifiSettings {
+    WifiSettings {
+        ssid: "WiFiVC 슬로프 'A' $(id)".into(),
+        password: password.into(),
+        hidden: true,
+        channel: Some(11),
+        power_dbm: Some(17),
+        slow_rates: true,
+    }
+}
+
+/// The router after the first setup.
+async fn ready() -> Arc<Router> {
+    let router = open().await;
+    let status = router.status().await.unwrap();
+    if !(status.has_files && status.has_voice && status.has_prompt) {
+        set_up(&router).await;
+    }
+    router
+}
+
+async fn set_up(router: &Router) {
+    let settings = prompt(PromptMode::Once);
+    for (name, step) in [
+        ("files", SetupStep::Files),
+        ("packages", SetupStep::Packages),
+        ("voice", SetupStep::Voice { settings: voice() }),
+        ("prompt", SetupStep::Prompt { settings }),
+    ] {
+        let start = Instant::now();
+        router.set_up(step).await.unwrap();
+        println!("setup {name}: {} ms", start.elapsed().as_millis());
+    }
+}
+
+fn everything_we_changed() -> String {
+    inside(
+        ROUTER,
+        "cat /usr/bin/wifivc /etc/init.d/wifivc /etc/umurmur.conf /etc/umurmur/cert.crt /etc/sysupgrade.conf \
+         /etc/config/firewall /etc/config/wifivc /etc/config/wireless; ls /etc/rc.d; opkg list-installed",
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the router stand-in"]
+async fn setup_can_run_twice() {
+    let router = open().await;
+    set_up(&router).await;
+    let status = router.status().await.unwrap();
+    println!("{status:?}");
+    assert!(status.has_files && status.has_voice && status.voice_runs && status.has_prompt);
+    assert!(status.memory_total_kb > 0 && status.uptime_s > 0);
+
+    let first = everything_we_changed();
+    set_up(&router).await;
+    assert_eq!(first, everything_we_changed());
+    assert!(router.status().await.unwrap().voice_runs);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the router stand-in"]
+async fn a_changed_key_stops_us_before_the_password() {
+    let key = open().await.key();
+    assert!(key.starts_with("SHA256:"));
+    assert!(connect("test-router", Some(key.clone())).await.is_ok());
+    let wrong = connect("not the password", Some(key.clone())).await;
+    assert_eq!(wrong.err(), Some(RouterError::WrongPassword));
+
+    inside(
+        ROUTER,
+        "cd /etc/dropbear && for k in dropbear_*_host_key; do t=${k#dropbear_}; \
+         dropbearkey -t ${t%_host_key} -f new_$k && mv new_$k $k; done; /etc/init.d/dropbear restart",
+    );
+    // Even a wrong password is not judged: the router never got one.
+    until("the new key is refused", 20, async || {
+        matches!(connect("not the password", Some(key.clone())).await, Err(RouterError::KeyChanged { seen }) if seen != key)
+    })
+    .await;
+
+    let nobody = Router::connect(
+        Handle::current(),
+        ("127.0.0.1".into(), 9),
+        "test-router".into(),
+        None,
+    );
+    assert_eq!(nobody.await.err(), Some(RouterError::Unreachable));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the router stand-in"]
+async fn wifi_settings_arrive_and_stay_only_when_confirmed() {
+    let router = ready().await;
+    let factory = inside(ROUTER, "cat /etc/config/wireless");
+
+    // Confirmed in time: they stay.
+    let new = wifi("a new # \"key\" \\ 'x'");
+    assert_eq!(router.set_wifi(new.clone()).await.unwrap(), 90);
+    assert!(router.status().await.unwrap().wifi_undo_s > 80);
+    router.keep_wifi().await.unwrap();
+    assert_eq!(router.status().await.unwrap().wifi_undo_s, 0);
+    assert!(router.wifi().await.unwrap() == new);
+    assert_ne!(inside(ROUTER, "cat /etc/config/wireless"), factory);
+    // Nothing in the name has run as a command, and the guest network is the same.
+    let config = inside(ROUTER, "uci show wireless");
+    assert!(
+        config.contains("$(id)") && config.contains("guest2g.ssid='Test Guest'"),
+        "{config}"
+    );
+    assert!(router.keep_wifi().await.is_err());
+
+    let confirmed = inside(ROUTER, "cat /etc/config/wireless");
+
+    // The power goes off before anybody confirms.
+    router.set_wifi(wifi("power cut key")).await.unwrap();
+    drop(router);
+    assert!(
+        Command::new("docker")
+            .args(["restart", "-t", "1", ROUTER])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    until("old settings after a power cut", 30, async || {
+        inside(ROUTER, "cat /etc/config/wireless") == confirmed
+    })
+    .await;
+
+    // The app cannot come back. Two changes in a row still lead to the confirmed one.
+    let router = open().await;
+    router.set_wifi(wifi("first lost key")).await.unwrap();
+    router.set_wifi(wifi("second lost key")).await.unwrap();
+    drop(router);
+    assert!(inside(ROUTER, "cat /etc/config/wireless").contains("second lost key"));
+    until("old settings without the app", 120, async || {
+        inside(ROUTER, "cat /etc/config/wireless") == confirmed
+    })
+    .await;
+    assert!(open().await.keep_wifi().await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the router stand-in"]
+async fn a_broken_voice_config_changes_nothing() {
+    let router = ready().await;
+    let settings = VoiceSettings {
+        password: "with space & $HOME `id`".into(),
+        max_users: 8,
+        ..voice()
+    };
+    router.set_voice(settings.clone()).await.unwrap();
+    assert!(router.voice().await.unwrap() == settings);
+    let good = inside(ROUTER, "cat /etc/umurmur.conf");
+
+    // A value that the server refuses, sent without the checks of the app.
+    let answer = inside(
+        ROUTER,
+        "printf 'password=a\"b\\nadmin_password=test-admin\\nmax_users=8\\nmax_bandwidth=128000\\n' | wifivc voice_set",
+    );
+    assert!(answer.starts_with("error="), "{answer}");
+    assert_eq!(inside(ROUTER, "cat /etc/umurmur.conf"), good);
+    assert!(router.status().await.unwrap().voice_runs);
+
+    // The server comes back by itself after a crash.
+    inside(ROUTER, "killall -9 umurmurd");
+    until("the voice server after a crash", 10, async || {
+        router.status().await.unwrap().voice_runs
+    })
+    .await;
+
+    router.restart_voice().await.unwrap();
+    router.set_voice(voice()).await.unwrap();
+
+    let backup = router.backup().await.unwrap();
+    assert!(backup.len() > 1000);
+    assert!(router.restore(b"no backup".to_vec()).await.is_err());
+}
+
+/// What the phone gets: "status redirect body".
+fn get(url: &str) -> String {
+    inside(
+        PHONE,
+        &format!("curl -s -m 8 -w '\\n%{{http_code}} %{{redirect_url}}' {url}"),
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the router stand-in"]
+async fn the_join_prompt_leads_to_the_hub() {
+    const APPLE: &str = "http://captive.apple.com/hotspot-detect.html";
+    const GOOGLE: &str = "http://connectivitycheck.gstatic.com/generate_204";
+    let light_page = format!("302 {HUB}/?portal=1");
+    let router = ready().await;
+    router.set_hub(None).await.unwrap();
+    router.set_prompt(prompt(PromptMode::Once)).await.unwrap();
+    inside(ROUTER, "ifup wan");
+    until("no prompt with internet", 20, async || {
+        let status = router.status().await.unwrap();
+        status.uplink.is_some() && !status.prompt_active
+    })
+    .await;
+    inside(ROUTER, "ifdown wan");
+    until("the prompt without internet", 20, async || {
+        router.status().await.unwrap().prompt_active
+    })
+    .await;
+    until("names lead to us", 10, async || {
+        inside(PHONE, "dig +short +time=1 +tries=1 captive.apple.com") == "10.64.64.64"
+    })
+    .await;
+
+    // Nobody is the host.
+    let page = get(APPLE);
+    assert!(
+        page.ends_with("200") && page.contains("No host yet"),
+        "{page}"
+    );
+    assert!(page.contains("Meet at the &lt;top&gt; lift"), "{page}");
+
+    // The host starts, and then leaves without a goodbye.
+    inside(PHONE, "busybox-extras httpd -p 8080 -h /hub");
+    router.set_hub(Some(format!("{HUB}/"))).await.unwrap();
+    assert_eq!(router.status().await.unwrap().hub_url.as_deref(), Some(HUB));
+    assert!(get(APPLE).ends_with(&light_page));
+    assert!(get("http://www.naver.com/some/page?x=1").ends_with(&light_page));
+    assert!(get("http://slope.lan/").ends_with(&format!("302 {HUB}/")));
+    // The admin page is still where it was.
+    assert!(!get("http://172.30.64.2/").contains("WiFiVC"));
+
+    // "Continue" lets this phone go, in this mode only.
+    assert!(get("http://slope.lan/release").ends_with(&format!("302 {HUB}/?portal=1&released=1")));
+    assert!(get(APPLE).contains("Success"));
+    assert!(get(GOOGLE).ends_with("204"));
+    assert!(get("http://www.naver.com/").ends_with(&light_page));
+
+    router
+        .set_prompt(prompt(PromptMode::EveryJoin))
+        .await
+        .unwrap();
+    assert!(get("http://slope.lan/release").ends_with("released=1"));
+    assert!(get(APPLE).ends_with(&light_page));
+
+    inside(PHONE, "killall busybox-extras");
+    until("the page without a host", 15, async || {
+        get(APPLE).contains("No host yet")
+    })
+    .await;
+
+    router.set_prompt(prompt(PromptMode::Off)).await.unwrap();
+    until("the prompt is off", 10, async || {
+        inside(PHONE, "dig +short +time=1 +tries=1 captive.apple.com").is_empty()
+    })
+    .await;
+    assert!(get("http://slope.lan/").contains("No host yet"));
+    inside(ROUTER, "ifup wan");
+}

@@ -14,6 +14,7 @@ use wifivc_common::store;
 use wifivc_hub::Failure;
 use wifivc_hub::marker;
 use wifivc_mumble::Identity;
+use wifivc_router::{Router, RouterError};
 
 use crate::host::Host;
 use crate::session::Session;
@@ -23,6 +24,7 @@ use crate::types::*;
 
 /// Time for the last messages to leave before a connection closes.
 const FLUSH: Duration = Duration::from_millis(300);
+const SSH_PORT: u16 = 22;
 
 #[derive(uniffi::Object)]
 pub struct Engine {
@@ -109,6 +111,22 @@ impl Engine {
             session: Mutex::default(),
             runtime: Mutex::new(Some(runtime)),
         }))
+    }
+
+    /// Signs in to the Wi-Fi router. `known_key` is the key from the first visit.
+    pub async fn open_router(
+        &self,
+        address: String,
+        password: String,
+        known_key: Option<String>,
+    ) -> Result<Arc<Router>, RouterError> {
+        Router::connect(
+            self.core.runtime.clone(),
+            (address, SSH_PORT),
+            password,
+            known_key,
+        )
+        .await
     }
 
     // Connection.

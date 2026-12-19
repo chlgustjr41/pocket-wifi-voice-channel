@@ -26,6 +26,7 @@ wifivc-common = { path = "../common", features = ["uniffi"] }
 wifivc-dj = { path = "../dj" }
 wifivc-hub = { path = "../hub" }
 wifivc-mumble = { path = "../mumble" }
+wifivc-router = { path = "../router" }
 
 [dev-dependencies]
 hound = "3"
