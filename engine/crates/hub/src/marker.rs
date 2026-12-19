@@ -14,21 +14,29 @@ pub const ASK: &str = "!hub";
 pub struct HubMarker {
     pub url: String,
     pub host: String,
+    /// What the hub must prove, see `wifivc_common::proof`. Empty for an
+    /// address that somebody has typed.
+    pub id: Option<String>,
 }
 
 /// The private message that tells a rider where the page is.
-pub fn hub_message(url: &str, host: &str) -> String {
+pub fn hub_message(url: &str, host: &str, id: &str) -> String {
     let (url, host) = (escape_html(url), escape_html(host));
-    format!("WiFiVC page: <a href=\"{url}/\">{url}/</a> {HUB}{url};host={host}-->")
+    format!("WiFiVC page: <a href=\"{url}/\">{url}/</a> {HUB}{url};id={id};host={host}-->")
 }
 
 pub fn parse_hub(html: &str) -> Option<HubMarker> {
     let (_, rest) = html.split_once(HUB)?;
     let (body, _) = rest.split_once("-->")?;
-    let (url, host) = body.split_once(";host=")?;
+    let (url, rest) = body.split_once(";id=")?;
+    let (id, host) = rest.split_once(";host=")?;
+    if id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
     Some(HubMarker {
         url: local_url(url)?,
         host: clean_name(host)?,
+        id: Some(id.into()),
     })
 }
 
@@ -61,12 +69,14 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        let html = hub_message("http://192.168.8.23:8080", "Jacob");
+        let id = "1f".repeat(32);
+        let html = hub_message("http://192.168.8.23:8080", "Jacob", &id);
         assert_eq!(
             parse_hub(&html),
             Some(HubMarker {
                 url: "http://192.168.8.23:8080".into(),
-                host: "Jacob".into()
+                host: "Jacob".into(),
+                id: Some(id),
             })
         );
         assert_eq!(
@@ -85,7 +95,12 @@ mod tests {
             "http://192.168.8.23",
             "http://192.168.8.23:0",
         ] {
-            assert_eq!(parse_hub(&format!("{HUB}{url};host=x-->")), None, "{url}");
+            let html = hub_message(url, "x", &"1f".repeat(32));
+            assert_eq!(parse_hub(&html), None, "{url}");
+        }
+        for id in ["", "1f", &"xy".repeat(32)] {
+            let html = hub_message("http://192.168.8.23:80", "x", id);
+            assert_eq!(parse_hub(&html), None, "{id}");
         }
         assert_eq!(parse_hub("hello"), None);
         assert_eq!(parse_hub(HUB), None);

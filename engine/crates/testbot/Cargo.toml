@@ -12,3 +12,6 @@ tokio.workspace = true
 tracing-subscriber = "0.3"
 wifivc-audio = { path = "../audio" }
 wifivc-mumble = { path = "../mumble" }
+
+[dev-dependencies]
+futures-util.workspace = true

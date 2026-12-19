@@ -149,7 +149,7 @@ impl Host {
 
     /// Sends the address of the page to one rider.
     pub fn announce_to(&self, client: &Client, session: u32) {
-        let html = marker::hub_message(self.url(), &self.settings.lock().name);
+        let html = marker::hub_message(self.url(), &self.settings.lock().name, &self.hub().id());
         client.send_text(TextTarget::User(session), &html);
     }
 

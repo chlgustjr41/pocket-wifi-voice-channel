@@ -356,20 +356,22 @@ impl Engine {
     /// hub of another phone.
     pub async fn stop_host(&self, moved_to: Option<String>) {
         let Some(host) = self.core.host() else { return };
-        let target = moved_to.and_then(|url| marker::local_url(&url));
+        let target = moved_to
+            .and_then(|url| marker::local_url(&url))
+            .map(|url| self.core.name_hub(url));
         // The group keeps its PIN, so this phone can join like the others.
         let pin = host.pin();
         let core = self.core.clone();
         let stopping = core.runtime.clone().spawn(async move {
-            if let Some(url) = &target {
-                host.hub().announce_move(url);
+            if let Some(target) = &target {
+                host.hub().announce_move(target);
                 tokio::time::sleep(FLUSH).await;
             }
             let old = core.set_host(None);
             // The DJ thread needs a moment to end, so do not block the runtime.
             let _ = tokio::task::spawn_blocking(move || drop((old, host))).await;
-            if let Some(url) = target {
-                core.use_hub(core.name_hub(url), Some(pin));
+            if let Some(target) = target {
+                core.use_hub(target, Some(pin));
             }
         });
         let _ = stopping.await;

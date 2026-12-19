@@ -391,7 +391,8 @@ impl Core {
         }
     }
 
-    /// `pin` comes from a hub that this phone trusts and that sent it here.
+    /// `pin` comes from a hub that this phone trusts and that sent it here. It
+    /// counts only when the new hub proves the id of `marker`.
     pub fn use_hub(self: &Arc<Self>, marker: HubMarker, pin: Option<String>) {
         if self.host().is_some() || self.rider().is_some_and(|r| r.url == marker.url) {
             return;
@@ -402,13 +403,14 @@ impl Core {
         self.set_rider(Some(RiderHub::start(self, marker, pin)));
     }
 
-    /// Finds the name that belongs to an address, only to show it.
+    /// Finds the name and the id that belong to an address.
     pub fn name_hub(&self, url: String) -> HubMarker {
         let offers = self.offers.lock();
         let known = offers.iter().find(|o| o.url == url).cloned();
         known.unwrap_or_else(|| HubMarker {
             host: url.trim_start_matches("http://").into(),
             url,
+            id: None,
         })
     }
 

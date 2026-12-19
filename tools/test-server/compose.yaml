@@ -1,8 +1,10 @@
 name: wifivc-test
 services:
-  # Same version as the router.
+  # Same version as the router. It can crash when phones vanish, so it starts
+  # again by itself, as on the router.
   umurmur:
     build: .
+    restart: unless-stopped
     ports: ["64738:64738/tcp", "64738:64738/udp"]
   # Same server with the low default bandwidth limit, for test A-6.
   umurmur-low:

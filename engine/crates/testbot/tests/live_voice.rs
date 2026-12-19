@@ -4,6 +4,7 @@
 
 use std::time::{Duration, Instant};
 
+use futures_util::future::join_all;
 use wifivc_mumble::{ConnectError, DisconnectReason, Event, RejectKind, TextTarget};
 use wifivc_testbot::{Bot, BotOptions};
 
@@ -217,5 +218,24 @@ async fn a_changed_certificate_is_refused() {
     match connect("00:11", "Fooled").await.err() {
         Some(ConnectError::CertificateChanged { seen }) => assert_eq!(seen, real),
         other => panic!("{other:?}"),
+    }
+}
+
+/// uMurmur 0.2.20 crashes when it writes to a closed socket while it tells the
+/// others that somebody has left. A host phone has two connections that end
+/// together. So everybody lets the server close the socket after the goodbye.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the test servers"]
+async fn the_server_survives_when_many_leave_at_once() {
+    let witness = join(64738, "Witness").await;
+    for round in 0..100 {
+        let group = join_all(["Host", "DJ", "Mina", "Sora"].map(|n| join(64738, n)));
+        drop(group.await);
+        let alone = || witness.client.with_model(|m| m.users.len() == 1);
+        let end = Instant::now() + 3 * SECOND;
+        while !alone() {
+            assert!(Instant::now() < end, "round {round}");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
     }
 }

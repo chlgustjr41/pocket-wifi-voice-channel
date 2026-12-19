@@ -1,0 +1,5 @@
+[bindings.kotlin]
+package_name = "dev.wifivc.engine.model"
+android = true
+android_cleaner = true
+cdylib_name = "wifivc"

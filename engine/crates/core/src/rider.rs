@@ -44,6 +44,8 @@ pub struct RiderHub {
     stop: watch::Sender<bool>,
     new_pin: Notify,
     asked_for_pin: AtomicBool,
+    /// The hub must prove exactly this, if it is known.
+    expected_id: Option<String>,
     /// Known after the hub has proved who it is.
     id: Mutex<Option<String>>,
     /// The PIN of the hub that sent this phone here.
@@ -68,8 +70,9 @@ impl RiderHub {
             stop: watch::channel(false).0,
             new_pin: Notify::new(),
             asked_for_pin: AtomicBool::new(false),
+            inherited_pin: Mutex::new(pin.filter(|_| marker.id.is_some())),
+            expected_id: marker.id,
             id: Mutex::default(),
-            inherited_pin: Mutex::new(pin),
         });
         core.runtime.spawn(hub.clone().run(Arc::downgrade(core)));
         hub
@@ -183,16 +186,20 @@ impl RiderHub {
         let nonce = proof::new_nonce();
         let path = format!("/api/identity?nonce={nonce}");
         let answer = self.json(Method::GET, &path, None::<&()>).await?;
-        let id = proof::verify(&answer, &self.url, &nonce).ok_or_else(|| {
-            tracing::warn!("a hub could not prove who it is");
-            RoomError::Unreachable
-        })?;
+        let id = proof::verify(&answer, &self.url, &nonce)
+            .filter(|id| self.expected_id.as_ref().is_none_or(|known| known == id))
+            .ok_or_else(|| {
+                tracing::warn!("a hub could not prove who it is");
+                RoomError::Unreachable
+            })?;
         *self.id.lock() = Some(id.clone());
         Ok(id)
     }
 
     /// Joins with the PIN for exactly this hub, else as a guest.
     async fn open_session(&self, core: &Core) -> Result<SessionResponse, RoomError> {
+        // Nothing secret goes out before the hub has proved who it is.
+        *self.token.lock() = None;
         let hub_id = self.identify().await?;
         let host_name = self.host_name.clone();
         let inherited = self.inherited_pin.lock().take();
@@ -230,10 +237,10 @@ impl RiderHub {
         match event {
             ServerEvent::Chat { message } => return core.listener.on_chat(message),
             ServerEvent::Range { name, change } => return core.rider_alert(&name, change),
-            ServerEvent::HubMoved { url } => match marker::local_url(&url) {
+            ServerEvent::HubMoved { url, host, id } => match marker::local_url(&url) {
                 Some(url) => {
                     let pin = self.id.lock().as_ref().and_then(|id| core.pins.get(id));
-                    return core.use_hub(core.name_hub(url), pin);
+                    return core.use_hub(HubMarker { url, host, id }, pin);
                 }
                 None => return tracing::warn!("the hub wants to move to a strange address"),
             },

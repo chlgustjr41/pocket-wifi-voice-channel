@@ -361,6 +361,9 @@ pub enum ServerEvent {
     /// Another phone is the host now.
     HubMoved {
         url: String,
+        host: String,
+        /// See `proof`. Empty when the host has typed the address.
+        id: Option<String>,
     },
     /// The listening limit is reached, or you may not listen.
     ListenRefused {

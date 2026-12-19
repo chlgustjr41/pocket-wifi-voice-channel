@@ -674,6 +674,7 @@ async fn strangers_cannot_lead_riders_to_their_own_hub() {
     say(&wifivc_hub::marker::hub_message(
         "http://127.0.0.1:9",
         "Jacob",
+        &"1f".repeat(32),
     ));
     say("psst");
     mina.hears_of(Notice::PrivateText {

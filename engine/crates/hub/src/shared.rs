@@ -18,6 +18,7 @@ use wifivc_common::text::{MAX_CHAT_CHARS, clean, clean_name};
 use wifivc_dj::{Dj, DjError, DjSnapshot, Library};
 
 use crate::chat::Chat;
+use crate::marker::HubMarker;
 use crate::members::{self, VoiceView};
 use crate::sessions::{Action, HOST_ID, Sessions};
 use crate::upload::Storage;
@@ -182,8 +183,17 @@ impl Shared {
     }
 
     /// Sends everybody to the hub of another phone.
-    pub fn announce_move(&self, url: &str) {
-        self.send(&ServerEvent::HubMoved { url: url.into() });
+    pub fn announce_move(&self, to: &HubMarker) {
+        self.send(&ServerEvent::HubMoved {
+            url: to.url.clone(),
+            host: to.host.clone(),
+            id: to.id.clone(),
+        });
+    }
+
+    /// What rider phones remember this hub by.
+    pub fn id(&self) -> String {
+        self.signer.id()
     }
 
     /// True when at least one browser plays sound.

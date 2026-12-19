@@ -72,7 +72,7 @@ describe('applyServerEvent', () => {
   });
 
   it('hubMoved remembers the new address', () => {
-    expect(apply(base(), { type: 'hubMoved', url: 'http://10.0.0.5:8080' }).movedTo).toBe('http://10.0.0.5:8080');
+    expect(apply(base(), { type: 'hubMoved', url: 'http://10.0.0.5:8080', host: 'Mina' }).movedTo).toBe('http://10.0.0.5:8080');
   });
 
   it('listenRefused stops listening and explains why', () => {

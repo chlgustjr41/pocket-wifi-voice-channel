@@ -12,6 +12,7 @@ use rustls::pki_types::ServerName;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::{mpsc, watch};
+use tokio::task::JoinHandle;
 use tokio::time::{MissedTickBehavior, interval, timeout};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
@@ -27,6 +28,8 @@ const PING_INTERVAL: Duration = Duration::from_secs(3);
 /// Without any control data for this long, the link is dead. The server gives up
 /// after 15 s, so we notice first.
 const SILENCE_LIMIT: Duration = Duration::from_secs(10);
+/// Longer than the server waits for a silent client (15 s).
+const GOODBYE_LIMIT: Duration = Duration::from_secs(20);
 /// Without a UDP answer for this long, voice moves into the TCP connection.
 const UDP_SILENCE_LIMIT: Duration = Duration::from_secs(8);
 /// Guards against a broken or hostile server asking us to buffer gigabytes.
@@ -259,7 +262,7 @@ impl Client {
         let (mut reader, writer) = tokio::io::split(stream);
         let (out, out_rx) = mpsc::unbounded_channel();
         let (stop, stop_rx) = watch::channel(false);
-        tokio::spawn(write_loop(writer, out_rx, stop_rx.clone()));
+        let writer = tokio::spawn(write_loop(writer, out_rx, stop_rx.clone()));
 
         let _ = out.send(version_message().to_frame());
         let login = proto::Authenticate {
@@ -274,6 +277,7 @@ impl Client {
             Ok(Ok(welcome)) => welcome,
             failed => {
                 let _ = stop.send(true);
+                tokio::spawn(say_goodbye(reader, writer));
                 return Err(match failed {
                     Ok(Err(e)) => e,
                     _ => ConnectError::Unreachable("login took too long".into()),
@@ -284,6 +288,7 @@ impl Client {
         tokio::spawn(run(
             shared.clone(),
             reader,
+            writer,
             udp_receiver,
             out.clone(),
             stop_rx,
@@ -433,6 +438,7 @@ fn open_udp(peer: SocketAddr) -> std::io::Result<(std::net::UdpSocket, UdpSocket
 }
 
 type Reader = ReadHalf<TlsStream<TcpStream>>;
+type Writer = WriteHalf<TlsStream<TcpStream>>;
 
 async fn read_frame(reader: &mut Reader) -> std::io::Result<(u16, Vec<u8>)> {
     let id = reader.read_u16().await?;
@@ -448,22 +454,21 @@ async fn read_frame(reader: &mut Reader) -> std::io::Result<(u16, Vec<u8>)> {
 }
 
 async fn write_loop(
-    mut writer: WriteHalf<TlsStream<TcpStream>>,
+    mut writer: Writer,
     mut out: mpsc::UnboundedReceiver<Vec<u8>>,
     mut stop: watch::Receiver<bool>,
-) {
+) -> Writer {
     loop {
         let frame = tokio::select! {
             biased;
             frame = out.recv() => frame,
             _ = stop.wait_for(|s| *s) => None,
         };
-        let Some(frame) = frame else { break };
+        let Some(frame) = frame else { return writer };
         if writer.write_all(&frame).await.is_err() || writer.flush().await.is_err() {
-            return;
+            return writer;
         }
     }
-    let _ = timeout(Duration::from_secs(1), writer.shutdown()).await;
 }
 
 /// Handles messages until `ServerSync`. Returns the welcome text.
@@ -508,6 +513,7 @@ async fn log_in(
 async fn run(
     shared: Arc<Shared>,
     mut reader: Reader,
+    writer: JoinHandle<Writer>,
     udp: UdpSocket,
     out: mpsc::UnboundedSender<Vec<u8>>,
     mut stop: watch::Receiver<bool>,
@@ -572,6 +578,23 @@ async fn run(
     };
     shared.udp_ok.store(false, Relaxed);
     shared.handler.on_event(Event::Disconnected(reason));
+    say_goodbye(reader, writer).await;
+}
+
+/// Ends the connection, but lets the server close the socket. uMurmur 0.2.20
+/// crashes when it writes to a closed socket while it tells the others that
+/// somebody has left.
+async fn say_goodbye(reader: Reader, writer: JoinHandle<Writer>) {
+    let Ok(writer) = writer.await else { return };
+    let mut stream = reader.unsplit(writer);
+    stream.get_mut().1.send_close_notify();
+    let mut rest = [0; 1024];
+    let read_all = async {
+        if stream.flush().await.is_ok() {
+            while matches!(stream.read(&mut rest).await, Ok(1..)) {}
+        }
+    };
+    let _ = timeout(GOODBYE_LIMIT, read_all).await;
 }
 
 fn send_pings(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>) {

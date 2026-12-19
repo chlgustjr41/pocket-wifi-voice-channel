@@ -1,0 +1,7 @@
+[bindings.kotlin]
+package_name = "dev.wifivc.engine"
+android = true
+android_cleaner = true
+
+[bindings.kotlin.external_packages]
+wifivc_common = "dev.wifivc.engine.model"

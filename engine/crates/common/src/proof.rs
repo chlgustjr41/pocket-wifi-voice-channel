@@ -29,6 +29,10 @@ impl Signer {
         Some(Self { key, random })
     }
 
+    pub fn id(&self) -> String {
+        id_of(self.key.public_key().as_ref())
+    }
+
     pub fn prove(&self, url: &str, nonce: &str) -> Option<HubIdentity> {
         let proof = self.key.sign(&self.random, &message(url, nonce)).ok()?;
         Some(HubIdentity {
@@ -46,7 +50,11 @@ pub fn verify(identity: &HubIdentity, url: &str, nonce: &str) -> Option<String> 
     UnparsedPublicKey::new(&ECDSA_P256_SHA256_ASN1, &key)
         .verify(&message(url, nonce), &proof)
         .ok()?;
-    Some(hex(digest(&SHA256, &key).as_ref()))
+    Some(id_of(&key))
+}
+
+fn id_of(key: &[u8]) -> String {
+    hex(digest(&SHA256, key).as_ref())
 }
 
 /// 128 random bits as text.
@@ -94,7 +102,7 @@ mod tests {
         let nonce = new_nonce();
         let answer = jacob.prove(URL, &nonce).unwrap();
         let id = verify(&answer, URL, &nonce).unwrap();
-        assert_eq!(id.len(), 64);
+        assert_eq!(id, jacob.id());
         let again = jacob.prove("http://10.0.0.1:8081", "7").unwrap();
         assert_eq!(
             verify(&again, "http://10.0.0.1:8081", "7"),

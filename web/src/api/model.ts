@@ -173,7 +173,7 @@ export type ServerEvent =
   | { type: 'queue'; queue: QueueItem[] }
   | { type: 'player'; player: Player }
   | { type: 'range'; name: string; change: RangeChange }
-  | { type: 'hubMoved'; url: string }
+  | { type: 'hubMoved'; url: string; host: string }
   | { type: 'listenRefused'; code: ErrorCode }
   | { type: 'pong' };
 
