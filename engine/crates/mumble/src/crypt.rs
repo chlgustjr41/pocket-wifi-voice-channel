@@ -65,7 +65,9 @@ impl CryptState {
     }
 
     pub fn decrypt(&mut self, packet: &[u8]) -> Result<Vec<u8>, DecryptError> {
-        let (header, body) = packet.split_at_checked(HEADER).ok_or(DecryptError::TooShort)?;
+        let (header, body) = packet
+            .split_at_checked(HEADER)
+            .ok_or(DecryptError::TooShort)?;
         let low = header[0];
         let saved = self.decrypt_nonce;
 
@@ -83,9 +85,13 @@ impl CryptState {
         }
 
         let mut plain = body.to_vec();
-        let tag = self.ocb_decrypt(&nonce.to_le_bytes(), &mut plain);
+        let (tag, genuine) = self.ocb_decrypt(&nonce.to_le_bytes(), &mut plain);
         // Compare without an early exit, so timing says nothing about the tag.
-        if tag[..3].iter().zip(&header[1..]).fold(0, |acc, (a, b)| acc | (a ^ b)) != 0 {
+        let difference = tag[..3]
+            .iter()
+            .zip(&header[1..])
+            .fold(0, |acc, (a, b)| acc | (a ^ b));
+        if difference != 0 || !genuine {
             return Err(DecryptError::BadTag);
         }
 
@@ -107,7 +113,7 @@ impl CryptState {
         let full = full_blocks(buf.len());
         let (blocks, last) = buf.split_at_mut(full);
         let count = blocks.len() / BLOCK;
-        for (i, chunk) in blocks.chunks_exact_mut(BLOCK).enumerate() {
+        for (i, chunk) in blocks.as_chunks_mut::<BLOCK>().0.iter_mut().enumerate() {
             delta = double(delta);
             let mut plain = block(chunk);
             // Mumble's defence against the 2018 attack on OCB2 (eprint 2019/311):
@@ -128,15 +134,17 @@ impl CryptState {
         let cipher = (plain ^ pad).to_be_bytes();
         let len = last.len();
         last.copy_from_slice(&cipher[..len]);
-        self.aes_encrypt(delta ^ double(delta) ^ checksum).to_be_bytes()
+        self.aes_encrypt(delta ^ double(delta) ^ checksum)
+            .to_be_bytes()
     }
 
-    fn ocb_decrypt(&self, nonce: &[u8; BLOCK], buf: &mut [u8]) -> [u8; BLOCK] {
+    /// Returns the tag, and false when the packet looks like a forgery.
+    fn ocb_decrypt(&self, nonce: &[u8; BLOCK], buf: &mut [u8]) -> ([u8; BLOCK], bool) {
         let mut delta = self.aes_encrypt(u128::from_be_bytes(*nonce));
         let mut checksum = 0u128;
         let full = full_blocks(buf.len());
         let (blocks, last) = buf.split_at_mut(full);
-        for chunk in blocks.chunks_exact_mut(BLOCK) {
+        for chunk in blocks.as_chunks_mut::<BLOCK>().0 {
             delta = double(delta);
             let plain = self.aes_decrypt(block(chunk) ^ delta) ^ delta;
             checksum ^= plain;
@@ -150,7 +158,14 @@ impl CryptState {
         checksum ^= plain;
         let len = last.len();
         last.copy_from_slice(&plain.to_be_bytes()[..len]);
-        self.aes_encrypt(delta ^ double(delta) ^ checksum).to_be_bytes()
+        // The receiving half of the defence (eprint 2019/311, section 9): in a
+        // forged packet the last block equals the offset except for the length.
+        let genuine = (plain ^ delta) >> 8 != 0;
+        (
+            self.aes_encrypt(delta ^ double(delta) ^ checksum)
+                .to_be_bytes(),
+            genuine,
+        )
     }
 
     fn aes_encrypt(&self, value: u128) -> u128 {
@@ -197,13 +212,19 @@ mod tests {
         let state = CryptState::new(&KEY, KEY, KEY);
         assert_eq!(
             state.ocb_encrypt(&KEY, &mut []),
-            [0xBF, 0x31, 0x08, 0x13, 0x07, 0x73, 0xAD, 0x5E, 0xC7, 0x0E, 0xC6, 0x9E, 0x78, 0x75, 0xA7, 0xB0]
+            [
+                0xBF, 0x31, 0x08, 0x13, 0x07, 0x73, 0xAD, 0x5E, 0xC7, 0x0E, 0xC6, 0x9E, 0x78, 0x75,
+                0xA7, 0xB0
+            ]
         );
         let mut buf: Vec<u8> = (0..40).collect();
         let tag = state.ocb_encrypt(&KEY, &mut buf);
         assert_eq!(
             tag,
-            [0x9D, 0xB0, 0xCD, 0xF8, 0x80, 0xF7, 0x3E, 0x3E, 0x10, 0xD4, 0xEB, 0x32, 0x17, 0x76, 0x66, 0x88]
+            [
+                0x9D, 0xB0, 0xCD, 0xF8, 0x80, 0xF7, 0x3E, 0x3E, 0x10, 0xD4, 0xEB, 0x32, 0x17, 0x76,
+                0x66, 0x88
+            ]
         );
         assert_eq!(
             buf,
@@ -213,6 +234,33 @@ mod tests {
                 0x6A, 0xA7, 0xB2, 0x31, 0xC7, 0xDF, 0xB9, 0xD5, 0x99, 0x51, 0xAE, 0x9C
             ]
         );
+    }
+
+    /// The attack of eprint 2019/311, built the way Mumble's own test does it.
+    #[test]
+    fn the_published_forgery_is_refused() {
+        let mut state = CryptState::new(&KEY, KEY, KEY);
+        let nonce = state.encrypt_nonce.wrapping_add(1).to_le_bytes();
+
+        // One block that holds only the bit length of a block, then any block,
+        // encrypted without the sender's half of the defence.
+        let first = 128u128;
+        let second = u128::from_be_bytes([42; 16]);
+        let d1 = double(state.aes_encrypt(u128::from_be_bytes(nonce)));
+        let c1 = state.aes_encrypt(first ^ d1) ^ d1;
+        let c2 = second ^ state.aes_encrypt(double(d1) ^ 128);
+
+        // The attacker changes the first block and knows a matching tag.
+        let forged = c1 ^ 128;
+        let forged_tag = (second ^ c2).to_be_bytes();
+        let mut body = forged.to_be_bytes().to_vec();
+        let (tag, genuine) = state.ocb_decrypt(&nonce, &mut body);
+        assert_eq!(tag, forged_tag, "the attack itself must be right");
+        assert!(!genuine);
+
+        let mut packet = vec![nonce[0], forged_tag[0], forged_tag[1], forged_tag[2]];
+        packet.extend(forged.to_be_bytes());
+        assert_eq!(state.decrypt(&packet), Err(DecryptError::BadTag));
     }
 
     #[test]
@@ -255,7 +303,10 @@ mod tests {
     fn survives_nonce_wrap() {
         let (mut tx, mut rx) = pair();
         for i in 0..1000u32 {
-            assert_eq!(rx.decrypt(&tx.encrypt(&i.to_le_bytes())), Ok(i.to_le_bytes().to_vec()));
+            assert_eq!(
+                rx.decrypt(&tx.encrypt(&i.to_le_bytes())),
+                Ok(i.to_le_bytes().to_vec())
+            );
         }
     }
 }

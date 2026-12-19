@@ -1,0 +1,24 @@
+[package]
+name = "wifivc-dj"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+parking_lot.workspace = true
+rand.workspace = true
+serde.workspace = true
+sha2.workspace = true
+symphonia = { workspace = true, features = [
+    "aac", "aiff", "alac", "flac", "id3v1", "id3v2", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav",
+    "opt-simd",
+] }
+thiserror.workspace = true
+tracing.workspace = true
+wifivc-audio = { path = "../audio" }
+wifivc-common = { path = "../common" }
+
+[dev-dependencies]
+hound = "3"
+tempfile = "3"

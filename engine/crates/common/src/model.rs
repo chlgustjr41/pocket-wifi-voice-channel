@@ -303,20 +303,39 @@ pub enum RangeChange {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ServerEvent {
     /// The answer to `hello`, and again after anything large changed.
-    State { state: Box<HubState> },
+    State {
+        state: Box<HubState>,
+    },
     /// The full list. Replaces the old one.
-    Members { members: Vec<Member> },
+    Members {
+        members: Vec<Member>,
+    },
     /// The ids of everybody who talks right now. Comes often.
-    Talk { talking: Vec<String> },
+    Talk {
+        talking: Vec<String>,
+    },
     /// Not sent to guests.
-    Chat { message: ChatMessage },
-    Queue { queue: Vec<QueueItem> },
-    Player { player: Player },
-    Range { name: String, change: RangeChange },
+    Chat {
+        message: ChatMessage,
+    },
+    Queue {
+        queue: Vec<QueueItem>,
+    },
+    Player {
+        player: Player,
+    },
+    Range {
+        name: String,
+        change: RangeChange,
+    },
     /// Another phone is the host now.
-    HubMoved { url: String },
+    HubMoved {
+        url: String,
+    },
     /// The listening limit is reached, or you may not listen.
-    ListenRefused { code: ErrorCode },
+    ListenRefused {
+        code: ErrorCode,
+    },
     Pong,
 }
 

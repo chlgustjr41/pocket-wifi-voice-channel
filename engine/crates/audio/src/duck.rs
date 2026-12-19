@@ -9,7 +9,10 @@ pub struct DuckSettings {
 
 impl Default for DuckSettings {
     fn default() -> Self {
-        Self { enabled: true, depth: 0.25 }
+        Self {
+            enabled: true,
+            depth: 0.25,
+        }
     }
 }
 
@@ -26,7 +29,11 @@ pub struct Ducker {
 
 impl Ducker {
     pub fn new(settings: DuckSettings) -> Self {
-        Self { settings, gain: 1.0, quiet_ms: HOLD_MS }
+        Self {
+            settings,
+            gain: 1.0,
+            quiet_ms: HOLD_MS,
+        }
     }
 
     pub fn set(&mut self, settings: DuckSettings) {
@@ -72,18 +79,32 @@ mod tests {
         run(&mut d, 70, true);
         assert!(d.gain() > 0.25 && d.gain() < 1.0, "fades, does not jump");
         run(&mut d, 80, true);
-        assert!((d.gain() - 0.25).abs() < 0.01, "down after 150 ms: {}", d.gain());
+        assert!(
+            (d.gain() - 0.25).abs() < 0.01,
+            "down after 150 ms: {}",
+            d.gain()
+        );
         run(&mut d, 1100, false);
-        assert!((d.gain() - 0.25).abs() < 0.01, "stays down in a short pause");
+        assert!(
+            (d.gain() - 0.25).abs() < 0.01,
+            "stays down in a short pause"
+        );
         run(&mut d, 400, false);
-        assert!(d.gain() > 0.3 && d.gain() < 0.9, "coming back: {}", d.gain());
+        assert!(
+            d.gain() > 0.3 && d.gain() < 0.9,
+            "coming back: {}",
+            d.gain()
+        );
         run(&mut d, 600, false);
         assert!((d.gain() - 1.0).abs() < 0.01, "back to full");
     }
 
     #[test]
     fn can_be_switched_off() {
-        let mut d = Ducker::new(DuckSettings { enabled: false, depth: 0.25 });
+        let mut d = Ducker::new(DuckSettings {
+            enabled: false,
+            depth: 0.25,
+        });
         run(&mut d, 500, true);
         assert_eq!(d.gain(), 1.0);
     }

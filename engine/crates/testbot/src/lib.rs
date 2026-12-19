@@ -63,7 +63,9 @@ impl Handler for Inner {
     }
 
     fn on_voice(&self, voice: IncomingVoice) {
-        self.arrivals.lock().push((self.started.elapsed(), voice.session, voice.terminator));
+        self.arrivals
+            .lock()
+            .push((self.started.elapsed(), voice.session, voice.terminator));
         if let Err(e) = self.mixer.lock().push(voice, false) {
             eprintln!("{e}");
         }
@@ -100,12 +102,18 @@ impl Bot {
             inner.clone(),
         )
         .await?;
-        Ok(Self { client, inner, sequence: Mutex::new(0) })
+        Ok(Self {
+            client,
+            inner,
+            sequence: Mutex::new(0),
+        })
     }
 
     /// Waits until voice runs over UDP. Returns false after `limit`.
     pub async fn wait_for_udp(&self, limit: Duration) -> bool {
-        self.wait(limit, |bot| bot.client.stats().udp.then_some(())).await.is_some()
+        self.wait(limit, |bot| bot.client.stats().udp.then_some(()))
+            .await
+            .is_some()
     }
 
     /// Checks `test` every 5 ms until it gives a value or `limit` has passed.
@@ -127,7 +135,10 @@ impl Bot {
         limit: Duration,
         pick: impl Fn(&Event) -> Option<T>,
     ) -> Option<T> {
-        self.wait(limit, |bot| bot.inner.events.lock().iter().find_map(|(_, e)| pick(e))).await
+        self.wait(limit, |bot| {
+            bot.inner.events.lock().iter().find_map(|(_, e)| pick(e))
+        })
+        .await
     }
 
     pub fn forget_events(&self) {
@@ -185,7 +196,7 @@ impl Recording {
     /// Level of each 10 ms step, 0.0 to 1.0.
     pub fn levels(&self) -> Vec<f32> {
         self.samples
-            .chunks_exact(TICK)
+            .as_chunks::<TICK>().0.iter()
             .map(|c| {
                 let sum: f64 = c.iter().map(|s| (f64::from(*s) / 32_768.0).powi(2)).sum();
                 (sum / TICK as f64).sqrt() as f32
@@ -207,7 +218,11 @@ impl Recording {
         else {
             return (Duration::ZERO, Duration::ZERO);
         };
-        let gap = loud[first..=last].split(|l| *l).map(<[bool]>::len).max().unwrap_or(0);
+        let gap = loud[first..=last]
+            .split(|l| *l)
+            .map(<[bool]>::len)
+            .max()
+            .unwrap_or(0);
         (
             Duration::from_millis((last - first + 1) as u64 * TICK_MS),
             Duration::from_millis(gap as u64 * TICK_MS),

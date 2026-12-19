@@ -21,9 +21,14 @@ impl Identity {
     pub fn generate() -> Result<Self, rcgen::Error> {
         let key = rcgen::KeyPair::generate()?;
         let mut params = rcgen::CertificateParams::default();
-        params.distinguished_name.push(rcgen::DnType::CommonName, "WiFiVC");
+        params
+            .distinguished_name
+            .push(rcgen::DnType::CommonName, "WiFiVC");
         let cert = params.self_signed(&key)?;
-        Ok(Self { certificate_der: cert.der().to_vec(), private_key_der: key.serialize_der() })
+        Ok(Self {
+            certificate_der: cert.der().to_vec(),
+            private_key_der: key.serialize_der(),
+        })
     }
 }
 
@@ -61,7 +66,12 @@ impl ServerCertVerifier for RecordingVerifier {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, Error> {
-        verify_tls12_signature(message, cert, dss, &self.provider.signature_verification_algorithms)
+        verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
     }
 
     fn verify_tls13_signature(
@@ -70,11 +80,18 @@ impl ServerCertVerifier for RecordingVerifier {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, Error> {
-        verify_tls13_signature(message, cert, dss, &self.provider.signature_verification_algorithms)
+        verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.provider.signature_verification_algorithms,
+        )
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.provider.signature_verification_algorithms.supported_schemes()
+        self.provider
+            .signature_verification_algorithms
+            .supported_schemes()
     }
 }
 
@@ -82,8 +99,10 @@ pub fn client_config(identity: &Identity) -> Result<(ClientConfig, Arc<Recording
     // "Deprecated" only means: no post-quantum ciphers. The voice server has none.
     #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let verifier =
-        Arc::new(RecordingVerifier { provider: provider.clone(), fingerprint: Mutex::new(None) });
+    let verifier = Arc::new(RecordingVerifier {
+        provider: provider.clone(),
+        fingerprint: Mutex::new(None),
+    });
     let config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()?
         .dangerous()
@@ -97,5 +116,9 @@ pub fn client_config(identity: &Identity) -> Result<(ClientConfig, Arc<Recording
 
 /// SHA-256 as `ab:cd:…`, the form people can compare by eye.
 fn fingerprint(der: &[u8]) -> String {
-    Sha256::digest(der).iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":")
+    Sha256::digest(der)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<Vec<_>>()
+        .join(":")
 }

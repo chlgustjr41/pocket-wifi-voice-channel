@@ -46,7 +46,11 @@ impl Mixer {
             std::collections::hash_map::Entry::Vacant(e) => {
                 let gain = self.gains.get(&session).copied().unwrap_or(1.0);
                 e.insert(Talker {
-                    jitter: JitterBuffer::new(if music { MUSIC_DELAY_MS } else { VOICE_DELAY_MS })?,
+                    jitter: JitterBuffer::new(if music {
+                        MUSIC_DELAY_MS
+                    } else {
+                        VOICE_DELAY_MS
+                    })?,
                     gain,
                     applied: gain,
                     music,
@@ -147,13 +151,18 @@ mod tests {
 
         fn next(&mut self) -> IncomingVoice {
             let start = self.at * FRAME;
-            let frame: Vec<i16> =
-                self.sound[start..start + FRAME].iter().map(|s| to_i16(*s)).collect();
+            let frame: Vec<i16> = self.sound[start..start + FRAME]
+                .iter()
+                .map(|s| to_i16(*s))
+                .collect();
             self.at += 1;
             IncomingVoice {
                 session: self.session,
                 sequence: (self.at as u64 - 1) * STEPS_PER_FRAME,
-                opus: self.encoder.encode(frame.as_slice().try_into().unwrap()).unwrap(),
+                opus: self
+                    .encoder
+                    .encode(frame.as_slice().try_into().unwrap())
+                    .unwrap(),
                 terminator: false,
             }
         }
@@ -185,7 +194,10 @@ mod tests {
         mixer.set_gain(1, 0.5);
         let (half, tap) = run(&mut mixer, &mut tones);
         assert!((half / full - 0.5).abs() < 0.07, "half is {half}");
-        assert!((tap / full - 1.0).abs() < 0.1, "the tap must not change: {tap}");
+        assert!(
+            (tap / full - 1.0).abs() < 0.1,
+            "the tap must not change: {tap}"
+        );
         mixer.set_gain(1, 0.0);
         assert!(run(&mut mixer, &mut tones).0 < 0.001);
     }

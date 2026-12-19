@@ -42,7 +42,14 @@ impl Resampler {
             let sum: f64 = row.iter().sum();
             table.extend(row.iter().map(|c| (c / sum) as f32));
         }
-        Self { phases, step, taps, table, history: vec![0.0; half - 1], phase: 0 }
+        Self {
+            phases,
+            step,
+            taps,
+            table,
+            history: vec![0.0; half - 1],
+            phase: 0,
+        }
     }
 
     /// Appends the converted sound to `out`.
@@ -70,7 +77,11 @@ fn gcd(a: u32, b: u32) -> u32 {
 }
 
 fn sinc(x: f64) -> f64 {
-    if x.abs() < 1e-9 { 1.0 } else { (PI * x).sin() / (PI * x) }
+    if x.abs() < 1e-9 {
+        1.0
+    } else {
+        (PI * x).sin() / (PI * x)
+    }
 }
 
 /// Blackman-Harris window for x from -1 to 1.
@@ -118,7 +129,11 @@ mod tests {
         ] {
             let mut out = Vec::new();
             Resampler::new(from, to).process(&sine(freq, from, from as usize, 0.5), &mut out);
-            assert!(out.len().abs_diff(to as usize) < 100, "{from} to {to}: {} samples", out.len());
+            assert!(
+                out.len().abs_diff(to as usize) < 100,
+                "{from} to {to}: {} samples",
+                out.len()
+            );
             // A whole number of periods, away from the edges.
             let middle = &out[to as usize / 10..to as usize * 9 / 10];
             let snr = snr_db(middle, freq, to);

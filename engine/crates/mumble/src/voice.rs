@@ -33,7 +33,10 @@ pub fn encode_voice(sequence: u64, opus: &[u8], terminator: bool) -> Vec<u8> {
     let mut out = Vec::with_capacity(opus.len() + 12);
     out.push(TYPE_OPUS << 5);
     varint::write(&mut out, sequence);
-    varint::write(&mut out, opus.len() as u64 | if terminator { TERMINATOR } else { 0 });
+    varint::write(
+        &mut out,
+        opus.len() as u64 | if terminator { TERMINATOR } else { 0 },
+    );
     out.extend_from_slice(opus);
     out
 }
@@ -75,7 +78,9 @@ mod tests {
     #[test]
     fn voice_round_trip() {
         let packet = forward(&encode_voice(1234, &[7; 300], true), 42);
-        let Some(Incoming::Voice(v)) = decode(&packet) else { panic!("not voice") };
+        let Some(Incoming::Voice(v)) = decode(&packet) else {
+            panic!("not voice")
+        };
         assert_eq!((v.session, v.sequence, v.terminator), (42, 1234, true));
         assert_eq!(v.opus, [7; 300]);
     }
@@ -84,7 +89,9 @@ mod tests {
     fn trailing_position_data_is_ignored() {
         let mut packet = forward(&encode_voice(2, &[1, 2, 3], false), 1);
         packet.extend([0; 12]);
-        let Some(Incoming::Voice(v)) = decode(&packet) else { panic!("not voice") };
+        let Some(Incoming::Voice(v)) = decode(&packet) else {
+            panic!("not voice")
+        };
         assert_eq!(v.opus, [1, 2, 3]);
     }
 

@@ -95,9 +95,21 @@ pub enum Event {
     ChannelChanged(Channel),
     ChannelRemoved(u32),
     UserJoined(User),
-    UserChanged { before: User, after: User },
-    UserLeft { user: User, reason: Option<String>, kicked: bool },
-    Text { from: Option<User>, private: bool, channels: Vec<u32>, html: String },
+    UserChanged {
+        before: User,
+        after: User,
+    },
+    UserLeft {
+        user: User,
+        reason: Option<String>,
+        kicked: bool,
+    },
+    Text {
+        from: Option<User>,
+        private: bool,
+        channels: Vec<u32>,
+        html: String,
+    },
     Denied(String),
     Disconnected(DisconnectReason),
 }
@@ -160,7 +172,9 @@ pub fn max_bitrate_for(wanted: u32, frame_ms: u32, server_limit: u32) -> u32 {
     if server_limit == 0 {
         return wanted;
     }
-    wanted.min(server_limit.saturating_sub(frame_bandwidth(frame_ms))).max(8_000)
+    wanted
+        .min(server_limit.saturating_sub(frame_bandwidth(frame_ms)))
+        .max(8_000)
 }
 
 struct Shared {
@@ -199,10 +213,13 @@ impl Client {
         handler: Arc<dyn Handler>,
     ) -> Result<Self, ConnectError> {
         let unreachable = |e: std::io::Error| ConnectError::Unreachable(e.to_string());
-        let tcp = timeout(CONNECT_TIMEOUT, TcpStream::connect((options.host.as_str(), options.port)))
-            .await
-            .map_err(|_| ConnectError::Unreachable("no answer in time".into()))?
-            .map_err(unreachable)?;
+        let tcp = timeout(
+            CONNECT_TIMEOUT,
+            TcpStream::connect((options.host.as_str(), options.port)),
+        )
+        .await
+        .map_err(|_| ConnectError::Unreachable("no answer in time".into()))?
+        .map_err(unreachable)?;
         tcp.set_nodelay(true).map_err(unreachable)?;
         let peer = tcp.peer_addr().map_err(unreachable)?;
 
@@ -217,7 +234,11 @@ impl Client {
         .map_err(|e| ConnectError::Tls(e.to_string()))?;
 
         let seen = verifier.fingerprint().unwrap_or_default();
-        if options.pinned_fingerprint.as_ref().is_some_and(|pinned| *pinned != seen) {
+        if options
+            .pinned_fingerprint
+            .as_ref()
+            .is_some_and(|pinned| *pinned != seen)
+        {
             return Err(ConnectError::CertificateChanged { seen });
         }
 
@@ -260,8 +281,20 @@ impl Client {
             }
         };
 
-        tokio::spawn(run(shared.clone(), reader, udp_receiver, out.clone(), stop_rx));
-        Ok(Self { shared, out, stop, fingerprint: seen, welcome })
+        tokio::spawn(run(
+            shared.clone(),
+            reader,
+            udp_receiver,
+            out.clone(),
+            stop_rx,
+        ));
+        Ok(Self {
+            shared,
+            out,
+            stop,
+            fingerprint: seen,
+            welcome,
+        })
     }
 
     /// SHA-256 of the server certificate.
@@ -287,7 +320,12 @@ impl Client {
     pub fn send_voice(&self, sequence: u64, opus: &[u8], terminator: bool) {
         let packet = voice::encode_voice(sequence, opus, terminator);
         if self.shared.udp_ok.load(Relaxed) {
-            let encrypted = self.shared.crypt.lock().as_mut().map(|c| c.encrypt(&packet));
+            let encrypted = self
+                .shared
+                .crypt
+                .lock()
+                .as_mut()
+                .map(|c| c.encrypt(&packet));
             if let Some(encrypted) = encrypted {
                 // A full send buffer means the radio is busy; late voice is useless.
                 let _ = self.shared.udp.send(&encrypted);
@@ -321,7 +359,12 @@ impl Client {
             TextTarget::User(id) => (vec![id], vec![]),
             TextTarget::Channel(id) => (vec![], vec![id]),
         };
-        self.send(&proto::TextMessage { actor: None, session, channel_id, message: html.into() });
+        self.send(&proto::TextMessage {
+            actor: None,
+            session,
+            channel_id,
+            message: html.into(),
+        });
     }
 
     /// Needs admin rights on the server.
@@ -336,7 +379,9 @@ impl Client {
 
     pub fn stats(&self) -> LinkStats {
         let crypt = self.shared.crypt.lock();
-        let (good, late, lost) = crypt.as_ref().map_or((0, 0, 0), |c| (c.good, c.late, c.lost));
+        let (good, late, lost) = crypt
+            .as_ref()
+            .map_or((0, 0, 0), |c| (c.good, c.late, c.lost));
         LinkStats {
             udp: self.shared.udp_ok.load(Relaxed),
             tcp_ping_ms: self.shared.tcp_ping_ms.load(Relaxed),
@@ -393,7 +438,9 @@ async fn read_frame(reader: &mut Reader) -> std::io::Result<(u16, Vec<u8>)> {
     let id = reader.read_u16().await?;
     let len = reader.read_u32().await? as usize;
     if len > MAX_FRAME {
-        return Err(std::io::Error::other("the server sent an oversized message"));
+        return Err(std::io::Error::other(
+            "the server sent an oversized message",
+        ));
     }
     let mut body = vec![0; len];
     reader.read_exact(&mut body).await?;
@@ -426,8 +473,9 @@ async fn log_in(
     out: &mpsc::UnboundedSender<Vec<u8>>,
 ) -> Result<String, ConnectError> {
     loop {
-        let (id, body) =
-            read_frame(reader).await.map_err(|e| ConnectError::Unreachable(e.to_string()))?;
+        let (id, body) = read_frame(reader)
+            .await
+            .map_err(|e| ConnectError::Unreachable(e.to_string()))?;
         match id {
             proto::Reject::ID => {
                 let reject = proto::Reject::decode(&body[..]).unwrap_or_default();
@@ -527,8 +575,11 @@ async fn run(
 }
 
 fn send_pings(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>) {
-    let (good, late, lost) =
-        shared.crypt.lock().as_ref().map_or((0, 0, 0), |c| (c.good, c.late, c.lost));
+    let (good, late, lost) = shared
+        .crypt
+        .lock()
+        .as_ref()
+        .map_or((0, 0, 0), |c| (c.good, c.late, c.lost));
     let ping = proto::Ping {
         timestamp: Some(shared.now_ms()),
         good: Some(good),
@@ -538,7 +589,9 @@ fn send_pings(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>) {
     let _ = out.send(ping.to_frame());
     send_udp_ping(shared);
 
-    let silent = shared.now_ms().saturating_sub(shared.last_udp_ms.load(Relaxed));
+    let silent = shared
+        .now_ms()
+        .saturating_sub(shared.last_udp_ms.load(Relaxed));
     if silent > UDP_SILENCE_LIMIT.as_millis() as u64 && shared.udp_ok.swap(false, Relaxed) {
         tracing::warn!("UDP stopped working, voice now uses TCP");
     }
@@ -549,7 +602,9 @@ fn send_udp_ping(shared: &Shared) {
         return;
     }
     if let Some(crypt) = shared.crypt.lock().as_mut() {
-        let _ = shared.udp.send(&crypt.encrypt(&voice::encode_ping(shared.now_ms())));
+        let _ = shared
+            .udp
+            .send(&crypt.encrypt(&voice::encode_ping(shared.now_ms())));
     }
 }
 
@@ -567,7 +622,9 @@ fn handle_datagram(shared: &Shared, data: &[u8]) {
     shared.last_udp_ms.store(now, Relaxed);
     match voice::decode(&plain) {
         Some(Incoming::Ping(sent)) => {
-            shared.udp_ping_ms.store(now.saturating_sub(sent) as u32, Relaxed);
+            shared
+                .udp_ping_ms
+                .store(now.saturating_sub(sent) as u32, Relaxed);
             if !shared.udp_ok.swap(true, Relaxed) {
                 tracing::info!("voice uses UDP");
             }
@@ -583,7 +640,9 @@ enum Outcome {
 }
 
 fn parse<M: Control>(body: &[u8]) -> Option<M> {
-    M::decode(body).inspect_err(|e| tracing::warn!("bad message {}: {e}", M::ID)).ok()
+    M::decode(body)
+        .inspect_err(|e| tracing::warn!("bad message {}: {e}", M::ID))
+        .ok()
 }
 
 fn handle_control(
@@ -601,7 +660,9 @@ fn handle_control(
         }
         proto::Ping::ID => {
             let sent = parse::<proto::Ping>(body)?.timestamp?;
-            shared.tcp_ping_ms.store(shared.now_ms().saturating_sub(sent) as u32, Relaxed);
+            shared
+                .tcp_ping_ms
+                .store(shared.now_ms().saturating_sub(sent) as u32, Relaxed);
             return None;
         }
         proto::CryptSetup::ID => {
@@ -639,11 +700,17 @@ fn handle_control(
             if m.session == model.session {
                 return Some(Outcome::Kicked(m.reason.unwrap_or_default()));
             }
-            Event::UserLeft { user, reason: m.reason, kicked: m.actor.is_some() }
+            Event::UserLeft {
+                user,
+                reason: m.reason,
+                kicked: m.actor.is_some(),
+            }
         }
         proto::TextMessage::ID => {
             let m: proto::TextMessage = parse(body)?;
-            let from = m.actor.and_then(|a| shared.model.read().users.get(&a).cloned());
+            let from = m
+                .actor
+                .and_then(|a| shared.model.read().users.get(&a).cloned());
             Event::Text {
                 from,
                 private: !m.session.is_empty(),
@@ -663,7 +730,11 @@ fn handle_control(
 fn set_up_crypt(shared: &Shared, out: &mpsc::UnboundedSender<Vec<u8>>, m: proto::CryptSetup) {
     let array = |v: &Option<Vec<u8>>| v.as_deref().and_then(|v| <[u8; 16]>::try_from(v).ok());
     let mut crypt = shared.crypt.lock();
-    match (array(&m.key), array(&m.client_nonce), array(&m.server_nonce)) {
+    match (
+        array(&m.key),
+        array(&m.client_nonce),
+        array(&m.server_nonce),
+    ) {
         (Some(key), Some(client), Some(server)) => {
             *crypt = Some(CryptState::new(&key, client, server));
         }
@@ -739,13 +810,23 @@ mod tests {
             channel_id: Some(1),
             ..Default::default()
         };
-        assert!(matches!(apply_user_state(&mut model, join), Some(Event::UserJoined(_))));
-        let mute = proto::UserState { session: Some(3), self_mute: Some(true), ..Default::default() };
+        assert!(matches!(
+            apply_user_state(&mut model, join),
+            Some(Event::UserJoined(_))
+        ));
+        let mute = proto::UserState {
+            session: Some(3),
+            self_mute: Some(true),
+            ..Default::default()
+        };
         let Some(Event::UserChanged { after, .. }) = apply_user_state(&mut model, mute.clone())
         else {
             panic!("no change")
         };
         assert!(after.muted && after.name == "Mina" && after.channel_id == 1);
-        assert!(apply_user_state(&mut model, mute).is_none(), "nothing changed");
+        assert!(
+            apply_user_state(&mut model, mute).is_none(),
+            "nothing changed"
+        );
     }
 }

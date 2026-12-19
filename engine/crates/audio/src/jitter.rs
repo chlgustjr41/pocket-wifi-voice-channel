@@ -67,12 +67,15 @@ impl JitterBuffer {
     }
 
     pub fn push(&mut self, voice: IncomingVoice) {
-        let samples = if voice.opus.is_empty() {
-            0
+        // Every packet counts as at least one step. Otherwise packets without
+        // length would escape the limits below. Mumble never sends less than
+        // 10 ms, so anything else is damage or an attack.
+        let steps = if voice.opus.is_empty() {
+            1
         } else {
             match self.decoder.get_nb_samples(&voice.opus) {
-                Ok(samples) => samples,
-                Err(_) => return,
+                Ok(samples) if samples >= TICK && samples % TICK == 0 => (samples / TICK) as u64,
+                _ => return,
             }
         };
         if self.playing {
@@ -86,7 +89,7 @@ impl JitterBuffer {
         let packet = Packet {
             opus: voice.opus,
             terminator: voice.terminator,
-            steps: (samples / TICK) as u64,
+            steps,
         };
         self.packets.insert(voice.sequence, packet);
         while self.held_ms() > MAX_HELD_MS {
@@ -109,7 +112,10 @@ impl JitterBuffer {
             self.stop();
             return false;
         }
-        for (o, s) in out.iter_mut().zip(self.ready.drain(..TICK.min(self.ready.len()))) {
+        for (o, s) in out
+            .iter_mut()
+            .zip(self.ready.drain(..TICK.min(self.ready.len())))
+        {
             *o = s;
         }
         self.remove_slack();
@@ -157,7 +163,7 @@ impl JitterBuffer {
             return false;
         }
         if let Some(packet) = self.packets.remove(&self.next) {
-            self.next += packet.steps.max(1);
+            self.next += packet.steps;
             self.concealed_ms = 0;
             self.ending = packet.terminator;
             if !packet.opus.is_empty() {
@@ -207,9 +213,14 @@ impl JitterBuffer {
             (Some(_), false) => MAX_PACKET_SAMPLES,
             _ => (steps as usize * TICK).min(MAX_PACKET_SAMPLES),
         };
-        match self.decoder.decode(opus.unwrap_or(&[]), &mut buf[..space], spare) {
+        match self
+            .decoder
+            .decode(opus.unwrap_or(&[]), &mut buf[..space], spare)
+        {
             Ok(samples) => self.ready.extend(&buf[..samples]),
-            Err(_) => self.ready.extend(std::iter::repeat_n(0, steps as usize * TICK)),
+            Err(_) => self
+                .ready
+                .extend(std::iter::repeat_n(0, steps as usize * TICK)),
         }
     }
 
@@ -275,14 +286,16 @@ mod tests {
     fn packets(count: usize) -> Vec<IncomingVoice> {
         let mut encoder = Encoder::new(Profile::Voice, 32_000).unwrap();
         let tone = sine(440.0, SAMPLE_RATE, FRAME * count, 0.5);
-        tone.chunks_exact(FRAME)
+        tone.as_chunks::<FRAME>().0.iter()
             .enumerate()
             .map(|(i, chunk)| {
                 let frame: Vec<i16> = chunk.iter().map(|s| to_i16(*s)).collect();
                 IncomingVoice {
                     session: 1,
                     sequence: i as u64 * STEPS_PER_FRAME,
-                    opus: encoder.encode(frame.as_slice().try_into().unwrap()).unwrap(),
+                    opus: encoder
+                        .encode(frame.as_slice().try_into().unwrap())
+                        .unwrap(),
                     terminator: i + 1 == count,
                 }
             })
@@ -314,14 +327,22 @@ mod tests {
     fn longest_gap(active: &[bool]) -> u32 {
         let first = active.iter().position(|a| *a).unwrap();
         let last = active.iter().rposition(|a| *a).unwrap();
-        active[first..=last].split(|a| *a).map(|gap| gap.len() as u32 * TICK_MS).max().unwrap()
+        active[first..=last]
+            .split(|a| *a)
+            .map(|gap| gap.len() as u32 * TICK_MS)
+            .max()
+            .unwrap()
     }
 
     #[test]
     fn perfect_link_plays_everything_once() {
         let p = packets(50);
         let (sound, active, _) = play(&p, 1400, |i| Some(i as u32 * 20));
-        assert_eq!(active.iter().filter(|a| **a).count(), 100, "one second of sound");
+        assert_eq!(
+            active.iter().filter(|a| **a).count(),
+            100,
+            "one second of sound"
+        );
         assert_eq!(longest_gap(&active), 0);
         let middle = &sound[SAMPLE_RATE as usize / 2..SAMPLE_RATE as usize];
         assert!((rms(middle) - 0.354).abs() < 0.05, "level {}", rms(middle));
@@ -331,8 +352,9 @@ mod tests {
     fn uneven_arrival_is_smoothed() {
         let p = packets(100);
         // Every fifth packet comes 40 ms late.
-        let (_, active, _) =
-            play(&p, 2600, |i| Some(i as u32 * 20 + if i % 5 == 0 { 40 } else { 0 }));
+        let (_, active, _) = play(&p, 2600, |i| {
+            Some(i as u32 * 20 + if i % 5 == 0 { 40 } else { 0 })
+        });
         assert_eq!(longest_gap(&active), 0);
     }
 
@@ -342,7 +364,7 @@ mod tests {
         let (sound, active, _) = play(&p, 1400, |i| (i % 10 != 5).then_some(i as u32 * 20));
         assert_eq!(longest_gap(&active), 0);
         let middle = &sound[SAMPLE_RATE as usize / 4..SAMPLE_RATE as usize];
-        for part in middle.chunks_exact(TICK * 2) {
+        for part in middle.as_chunks::<{ TICK * 2 }>().0 {
             assert!(rms(part) > 0.15, "a hole in the sound: {}", rms(part));
         }
     }
@@ -374,7 +396,11 @@ mod tests {
             let t = i as u32 * 20;
             Some(if (1000..1500).contains(&t) { 1500 } else { t })
         });
-        assert!(jitter.delay_ms() <= 160, "still {} ms late", jitter.delay_ms());
+        assert!(
+            jitter.delay_ms() <= 160,
+            "still {} ms late",
+            jitter.delay_ms()
+        );
     }
 
     #[test]
@@ -397,6 +423,42 @@ mod tests {
             heard += i32::from(jitter.pull(&mut out)) + i32::from(jitter.pull(&mut out));
         }
         assert!(heard > 40, "only {heard} ticks heard after the restart");
+    }
+
+    #[test]
+    fn very_short_packets_cannot_freeze_or_fill_the_buffer() {
+        let mut encoder =
+            opus::Encoder::new(SAMPLE_RATE, Channels::Mono, opus::Application::Voip).unwrap();
+        let mut jitter = JitterBuffer::new(40).unwrap();
+        for (i, samples) in [120, 240].into_iter().cycle().take(5000).enumerate() {
+            jitter.push(IncomingVoice {
+                session: 1,
+                sequence: i as u64,
+                opus: encoder.encode_vec(&vec![1000; samples], 100).unwrap(),
+                terminator: false,
+            });
+        }
+        assert!(
+            jitter.packets.is_empty(),
+            "2.5 and 5 ms packets are refused"
+        );
+        for i in 0..5000 {
+            jitter.push(IncomingVoice {
+                session: 1,
+                sequence: i,
+                opus: vec![],
+                terminator: false,
+            });
+        }
+        assert!(
+            jitter.packets.len() <= 100,
+            "held {} empty packets",
+            jitter.packets.len()
+        );
+        for _ in 0..500 {
+            jitter.pull(&mut [0; TICK]);
+        }
+        assert!(!jitter.is_playing());
     }
 
     #[test]

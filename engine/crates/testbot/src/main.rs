@@ -16,7 +16,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let [address, name, password, action, seconds, rest @ ..] = args.as_slice() else {
-        return Err("usage: testbot <host:port> <name> <password> tone|record|watch <seconds> [file]".into());
+        return Err(
+            "usage: testbot <host:port> <name> <password> tone|record|watch <seconds> [file]"
+                .into(),
+        );
     };
     let (host, port) = address.rsplit_once(':').ok_or("the address needs a port")?;
     let length = Duration::from_secs_f32(seconds.parse()?);

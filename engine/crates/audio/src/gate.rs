@@ -17,9 +17,15 @@ pub struct GateSettings {
 }
 
 impl GateSettings {
-    pub const NORMAL: Self = Self { threshold_db: -42.0, hold_ms: 400 };
+    pub const NORMAL: Self = Self {
+        threshold_db: -42.0,
+        hold_ms: 400,
+    };
     /// For riding: wind must not open the microphone.
-    pub const WIND: Self = Self { threshold_db: -30.0, hold_ms: 200 };
+    pub const WIND: Self = Self {
+        threshold_db: -30.0,
+        hold_ms: 200,
+    };
 }
 
 /// Measures the level behind a low cut filter and decides open or closed.
@@ -32,7 +38,12 @@ pub struct Gate {
 
 impl Gate {
     pub fn new(settings: GateSettings) -> Self {
-        Self { settings, filter: [HighPass::new(); 2], open_ms: 0, level_db: SILENCE_DB }
+        Self {
+            settings,
+            filter: [HighPass::new(); 2],
+            open_ms: 0,
+            level_db: SILENCE_DB,
+        }
     }
 
     pub fn set(&mut self, settings: GateSettings) {
@@ -84,7 +95,11 @@ impl HighPass {
     fn new() -> Self {
         let rc = 1.0 / (TAU * LOW_CUT_HZ);
         let coefficient = rc / (rc + 1.0 / SAMPLE_RATE as f32);
-        Self { coefficient, last_in: 0.0, last_out: 0.0 }
+        Self {
+            coefficient,
+            last_in: 0.0,
+            last_out: 0.0,
+        }
     }
 
     fn run(&mut self, x: f32) -> f32 {
@@ -102,8 +117,14 @@ mod tests {
 
     fn frames(freq: f32, amplitude: f32, count: usize) -> Vec<[i16; FRAME]> {
         sine(freq, SAMPLE_RATE, FRAME * count, amplitude)
-            .chunks_exact(FRAME)
-            .map(|c| c.iter().map(|s| to_i16(*s)).collect::<Vec<_>>().try_into().unwrap())
+            .as_chunks::<FRAME>().0.iter()
+            .map(|c| {
+                c.iter()
+                    .map(|s| to_i16(*s))
+                    .collect::<Vec<_>>()
+                    .try_into()
+                    .unwrap()
+            })
             .collect()
     }
 

@@ -47,8 +47,19 @@ mod tests {
     #[test]
     fn round_trips_at_every_length_boundary() {
         for value in [
-            0, 1, 0x7f, 0x80, 0x3fff, 0x4000, 0x1f_ffff, 0x20_0000, 0x0fff_ffff, 0x1000_0000,
-            0xffff_ffff, 0x1_0000_0000, u64::MAX,
+            0,
+            1,
+            0x7f,
+            0x80,
+            0x3fff,
+            0x4000,
+            0x1f_ffff,
+            0x20_0000,
+            0x0fff_ffff,
+            0x1000_0000,
+            0xffff_ffff,
+            0x1_0000_0000,
+            u64::MAX,
         ] {
             let mut buf = Vec::new();
             write(&mut buf, value);

@@ -12,7 +12,9 @@ const SERVERS: [(&str, u16); 2] = [("uMurmur 0.2.20", 64738), ("Mumble 1.5", 647
 const SECOND: Duration = Duration::from_secs(1);
 
 async fn join(port: u16, name: &str) -> Bot {
-    Bot::join(BotOptions::local(port, name)).await.expect("is the test server running?")
+    Bot::join(BotOptions::local(port, name))
+        .await
+        .expect("is the test server running?")
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -38,8 +40,14 @@ async fn voice_arrives_complete_over_udp_and_tcp() {
             let (sound, gap) = heard.sound_and_gap();
             let first = heard.first_sound().unwrap_or_default();
             println!("{way}: first sound {first:?}, {sound:?} of sound, longest gap {gap:?}");
-            assert!(first < Duration::from_millis(300), "{way}: first sound after {first:?}");
-            assert!(sound.abs_diff(3 * SECOND) < Duration::from_millis(100), "{way}: {sound:?}");
+            assert!(
+                first < Duration::from_millis(300),
+                "{way}: first sound after {first:?}"
+            );
+            assert!(
+                sound.abs_diff(3 * SECOND) < Duration::from_millis(100),
+                "{way}: {sound:?}"
+            );
             assert!(gap <= Duration::from_millis(40), "{way}: gap of {gap:?}");
             assert!(heard.tone(1000.0) > 0.25, "{way}: the tone is damaged");
         }
@@ -53,19 +61,28 @@ async fn login_errors_are_told_apart() {
         let mut wrong = BotOptions::local(port, "Wrong");
         wrong.password = "not the password".into();
         match Bot::join(wrong).await.err() {
-            Some(ConnectError::Rejected { kind: RejectKind::WrongPassword, .. }) => {}
+            Some(ConnectError::Rejected {
+                kind: RejectKind::WrongPassword,
+                ..
+            }) => {}
             other => panic!("{server}: {other:?}"),
         }
     }
     // uMurmur refuses a second user with the same name.
     let _first = join(64738, "Same").await;
     match Bot::join(BotOptions::local(64738, "Same")).await.err() {
-        Some(ConnectError::Rejected { kind: RejectKind::UsernameInUse, .. }) => {}
+        Some(ConnectError::Rejected {
+            kind: RejectKind::UsernameInUse,
+            ..
+        }) => {}
         other => panic!("{other:?}"),
     }
     let nobody = Instant::now();
     let error = Bot::join(BotOptions::local(1, "Nobody")).await.err();
-    assert!(matches!(error, Some(ConnectError::Unreachable(_))), "{error:?}");
+    assert!(
+        matches!(error, Some(ConnectError::Unreachable(_))),
+        "{error:?}"
+    );
     assert!(nobody.elapsed() < 6 * SECOND);
 }
 
@@ -82,12 +99,27 @@ async fn people_channels_and_text() {
             })
             .await
             .unwrap_or_else(|| panic!("{server}: Ann does not see Ben"));
-        let names: Vec<_> = b.client.model().users.values().map(|u| u.name.clone()).collect();
-        assert!(names.contains(&"Ann".to_string()), "{server}: Ben sees {names:?}");
+        let names: Vec<_> = b
+            .client
+            .model()
+            .users
+            .values()
+            .map(|u| u.name.clone())
+            .collect();
+        assert!(
+            names.contains(&"Ann".to_string()),
+            "{server}: Ben sees {names:?}"
+        );
 
         b.client.set_self_state(true, false);
-        let muted = |e: &Event| matches!(e, Event::UserChanged { after, .. } if after.session == ben && after.muted).then_some(());
-        assert!(a.wait_for_event(SECOND, muted).await.is_some(), "{server}: mute not seen");
+        let muted = |e: &Event| {
+            matches!(e, Event::UserChanged { after, .. } if after.session == ben && after.muted)
+                .then_some(())
+        };
+        assert!(
+            a.wait_for_event(SECOND, muted).await.is_some(),
+            "{server}: mute not seen"
+        );
 
         a.client.send_text(TextTarget::User(ben), "only for Ben");
         let channel = a.client.with_model(|m| m.me().unwrap().channel_id);
@@ -95,13 +127,20 @@ async fn people_channels_and_text() {
         for (want, expect_private) in [("only for Ben", true), ("for all", false)] {
             let got = b
                 .wait_for_event(SECOND, |e| match e {
-                    Event::Text { private, html, from, .. } if html == want => {
-                        Some((*private, from.as_ref().map(|u| u.name.clone())))
-                    }
+                    Event::Text {
+                        private,
+                        html,
+                        from,
+                        ..
+                    } if html == want => Some((*private, from.as_ref().map(|u| u.name.clone()))),
                     _ => None,
                 })
                 .await;
-            assert_eq!(got, Some((expect_private, Some("Ann".into()))), "{server}: {want}");
+            assert_eq!(
+                got,
+                Some((expect_private, Some("Ann".into()))),
+                "{server}: {want}"
+            );
         }
 
         if port == 64738 {
@@ -110,13 +149,23 @@ async fn people_channels_and_text() {
                 .with_model(|m| m.channels.values().find(|c| c.name == "Lift").map(|c| c.id))
                 .expect("the test server has a channel named Lift");
             b.client.join_channel(lift);
-            let moved = |e: &Event| matches!(e, Event::UserChanged { before, after } if before.channel_id != lift && after.channel_id == lift).then_some(());
-            assert!(a.wait_for_event(SECOND, moved).await.is_some(), "move not seen");
+            let moved = |e: &Event| {
+                matches!(e, Event::UserChanged { before, after } if before.channel_id != lift && after.channel_id == lift).then_some(())
+            };
+            assert!(
+                a.wait_for_event(SECOND, moved).await.is_some(),
+                "move not seen"
+            );
         }
 
         drop(b);
-        let left = |e: &Event| matches!(e, Event::UserLeft { user, .. } if user.session == ben).then_some(());
-        assert!(a.wait_for_event(2 * SECOND, left).await.is_some(), "{server}: leave not seen");
+        let left = |e: &Event| {
+            matches!(e, Event::UserLeft { user, .. } if user.session == ben).then_some(())
+        };
+        assert!(
+            a.wait_for_event(2 * SECOND, left).await.is_some(),
+            "{server}: leave not seen"
+        );
     }
 }
 
