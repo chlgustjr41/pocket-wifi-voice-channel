@@ -1,0 +1,87 @@
+# WiFiVC: guide for riders
+
+WiFiVC lets your group talk on the slope without internet. A small router in the host's bag makes the Wi-Fi.
+한국어: [USER_GUIDE.ko.md](USER_GUIDE.ko.md)
+
+## What you need from the host
+
+- The Wi-Fi name and its password
+- The group PIN (4 digits)
+
+## iPhone
+
+### At home, before the trip
+
+The Wi-Fi on the slope has no internet, so install the voice app before you go.
+
+1. Open the App Store and install **Mumble** (by Mikkel Krautz). It is free.
+2. Open it once and allow the microphone.
+
+### On the slope
+
+1. Join the group's Wi-Fi. A page opens by itself. Tap **Continue**, then **Done**.
+   If no page opens, go to step 2.
+2. Open **Safari** and go to `slope.lan`.
+3. Type your name and the group PIN. Tap **Join**.
+4. Tap **Connect in Mumble**. If nothing happens, type the values from the page into Mumble: **Favourite Servers**, then **+**.
+5. Accept the certificate when Mumble asks.
+
+Keep the page in Safari to see who is online, to chat and to choose songs. You talk in Mumble.
+
+## Android
+
+1. Join the group's Wi-Fi. Tap **Continue** on the page that opens.
+2. Open your browser, go to `slope.lan`, and type your name and the group PIN.
+3. Tap **Download the Android app**. If the button is missing, the host has turned it off.
+4. Open the file. If your phone asks, allow installs from this browser.
+5. Open WiFiVC and follow the 6 steps. The voice password is on the web page, under "Connect".
+
+You can also use another Mumble app for Android, for example Mumla.
+
+## Ride with the Android app
+
+| Do this | And this happens |
+|---|---|
+| Hold the big button at the bottom | You talk. Let go to stop. |
+| Hold the talk key (a volume key) | The same, also with the screen off. Choose the key in **Settings**. |
+| Touch **Silence** | You hear nothing and nobody hears you. Touch **Hear again** to come back. |
+| Touch **Lock** | Snow and sleeves cannot press buttons. Hold **Hold 2 s to unlock** to open. |
+| Touch **Menu** | Music, chat, riders, sound, settings |
+
+With gloves, turn on the touch sensitivity setting of your phone. On a Galaxy it is under Settings, Display.
+
+### Sound with earwear
+
+Open **Menu**, then **Sound**.
+
+- **Earwear**: you talk and listen with the earwear. Music sounds like a phone call.
+- **Phone mic, good sound**: music sounds best. Keep the phone in a chest pocket.
+- **Automatic**: good sound, and the earwear microphone only while you talk. Starting to talk takes a moment.
+
+### What the app tells you
+
+| You hear or see | Do this |
+|---|---|
+| Weak signal | Go closer to the host. The router is in the host's bag. |
+| Connection lost | Nothing. The app joins again by itself when the Wi-Fi is back. |
+| "… may be out of range" | Wait for that rider. |
+
+## The page that opens when you join the Wi-Fi
+
+Phones look for a sign-in page on every new Wi-Fi. The router uses this to show you the group's page. It
+does not read what you do on the internet, and pages with `https://` are never changed.
+
+After **Continue** your phone treats this Wi-Fi as normal. Some phones then stop using mobile data until you
+leave the Wi-Fi.
+
+## When something does not work
+
+| Problem | Try this |
+|---|---|
+| `slope.lan` does not open | Type `http://slope.lan` with `http://` in front. Turn off VPN and "Private Relay" for this Wi-Fi. |
+| The page says that no host is online | The host has to start the host mode. You can still talk. |
+| Wrong PIN | Ask the host. After 5 wrong tries, wait a minute. |
+| Name already in use | Wait 15 seconds, or choose another name. |
+| No sound in the browser on an iPhone | Turn off the silent switch. |
+| No one hears you | Is your microphone off? In the app, touch the big button once. In Mumble, look at the mute button. |
+| Out of range often | Trees, people and the bag all make the signal weaker. Ask the host to carry the router high. |
