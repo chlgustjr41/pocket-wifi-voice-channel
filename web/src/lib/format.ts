@@ -5,10 +5,6 @@ export function formatDuration(ms: number): string {
   return `${m}:${s}`;
 }
 
-export function formatBytes(bytes: number): string {
-  return bytes < 1_048_576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`;
-}
-
 export function dayKey(at: number): string {
   const d = new Date(at);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;

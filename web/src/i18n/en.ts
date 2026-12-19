@@ -179,7 +179,7 @@ export const en = {
   'upload.title': 'Upload a song',
   'upload.choose': 'Choose a file',
   'upload.hint': 'Allowed: {types}.',
-  'upload.size': 'Up to {size}.',
+  'upload.size': 'Up to {mb} MB.',
   'upload.sending': 'Sending',
   'upload.done': 'Uploaded and added to the queue.',
   'upload.badType': 'This is not a supported audio file.',

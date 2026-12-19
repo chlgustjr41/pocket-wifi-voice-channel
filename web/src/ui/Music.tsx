@@ -4,10 +4,10 @@ import { ApiFailure } from '../api/client';
 import { errorKey } from '../app/controller';
 import type { Key } from '../i18n';
 import { useT } from '../i18n/react';
-import { formatBytes, formatDuration } from '../lib/format';
+import { formatDuration } from '../lib/format';
 import { AUDIO_EXTENSIONS, isAudioFile } from '../lib/validate';
 import { useAppState, useController, useDebounced } from './hooks';
-import { IconDown, IconPlus, IconSearch, IconTrash, IconUp, IconUpload } from './Icons';
+import { IconCheck, IconDown, IconPlus, IconSearch, IconTrash, IconUp, IconUpload } from './Icons';
 import { HostControls, NowPlaying, SkipVote } from './Player';
 import { PinPrompt } from './PinPrompt';
 
@@ -104,7 +104,7 @@ function Library() {
             </div>
             <span className="time">{formatDuration(tr.durationMs)}</span>
             <button type="button" className="btn" onClick={() => void add(tr)} aria-label={t('library.addTitle', { title: tr.title })}>
-              <IconPlus /> {added.has(tr.id) ? t('library.added') : t('library.add')}
+              {added.has(tr.id) ? <><IconCheck /> {t('library.added')}</> : <><IconPlus /> {t('library.add')}</>}
             </button>
           </li>
         ))}
@@ -145,7 +145,7 @@ function Upload() {
   return (
     <section className="card stack" aria-label={t('upload.title')}>
       <h3>{t('upload.title')}</h3>
-      <p className="muted">{t('upload.hint', { types: AUDIO_EXTENSIONS.join(', '), mb: maxMb })}</p>
+      <p className="muted">{t('upload.hint', { types: AUDIO_EXTENSIONS.join(', ') })}</p>
       <label className={busy ? 'btn big disabled' : 'btn big'}>
         <IconUpload /> {t('upload.choose')}
         <input
@@ -167,7 +167,7 @@ function Upload() {
       )}
       {state.kind === 'done' && <p role="status" className="ok-text">{t('upload.done')}</p>}
       {state.kind === 'error' && <p role="alert" className="error">{t(state.key)}</p>}
-      <p className="muted">{t('upload.size', { size: formatBytes(maxMb * 1_048_576) })}</p>
+      <p className="muted">{t('upload.size', { mb: maxMb })}</p>
     </section>
   );
 }
