@@ -40,7 +40,17 @@ data class SetupForm(val step: Int = 1, val name: String = "", val host: String 
             SERVER_STEP -> isValidHost(host)
             else -> true
         }
+
+    /** What another screen has changed since [before] is taken over. The rest stays as it was typed. */
+    fun follow(before: SavedSetup, now: SavedSetup): SetupForm = copy(
+        name = if (now.name == before.name) name else now.name,
+        host = if (now.serverId == before.serverId && now.host == before.host) host else now.host,
+        password = if (now.serverId == before.serverId) password else "",
+    )
 }
+
+/** The part of the settings that the form shows. */
+data class SavedSetup(val name: String, val serverId: String, val host: String)
 
 data class Permissions(val microphone: Boolean, /** Null before Android 13, which asks nobody. */ val notifications: Boolean?, val battery: Boolean)
 
@@ -71,20 +81,12 @@ class SetupViewModel @Inject constructor(
     private val permissions = MutableStateFlow(readPermissions())
     private val check = MutableStateFlow(CheckPhase.Idle)
     private val tested = MutableStateFlow(false)
+    private var saved: SavedSetup? = null
     private var checking: Job? = null
 
     val ui: StateFlow<SetupUi?> = combine(form, settings.settings, hasPassword, permissions, combine(check, tested, ::Pair)) { form, all, hasPassword, permissions, (check, tested) ->
         form?.let { SetupUi(it, all.language, hasPassword, permissions, check, tested, all.talk.key) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
-
-    init {
-        // Run again later, the form starts with what is saved.
-        viewModelScope.launch {
-            val all = settings.now()
-            hasPassword.value = secrets.get(SecretStore.voice(all.serverId)).isNotEmpty()
-            form.value = SetupForm(name = all.riderName, host = all.server.host.ifBlank { DEFAULT_ROUTER })
-        }
-    }
 
     private fun readPermissions() = Permissions(
         microphone = context.mayRecord(),
@@ -92,9 +94,16 @@ class SetupViewModel @Inject constructor(
         battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
     )
 
-    /** After Android has answered, or when the rider comes back from the settings of the phone. */
+    /** When the screen opens, and when the rider comes back from another screen or from the settings of the phone. */
     fun refresh() {
         permissions.value = readPermissions()
+        viewModelScope.launch {
+            val now = settings.now().let { SavedSetup(it.riderName, it.serverId, it.server.host.ifBlank { DEFAULT_ROUTER }) }
+            hasPassword.value = secrets.get(SecretStore.voice(now.serverId)).isNotEmpty()
+            val before = saved ?: now
+            saved = now
+            form.update { it?.follow(before, now) ?: SetupForm(name = now.name, host = now.host) }
+        }
     }
 
     fun setLanguage(language: Language) {
@@ -150,6 +159,8 @@ class SetupViewModel @Inject constructor(
         viewModelScope.launch {
             settings.change { it.copy(setupDone = true) }
             onDone()
+            // Run again later, the setup starts with step 1.
+            form.value = null
         }
     }
 

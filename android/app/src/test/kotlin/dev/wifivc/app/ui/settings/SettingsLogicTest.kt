@@ -112,8 +112,9 @@ class SettingsLogicTest {
 
     // Servers
 
-    private fun draft(host: String = "192.168.8.1", port: String = "64738", fingerprint: String? = null) =
-        ServerDraft(id = "x", label = "Home ", host = host, port = port, fingerprint = fingerprint)
+    private fun draft(host: String = "192.168.8.1", port: String = "64738") = ServerDraft(id = "x", label = "Home ", host = host, port = port)
+
+    private val joinedBefore = Server("x", "Home", "192.168.8.1", fingerprint = "abcd")
 
     @Test
     fun `a good draft has no errors`() {
@@ -136,12 +137,25 @@ class SettingsLogicTest {
 
     @Test
     fun `a new address keeps the certificate, so another server is noticed`() {
-        assertEquals("abcd", draft(host = "192.168.8.2", port = "1234", fingerprint = "abcd").toServer().fingerprint)
+        assertEquals("abcd", draft(host = "192.168.8.2", port = "1234").toServer(joinedBefore).fingerprint)
+    }
+
+    @Test
+    fun `the certificate only goes when the rider says so`() {
+        assertNull(draft().copy(forgetCertificate = true).toServer(joinedBefore).fingerprint)
+        assertNull(draft().toServer(saved = null).fingerprint)
+    }
+
+    @Test
+    fun `a certificate that came while the screen is open is shown`() {
+        val ui = ServerUi(listOf(joinedBefore), "x", draft(), ServerErrors(), joined = true)
+        assertEquals("abcd", ui.fingerprint)
+        assertNull(ui.copy(draft = ui.draft.copy(forgetCertificate = true)).fingerprint)
     }
 
     @Test
     fun `saving trims the words and the label`() {
-        val server = draft(host = " slope.lan ").toServer()
+        val server = draft(host = " slope.lan ").toServer(saved = null)
         assertEquals("slope.lan", server.host)
         assertEquals("Home", server.label)
         assertEquals(64738, server.port)
@@ -151,6 +165,6 @@ class SettingsLogicTest {
     fun `a preset has no label of its own`() {
         val preset = ServerDraft(Server.SLOPE, "Slope", "192.168.8.1", "64738")
         assertTrue(preset.isPreset)
-        assertEquals("", preset.toServer().label)
+        assertEquals("", preset.toServer(saved = null).label)
     }
 }

@@ -15,7 +15,7 @@ data class ServerDraft(
     val hasAdminPassword: Boolean = false,
     val removeVoicePassword: Boolean = false,
     val removeAdminPassword: Boolean = false,
-    val fingerprint: String? = null,
+    val forgetCertificate: Boolean = false,
     /** Not in the list of servers yet. */
     val isNew: Boolean = false,
 ) {
@@ -34,10 +34,13 @@ data class ServerUi(
     val errors: ServerErrors,
     /** Joined, or trying to: saving joins again. */
     val joined: Boolean,
-)
+) {
+    /** The one that stays after saving. Joining can add it while this screen is open. */
+    val fingerprint: String? get() = servers.firstOrNull { it.id == draft.id }?.fingerprint.takeUnless { draft.forgetCertificate }
+}
 
 internal fun Server.toDraft(hasVoicePassword: Boolean, hasAdminPassword: Boolean) =
-    ServerDraft(id, label, host, port.toString(), hasVoicePassword = hasVoicePassword, hasAdminPassword = hasAdminPassword, fingerprint = fingerprint)
+    ServerDraft(id, label, host, port.toString(), hasVoicePassword = hasVoicePassword, hasAdminPassword = hasAdminPassword)
 
 internal fun isValidHost(host: String): Boolean = host.isNotBlank() && host.none { it.isWhitespace() }
 
@@ -45,6 +48,7 @@ internal fun ServerDraft.errors(): ServerErrors =
     ServerErrors(host = !isValidHost(host), port = port.toIntOrNull()?.let { it !in 1..MAX_PORT } ?: true)
 
 /** The certificate stays with a new address. So the app asks before it sends the saved password to another server. */
-internal fun ServerDraft.toServer() = Server(id, label.trim().takeUnless { isPreset }.orEmpty(), host.trim(), port.toInt(), fingerprint)
+internal fun ServerDraft.toServer(saved: Server?) =
+    Server(id, label.trim().takeUnless { isPreset }.orEmpty(), host.trim(), port.toInt(), saved?.fingerprint.takeUnless { forgetCertificate })
 
 private const val MAX_PORT = 65_535

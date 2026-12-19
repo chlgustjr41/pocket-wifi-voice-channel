@@ -41,7 +41,7 @@ internal class ServerContentTest(language: Language) : InBothLanguages(language)
         ServerUi(servers, Server.SLOPE, draft, errors, joined)
 
     private val slope = ServerDraft(Server.SLOPE, "", "192.168.8.1", "64738", hasVoicePassword = true)
-    private val mine = ServerDraft("mine", "My router", "10.0.0.2", "64738", fingerprint = "AB12CD34EF567890")
+    private val mine = ServerDraft("mine", "My router", "10.0.0.2", "64738")
 
     private fun show(ui: ServerUi) = rule.showApp(language = language) { ServerContent(ui, actions, {}) }
 
@@ -111,7 +111,7 @@ internal class ServerContentTest(language: Language) : InBothLanguages(language)
     fun `the saved certificate can be forgotten`() {
         show(ui(mine))
         rule.press(text(R.string.server_forget))
-        assertEquals(null, draftEdit!!(mine).fingerprint)
+        assertEquals(true, draftEdit!!(mine).forgetCertificate)
     }
 
     @Test

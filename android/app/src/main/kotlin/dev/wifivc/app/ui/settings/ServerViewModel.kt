@@ -45,9 +45,8 @@ class ServerViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 
-    init {
-        viewModelScope.launch { open(settings.now().serverId) }
-    }
+    /** Every visit starts with what is saved. */
+    suspend fun open() = open(settings.now().serverId)
 
     private suspend fun open(id: String) {
         val server = settings.now().servers.firstOrNull { it.id == id } ?: return
@@ -83,14 +82,14 @@ class ServerViewModel @Inject constructor(
         tried.value = true
         if (now.errors().any) return
         viewModelScope.launch {
-            val server = now.toServer()
             settings.change { all ->
-                val known = all.servers.any { it.id == server.id }
-                all.copy(servers = if (known) all.servers.map { if (it.id == server.id) server else it } else all.servers + server, serverId = server.id)
+                val known = all.servers.firstOrNull { it.id == now.id }
+                val server = now.toServer(known)
+                all.copy(servers = if (known == null) all.servers + server else all.servers.map { if (it === known) server else it }, serverId = now.id)
             }
-            keepPassword(SecretStore.voice(server.id), now.voicePassword, now.removeVoicePassword)
-            keepPassword(SecretStore.admin(server.id), now.adminPassword, now.removeAdminPassword)
-            open(server.id)
+            keepPassword(SecretStore.voice(now.id), now.voicePassword, now.removeVoicePassword)
+            keepPassword(SecretStore.admin(now.id), now.adminPassword, now.removeAdminPassword)
+            open(now.id)
             messages.show(Message.News(R.string.server_saved))
             if (room.state.value.link != Link.Offline) RoomService.join(context)
         }
@@ -110,7 +109,7 @@ class ServerViewModel @Inject constructor(
             settings.change { all -> all.copy(servers = all.servers.filter { it.id != now.id }, serverId = if (wasActive) Server.SLOPE else all.serverId) }
             secrets.set(SecretStore.voice(now.id), "")
             secrets.set(SecretStore.admin(now.id), "")
-            open(settings.now().serverId)
+            open()
             if (wasActive && room.state.value.link != Link.Offline) RoomService.join(context)
         }
     }

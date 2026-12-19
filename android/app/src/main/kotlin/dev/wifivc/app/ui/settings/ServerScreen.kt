@@ -3,6 +3,7 @@ package dev.wifivc.app.ui.settings
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +40,7 @@ internal class ServerActions(
 @Composable
 fun ServerScreen(onBack: () -> Unit, model: ServerViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(model) { model.open() }
     val actions = ServerActions(model::choose, model::add, model::edit, model::find, model::save, model::delete)
     ui?.let { ServerContent(it, actions, onBack) }
 }
@@ -101,7 +103,7 @@ internal fun ServerContent(ui: ServerUi, actions: ServerActions, onBack: () -> U
                     height = Sizes.indoorTouch,
                 )
             }
-            val print = draft.fingerprint
+            val print = ui.fingerprint
             if (print == null) {
                 Hint(stringResource(R.string.server_certificate_none))
             } else {
@@ -109,7 +111,7 @@ internal fun ServerContent(ui: ServerUi, actions: ServerActions, onBack: () -> U
                 GloveButton(
                     stringResource(R.string.server_forget),
                     R.drawable.ic_trash,
-                    { actions.edit { it.copy(fingerprint = null) } },
+                    { actions.edit { it.copy(forgetCertificate = true) } },
                     Modifier.fillMaxWidth(),
                     height = Sizes.indoorTouch,
                 )
