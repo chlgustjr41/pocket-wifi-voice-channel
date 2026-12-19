@@ -104,6 +104,14 @@ describe('session restore', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('ignores a link with the token of another rider', async () => {
+    const store = new Store(false);
+    store.save({ token: hub.issue('Mina'), name: 'Mina', pin: '1234' });
+    const c = make(store, testEnv({ hostToken: hub.issue('Sora') }));
+    await c.init();
+    expect(c.getState().session).toMatchObject({ name: 'Mina', role: 'member' });
+  });
+
   it('shows a wrong PIN as a translated error key', async () => {
     const c = make(new Store(true));
     await c.init();

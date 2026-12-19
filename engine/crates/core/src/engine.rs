@@ -1,0 +1,478 @@
+//! The one object that the Android app talks to.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use parking_lot::Mutex;
+use reqwest::Method;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use tokio::runtime::Runtime;
+use wifivc_common::model::{ChatPage, LibraryPage, Role, Telemetry};
+use wifivc_common::store;
+use wifivc_hub::Failure;
+use wifivc_hub::marker::{self, HubMarker};
+use wifivc_mumble::Identity;
+
+use crate::host::Host;
+use crate::session::Session;
+use crate::signal::SignalLimits;
+use crate::state::Core;
+use crate::types::*;
+
+/// Time for the last messages to leave before a connection closes.
+const FLUSH: Duration = Duration::from_millis(300);
+
+#[derive(uniffi::Object)]
+pub struct Engine {
+    core: Arc<Core>,
+    session: Mutex<Option<Session>>,
+    runtime: Mutex<Option<Runtime>>,
+}
+
+impl From<Failure> for RoomError {
+    fn from(failure: Failure) -> Self {
+        Self::Refused { code: failure.0 }
+    }
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct SavedIdentity {
+    certificate: Vec<u8>,
+    key: Vec<u8>,
+}
+
+/// The certificate of this phone, created on the first start.
+fn load_identity(folder: &Path) -> Result<Identity, RoomError> {
+    let file = folder.join("identity.json");
+    let saved: SavedIdentity = store::load(&file);
+    if !saved.key.is_empty() {
+        return Ok(Identity {
+            certificate_der: saved.certificate,
+            private_key_der: saved.key,
+        });
+    }
+    let failed = |reason: String| RoomError::Failed { reason };
+    let identity = Identity::generate().map_err(|e| failed(e.to_string()))?;
+    let saved = SavedIdentity {
+        certificate: identity.certificate_der.clone(),
+        key: identity.private_key_der.clone(),
+    };
+    store::save(&file, &saved).map_err(|e| failed(e.to_string()))?;
+    Ok(identity)
+}
+
+impl Engine {
+    /// Runs work on the engine's own threads, whoever waits for it.
+    async fn run<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = Result<T, RoomError>> + Send + 'static,
+    ) -> Result<T, RoomError> {
+        let failed = |reason: String| RoomError::Failed { reason };
+        let task = self.core.runtime.spawn(work);
+        task.await.map_err(|e| failed(e.to_string()))?
+    }
+
+    fn host(&self) -> Result<Arc<Host>, RoomError> {
+        self.core.host().ok_or(RoomError::NoHub)
+    }
+}
+
+#[uniffi::export]
+impl Engine {
+    /// `folder` is private to the app. It holds the certificate, the queue, the
+    /// chat history and uploads.
+    #[uniffi::constructor]
+    pub fn new(folder: String, listener: Arc<dyn Listener>) -> Result<Arc<Self>, RoomError> {
+        crate::log::start();
+        let folder = PathBuf::from(folder);
+        let identity = load_identity(&folder)?;
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(3)
+            .thread_name("wifivc")
+            .enable_all()
+            .build()
+            .map_err(|e| RoomError::Failed {
+                reason: e.to_string(),
+            })?;
+        let core = Core::new(runtime.handle().clone(), listener, folder, identity);
+        Ok(Arc::new(Self {
+            core,
+            session: Mutex::default(),
+            runtime: Mutex::new(Some(runtime)),
+        }))
+    }
+
+    // Connection.
+
+    pub fn connect(&self, profile: ServerProfile) {
+        self.session.lock().take();
+        *self.core.profile.lock() = Some(profile.clone());
+        *self.core.fingerprint.lock() = None;
+        let session = Session::start(&self.core, profile);
+        *self.session.lock() = Some(session);
+    }
+
+    /// Says goodbye, so that nobody worries, and leaves.
+    pub async fn disconnect(&self) {
+        let core = self.core.clone();
+        let goodbye = core.runtime.clone().spawn(async move {
+            let name = core.my_name();
+            core.say(&format!("{name} is leaving.{}", marker::goodbye()));
+            if let Some(hub) = core.rider() {
+                hub.goodbye().await;
+            }
+            core.set_rider(None);
+            tokio::time::sleep(FLUSH).await;
+        });
+        let _ = goodbye.await;
+        self.session.lock().take();
+    }
+
+    /// The Wi-Fi is there again.
+    pub fn network_available(&self) {
+        if let Some(session) = &*self.session.lock() {
+            session.retry_now();
+        }
+    }
+
+    pub fn join_channel(&self, channel_id: u32) {
+        if let Some(client) = self.core.voice.client() {
+            client.join_channel(channel_id);
+        }
+    }
+
+    pub fn connection_stats(&self) -> Option<ConnectionStats> {
+        let stats = self.core.voice.client()?.stats();
+        Some(ConnectionStats {
+            udp: stats.udp,
+            ping_ms: if stats.udp {
+                stats.udp_ping_ms
+            } else {
+                stats.tcp_ping_ms
+            },
+            received: stats.good,
+            late: stats.late,
+            lost: stats.lost,
+        })
+    }
+
+    /// The last log lines, without any secret.
+    pub fn recent_log(&self) -> Vec<String> {
+        crate::log::lines()
+    }
+
+    // Talking and hearing.
+
+    pub fn set_talk(&self, settings: TalkSettings) {
+        self.core.voice.set_talk(settings);
+        self.core.changed();
+    }
+
+    /// The talk zone, a volume key or the earwear button. `Tap` mode reacts to
+    /// `down` only.
+    pub fn talk_key(&self, down: bool) {
+        match self.core.voice.talk_key(down) {
+            Some(notice) => self.core.notify(notice),
+            None => self.core.changed(),
+        }
+    }
+
+    /// Deafened people are muted too.
+    pub fn set_silence(&self, muted: bool, deafened: bool) {
+        match self.core.voice.set_silence(muted || deafened, deafened) {
+            Some(notice) => self.core.notify(notice),
+            None => self.core.changed(),
+        }
+    }
+
+    /// Keeps the microphone on for the level meter in the settings.
+    pub fn set_metering(&self, on: bool) {
+        self.core.voice.set_metering(on);
+        self.core.changed();
+    }
+
+    pub fn mic_level_db(&self) -> f32 {
+        self.core.voice.mic_level()
+    }
+
+    /// Microphone sound: 48 kHz, mono, 16 bit little endian, any length.
+    pub fn push_mic(&self, pcm: Vec<u8>) {
+        if let Some(notice) = self.core.voice.push_mic(&from_bytes(&pcm)) {
+            self.core.notify(notice);
+        }
+    }
+
+    /// The next 10 ms for the speaker in the same format. Empty when there is
+    /// nothing to hear: then call `wait_for_sound`.
+    pub fn pull_speaker(&self) -> Vec<u8> {
+        let sound = self.core.voice.pull();
+        sound.map_or_else(Vec::new, |s| {
+            s.iter().flat_map(|s| s.to_le_bytes()).collect()
+        })
+    }
+
+    /// Blocks until somebody sends sound, or returns false after `limit_ms`.
+    pub fn wait_for_sound(&self, limit_ms: u64) -> bool {
+        self.core
+            .voice
+            .wait_for_sound(Duration::from_millis(limit_ms))
+    }
+
+    /// How loud this phone plays one person: 0.0 is silent, 2.0 the loudest.
+    pub fn set_volume(&self, name: String, gain: f32) {
+        self.core.set_gain(&name, gain);
+    }
+
+    // The state of this phone.
+
+    /// Call it every two seconds. `signal_dbm` is empty without Wi-Fi.
+    pub fn report(&self, battery: Option<u8>, signal_dbm: Option<i32>) {
+        let now = Instant::now();
+        let level = self.core.signal.lock().report(signal_dbm, now);
+        let telemetry = Telemetry {
+            battery,
+            signal_dbm,
+        };
+        let is_new = self.core.telemetry.lock().replace(telemetry.clone()) != Some(telemetry);
+        if is_new && self.core.host().is_some() {
+            self.core.voice_changed();
+        }
+        if let Some(level) = level {
+            self.core.notify(Notice::Signal { level });
+        }
+    }
+
+    pub fn set_signal_limits(&self, limits: SignalLimits) {
+        self.core.signal.lock().set_limits(limits);
+    }
+
+    // The hub, on this phone or on another one.
+
+    pub fn set_pin(&self, pin: Option<String>) {
+        let is_new = std::mem::replace(&mut *self.core.pin.lock(), pin.clone()) != pin;
+        if let (true, Some(hub)) = (is_new, self.core.rider()) {
+            hub.retry_with_new_pin();
+        }
+    }
+
+    /// Connects to a hub by a typed address. Returns false when the address is
+    /// not one of a local network.
+    pub fn use_hub(&self, url: String) -> bool {
+        let Some(url) = marker::local_url(&url) else {
+            return false;
+        };
+        self.core.hub_found(HubMarker::unnamed(url));
+        true
+    }
+
+    pub async fn send_chat(&self, text: String) -> Result<(), RoomError> {
+        let core = self.core.clone();
+        self.run(async move { core.send_chat(&text).await }).await
+    }
+
+    /// 50 messages, the newest first page or those before a message.
+    pub async fn chat_history(&self, before: Option<u64>) -> Result<ChatPage, RoomError> {
+        let core = self.core.clone();
+        self.run(async move { core.chat_history(before).await })
+            .await
+    }
+
+    pub async fn search_songs(&self, query: String, page: u32) -> Result<LibraryPage, RoomError> {
+        let core = self.core.clone();
+        self.run(async move {
+            if let Some(host) = core.host() {
+                return Ok(host.search(&query, page));
+            }
+            let hub = core.rider().ok_or(RoomError::NoHub)?;
+            hub.search(&query, page).await
+        })
+        .await
+    }
+
+    pub async fn add_to_queue(&self, track_id: String) -> Result<(), RoomError> {
+        let core = self.core.clone();
+        self.run(async move {
+            if let Some(host) = core.host() {
+                host.hub().add_to_queue(&host.hub().host(), &track_id)?;
+                return Ok(());
+            }
+            let hub = core.rider().ok_or(RoomError::NoHub)?;
+            let body = json!({ "trackId": track_id });
+            hub.none(Method::POST, "/api/queue", Some(&body)).await
+        })
+        .await
+    }
+
+    pub async fn remove_from_queue(&self, id: u64) -> Result<(), RoomError> {
+        let core = self.core.clone();
+        self.run(async move {
+            if let Some(host) = core.host() {
+                return Ok(host.hub().remove_from_queue(&host.hub().host(), id)?);
+            }
+            let hub = core.rider().ok_or(RoomError::NoHub)?;
+            let path = format!("/api/queue/{id}");
+            hub.none(Method::DELETE, &path, None::<&()>).await
+        })
+        .await
+    }
+
+    /// The host skips with `PlayerAction::Next` instead.
+    pub async fn vote_skip(&self) -> Result<(), RoomError> {
+        let core = self.core.clone();
+        self.run(async move {
+            let hub = core.rider().ok_or(RoomError::NoHub)?;
+            hub.none(Method::POST, "/api/player/vote-skip", None::<&()>)
+                .await
+        })
+        .await
+    }
+
+    // Host mode.
+
+    pub async fn start_host(&self, settings: HostSettings) -> Result<(), RoomError> {
+        self.stop_host(None).await;
+        let core = self.core.clone();
+        self.run(async move {
+            core.set_rider(None);
+            let host = Host::start(&core, settings).await?;
+            drop(core.set_host(Some(host)));
+            Ok(())
+        })
+        .await?;
+        let host = self.host()?;
+        if let Some(client) = self.core.voice.client() {
+            host.announce_to_all(&client);
+        }
+        self.core.lead_dj();
+        self.core.voice_changed();
+        Ok(())
+    }
+
+    /// Stops the music and the hub. With `moved_to`, everybody follows to the
+    /// hub of another phone.
+    pub async fn stop_host(&self, moved_to: Option<String>) {
+        let Some(host) = self.core.host() else { return };
+        let target = moved_to.and_then(|url| marker::local_url(&url));
+        let core = self.core.clone();
+        let stopping = core.runtime.clone().spawn(async move {
+            if let Some(url) = &target {
+                host.hub().announce_move(url);
+                tokio::time::sleep(FLUSH).await;
+            }
+            let old = core.set_host(None);
+            // The DJ thread needs a moment to end, so do not block the runtime.
+            let _ = tokio::task::spawn_blocking(move || drop((old, host))).await;
+            if let Some(url) = target {
+                core.hub_found(HubMarker::unnamed(url));
+            }
+        });
+        let _ = stopping.await;
+    }
+
+    pub fn set_host_settings(&self, settings: HostSettings) -> Result<(), RoomError> {
+        self.host()?.set_settings(settings);
+        Ok(())
+    }
+
+    pub fn host_status(&self) -> Option<HostStatus> {
+        self.core.host().map(|h| h.status())
+    }
+
+    /// Opens the web page with full rights, for a browser on this phone only.
+    pub fn host_page_url(&self) -> Result<String, RoomError> {
+        let host = self.host()?;
+        Ok(format!(
+            "{}/#token={}",
+            host.url(),
+            host.hub().host_token()?
+        ))
+    }
+
+    /// Makes the song list match the music folders. May take minutes the first
+    /// time.
+    pub async fn scan_music(&self, files: Vec<MusicFile>) -> Result<ScanResult, RoomError> {
+        let host = self.host()?;
+        let scan = self.core.runtime.spawn_blocking(move || host.scan(files));
+        scan.await.map_err(|e| RoomError::Failed {
+            reason: e.to_string(),
+        })
+    }
+
+    pub fn player(&self, action: PlayerAction) -> Result<(), RoomError> {
+        let host = self.host()?;
+        let dj = host.dj();
+        match action {
+            PlayerAction::Play => dj.play(),
+            PlayerAction::Pause => dj.pause(),
+            PlayerAction::Next => dj.next(),
+            PlayerAction::Previous => dj.previous(),
+            PlayerAction::Seek { position_ms } => dj.seek(position_ms),
+            PlayerAction::Volume { percent } => dj.set_volume(percent),
+            PlayerAction::Shuffle { on } => dj.set_mode(Some(on), None),
+            PlayerAction::Repeat { mode } => dj.set_mode(None, Some(mode)),
+        }
+        Ok(())
+    }
+
+    pub fn move_in_queue(&self, id: u64, to: u32) -> Result<(), RoomError> {
+        self.host()?.dj().move_to(id, to as usize);
+        Ok(())
+    }
+
+    pub fn clear_queue(&self) -> Result<(), RoomError> {
+        self.host()?.dj().clear();
+        Ok(())
+    }
+
+    /// Deletes all songs that members have sent.
+    pub fn clear_uploads(&self) -> Result<(), RoomError> {
+        self.host()?.hub().clear_uploads();
+        Ok(())
+    }
+
+    /// Sends the sound of `push_capture` instead of the queue.
+    pub fn set_capture(&self, on: bool) -> Result<(), RoomError> {
+        let host = self.host()?;
+        host.set_capture(on);
+        host.apply_dj_gain(&self.core);
+        Ok(())
+    }
+
+    /// Sound of another app: 48 kHz, mono, 16 bit little endian.
+    pub fn push_capture(&self, pcm: Vec<u8>) {
+        if let Some(host) = self.core.host() {
+            host.push_capture(&from_bytes(&pcm));
+        }
+    }
+
+    /// Removes a person from the voice server or from the page.
+    pub fn kick(&self, member_id: String) -> Result<(), RoomError> {
+        Ok(self.host()?.hub().kick(&member_id)?)
+    }
+
+    /// My rights on the hub, if one is connected.
+    pub fn my_role(&self) -> Option<Role> {
+        if self.core.host().is_some() {
+            return Some(Role::Host);
+        }
+        Some(self.core.rider()?.state()?.you.role)
+    }
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        self.session.lock().take();
+        self.core.set_rider(None);
+        drop(self.core.set_host(None));
+        if let Some(runtime) = self.runtime.lock().take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
+fn from_bytes(pcm: &[u8]) -> Vec<i16> {
+    let (pairs, _) = pcm.as_chunks::<2>();
+    pairs.iter().map(|b| i16::from_le_bytes(*b)).collect()
+}

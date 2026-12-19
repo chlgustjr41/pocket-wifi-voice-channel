@@ -1,0 +1,353 @@
+//! Keeps the connection to the voice server alive.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use tokio::sync::{Notify, mpsc, watch};
+use wifivc_common::model::RangeChange;
+use wifivc_common::text::html_to_text;
+use wifivc_hub::marker;
+use wifivc_mumble::{
+    Client, ConnectError, ConnectOptions, DisconnectReason, Event, Handler, IncomingVoice,
+    RejectKind, User,
+};
+
+use crate::names;
+use crate::state::Core;
+use crate::types::{Link, LinkProblem, Notice, ServerProfile};
+
+const BACKOFF_S: [u64; 5] = [1, 2, 4, 8, 10];
+/// After a restart of the app the server may still hold the old login.
+const WAIT_FOR_NAME: Duration = Duration::from_secs(20);
+const MAX_NAME_TRIES: u32 = 4;
+
+/// The running connection. It ends when this is dropped.
+pub struct Session {
+    stop: watch::Sender<bool>,
+    retry: Arc<Notify>,
+}
+
+impl Session {
+    pub fn start(core: &Arc<Core>, profile: ServerProfile) -> Self {
+        let (stop, stopped) = watch::channel(false);
+        let retry = Arc::new(Notify::new());
+        let runner = Runner {
+            core: core.clone(),
+            profile,
+            stopped,
+            retry: retry.clone(),
+            last_channel: None,
+        };
+        core.runtime.spawn(runner.run());
+        Self { stop, retry }
+    }
+
+    /// Tries again now, for example because the Wi-Fi is back.
+    pub fn retry_now(&self) {
+        self.retry.notify_one();
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.stop.send_replace(true);
+    }
+}
+
+/// Passes sound straight on, and events to the task that runs the session.
+struct Ears {
+    core: Arc<Core>,
+    events: mpsc::UnboundedSender<Event>,
+}
+
+impl Handler for Ears {
+    fn on_event(&self, event: Event) {
+        // Fails only while the session is ending.
+        let _ = self.events.send(event);
+    }
+
+    fn on_voice(&self, voice: IncomingVoice) {
+        if self.core.voice.receive(voice) {
+            self.core.changed();
+        }
+    }
+}
+
+struct Runner {
+    core: Arc<Core>,
+    profile: ServerProfile,
+    stopped: watch::Receiver<bool>,
+    retry: Arc<Notify>,
+    /// By name, because numbers may change when the server restarts.
+    last_channel: Option<String>,
+}
+
+enum Next {
+    Stop,
+    Failed(LinkProblem),
+    Lost,
+}
+
+impl Runner {
+    async fn run(mut self) {
+        let mut tries = 0;
+        let mut name_tries = 0;
+        let mut was_connected = false;
+        let started = Instant::now();
+        let problem = loop {
+            if *self.stopped.borrow() {
+                break None;
+            }
+            self.core.set_link(Link::Connecting);
+            let (sender, events) = mpsc::unbounded_channel();
+            let delay = match self.connect(name_tries, sender).await {
+                Ok(client) => {
+                    (tries, name_tries) = (0, 0);
+                    self.enter(&client, was_connected);
+                    was_connected = true;
+                    let next = self.follow(&client, events).await;
+                    self.leave();
+                    match next {
+                        Next::Stop => break None,
+                        Next::Failed(problem) => break Some(problem),
+                        Next::Lost => self.core.notify(Notice::ConnectionLost),
+                    }
+                    Duration::from_secs(BACKOFF_S[0])
+                }
+                Err(ConnectError::CertificateChanged { seen }) => {
+                    break Some(LinkProblem::CertificateChanged { seen });
+                }
+                Err(ConnectError::Rejected { kind, reason }) => match kind {
+                    RejectKind::WrongPassword => break Some(LinkProblem::WrongPassword),
+                    RejectKind::InvalidUsername => break Some(LinkProblem::NameRefused),
+                    RejectKind::WrongVersion => break Some(LinkProblem::Refused { reason }),
+                    RejectKind::UsernameInUse if was_connected => {
+                        // My own old login. Take a number and go on at once.
+                        name_tries = (name_tries + 1) % (MAX_NAME_TRIES + 1);
+                        Duration::ZERO
+                    }
+                    RejectKind::UsernameInUse if started.elapsed() > WAIT_FOR_NAME => {
+                        break Some(LinkProblem::NameInUse);
+                    }
+                    _ => Duration::from_secs(2),
+                },
+                Err(e) => {
+                    tracing::info!("no connection: {e}");
+                    let delay = BACKOFF_S[tries.min(BACKOFF_S.len() - 1)];
+                    tries += 1;
+                    Duration::from_secs(delay)
+                }
+            };
+            if !delay.is_zero() {
+                self.core.set_link(Link::Waiting);
+                tokio::select! {
+                    () = tokio::time::sleep(delay) => {}
+                    () = self.retry.notified() => {}
+                    _ = self.stopped.wait_for(|s| *s) => break None,
+                }
+            }
+        };
+        match problem {
+            Some(problem) => {
+                tracing::warn!("stopped trying: {problem:?}");
+                self.core.set_link(Link::Failed { problem });
+            }
+            None => self.core.set_link(Link::Offline),
+        }
+    }
+
+    async fn connect(
+        &mut self,
+        name_tries: u32,
+        events: mpsc::UnboundedSender<Event>,
+    ) -> Result<Arc<Client>, ConnectError> {
+        let pinned = self.core.fingerprint.lock().clone();
+        let options = ConnectOptions {
+            host: self.profile.host.clone(),
+            port: self.profile.port,
+            username: names::attempt(&self.profile.name, name_tries),
+            password: self.profile.password.clone(),
+            tokens: self.profile.admin_password.iter().cloned().collect(),
+            identity: self.core.identity.clone(),
+            pinned_fingerprint: pinned.or_else(|| self.profile.fingerprint.clone()),
+            force_tcp: false,
+        };
+        let ears = Arc::new(Ears {
+            core: self.core.clone(),
+            events,
+        });
+        tokio::select! {
+            result = Client::connect(options, ears) => result.map(Arc::new),
+            _ = self.stopped.wait_for(|s| *s) => {
+                Err(ConnectError::Unreachable("cancelled".into()))
+            }
+        }
+    }
+
+    fn enter(&mut self, client: &Arc<Client>, again: bool) {
+        let core = &self.core;
+        let fingerprint = client.fingerprint().to_string();
+        let known = core.fingerprint.lock().replace(fingerprint.clone());
+        if known.is_none() && self.profile.fingerprint.is_none() {
+            core.notify(Notice::NewServer { fingerprint });
+        }
+        core.voice.set_client(Some(client.clone()));
+        for user in client.model().users.into_values() {
+            if user.session != client.session() {
+                self.user_joined(client, &user);
+            }
+        }
+        if let Some(name) = &self.last_channel {
+            let channel = client.with_model(|m| {
+                let found = m.channels.values().find(|c| c.name == *name);
+                found.map(|c| c.id)
+            });
+            if let Some(id) = channel {
+                client.join_channel(id);
+            }
+        }
+        core.set_link(Link::Connected);
+        self.core.lead_dj();
+        core.voice_changed();
+        core.notify(if again {
+            Notice::Reconnected
+        } else {
+            Notice::Connected
+        });
+    }
+
+    fn leave(&self) {
+        self.core.voice.set_client(None);
+        self.core.lead_dj();
+        self.core.voice_changed();
+    }
+
+    async fn follow(
+        &mut self,
+        client: &Arc<Client>,
+        mut events: mpsc::UnboundedReceiver<Event>,
+    ) -> Next {
+        loop {
+            let event = tokio::select! {
+                event = events.recv() => event,
+                _ = self.stopped.wait_for(|s| *s) => return Next::Stop,
+            };
+            match event {
+                Some(Event::Disconnected(reason)) => {
+                    return match reason {
+                        DisconnectReason::Requested => Next::Stop,
+                        DisconnectReason::Kicked(reason) => {
+                            Next::Failed(LinkProblem::Kicked { reason })
+                        }
+                        DisconnectReason::Lost(reason) => {
+                            tracing::info!("connection lost: {reason}");
+                            Next::Lost
+                        }
+                    };
+                }
+                Some(event) => self.handle(client, event),
+                None => return Next::Lost,
+            }
+        }
+    }
+
+    fn handle(&mut self, client: &Arc<Client>, event: Event) {
+        match event {
+            Event::ChannelChanged(_) | Event::ChannelRemoved(_) => self.core.voice_changed(),
+            Event::UserJoined(user) => {
+                if user.session != client.session() {
+                    self.user_joined(client, &user);
+                }
+                self.core.voice_changed();
+            }
+            Event::UserChanged { before, after } => {
+                if after.session == client.session() && before.channel_id != after.channel_id {
+                    self.last_channel = client.with_model(|m| {
+                        let channel = m.channels.get(&after.channel_id);
+                        channel.map(|c| c.name.clone())
+                    });
+                    self.core.lead_dj();
+                }
+                self.core.voice_changed();
+            }
+            Event::UserLeft { user, kicked, .. } => {
+                self.core.voice.forget(user.session);
+                self.user_left(client, &user, kicked);
+                self.core.voice_changed();
+            }
+            Event::Text {
+                from: Some(user),
+                html,
+                ..
+            } => self.text(&user, &html),
+            Event::Text {
+                from: None, html, ..
+            } => {
+                tracing::info!("the server says: {}", html_to_text(&html));
+            }
+            Event::Denied(reason) => self.core.notify(Notice::Denied { reason }),
+            Event::Disconnected(_) => {}
+        }
+    }
+
+    fn user_joined(&self, client: &Arc<Client>, user: &User) {
+        let core = &self.core;
+        let name = names::display(&user.name);
+        if names::is_dj(name) {
+            core.voice.set_music(user.session);
+            core.apply_gain(user.session, name);
+            return;
+        }
+        core.apply_gain(user.session, name);
+        let back = core.riders.lock().joined(name, Instant::now());
+        if let Some(change) = back {
+            self.tell(name, change);
+        }
+        if let Some(host) = core.host() {
+            host.announce_to(client, user.session);
+        }
+    }
+
+    fn user_left(&self, client: &Arc<Client>, user: &User, kicked: bool) {
+        let name = names::display(&user.name);
+        let still_here = client.with_model(|m| {
+            let mut users = m.users.values();
+            users.any(|u| names::display(&u.name) == name)
+        });
+        if still_here || names::is_dj(name) {
+            return;
+        }
+        let gone = self.core.riders.lock().left(name, kicked, Instant::now());
+        if let Some(change) = gone {
+            self.tell(name, change);
+        }
+    }
+
+    fn tell(&self, name: &str, change: RangeChange) {
+        self.core.notify(Notice::Rider {
+            name: name.into(),
+            change,
+        });
+        if let Some(host) = self.core.host() {
+            host.hub().announce_range(name, change);
+        }
+    }
+
+    fn text(&self, user: &User, html: &str) {
+        let name = names::display(&user.name);
+        if let Some(marker) = marker::parse_hub(html) {
+            return self.core.hub_found(marker);
+        }
+        if marker::is_goodbye(html) {
+            return self.core.riders.lock().goodbye(name);
+        }
+        let text = html_to_text(html);
+        if text.eq_ignore_ascii_case(marker::ASK) {
+            if let (Some(host), Some(client)) = (self.core.host(), self.core.voice.client()) {
+                host.announce_to(&client, user.session);
+            }
+            return;
+        }
+        self.core.chat_received(name, &text);
+    }
+}

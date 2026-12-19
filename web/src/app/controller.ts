@@ -88,7 +88,8 @@ export class Controller {
     const hostToken = this.env.hostToken;
     if (hostToken) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      this.api.token = hostToken;
+    }
+    if (hostToken && (await this.isHostToken(hostToken))) {
       this.storage.save({ token: hostToken });
       await this.adopt();
     } else if (saved.token) {
@@ -96,6 +97,15 @@ export class Controller {
       await this.adopt();
     }
     this.set((s) => ({ ...s, ready: true }));
+  }
+
+  /** Only the host link may bring a session, so a link cannot sign anybody in as another rider. */
+  private async isHostToken(token: string): Promise<boolean> {
+    this.api.token = token;
+    const hub = await this.api.state().catch(() => null);
+    const isHost = hub?.you.role === 'host';
+    if (!isHost) this.api.token = null;
+    return isHost;
   }
 
   /** Checks the remembered token. A dead token is replaced with the remembered name and PIN. */

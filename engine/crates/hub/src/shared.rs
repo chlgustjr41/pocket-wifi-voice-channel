@@ -188,6 +188,10 @@ impl Shared {
         self.sound.receiver_count() > 0
     }
 
+    pub fn listeners(&self) -> u32 {
+        self.inner.lock().sessions.listeners()
+    }
+
     /// 20 ms of mono sound: `VOICE_RATE` or `MUSIC_RATE`, depending on the bus.
     pub fn push_sound(&self, bus: u8, samples: &[i16]) {
         if !self.has_listeners() {
@@ -234,6 +238,22 @@ impl Shared {
             inner.short_url = short_url;
         }
         self.send_state();
+    }
+
+    /// Deletes all songs that members have sent, also from the queue.
+    pub fn clear_uploads(&self) {
+        for location in self.library.remove_uploads() {
+            let size = std::fs::metadata(&location).map_or(0, |m| m.len());
+            match std::fs::remove_file(&location) {
+                Ok(()) => self.storage.give_back(size),
+                Err(e) => tracing::warn!("cannot delete an upload: {e}"),
+            }
+        }
+        for item in self.dj.snapshot().queue {
+            if self.library.get(&item.track.id).is_none() {
+                self.dj.remove(item.id);
+            }
+        }
     }
 
     /// A session with full rights, for the page on the host phone itself.
@@ -456,21 +476,15 @@ impl Shared {
     // Live connections.
 
     pub(crate) fn attach(&self, token: &str) -> Result<You, Failure> {
-        let unauthorized = Failure(ErrorCode::Unauthorized);
         let you = {
-            let now = Instant::now();
             let mut inner = self.inner.lock();
-            let session = inner.sessions.touch(token, now).ok_or(unauthorized)?;
-            let (you, from) = (session.you.clone(), session.address);
-            // Another person may have taken the name in the meantime.
-            if you.role == Role::Member && inner.sessions.name_is_taken(&you.name, from, now) {
-                return Err(unauthorized);
-            }
-            if let Some(session) = inner.sessions.get(token) {
-                session.sockets += 1;
-                session.left = false;
-            }
-            you
+            let session = inner
+                .sessions
+                .touch(token, Instant::now())
+                .ok_or(Failure(ErrorCode::Unauthorized))?;
+            session.sockets += 1;
+            session.left = false;
+            session.you.clone()
         };
         self.refresh_members();
         Ok(you)

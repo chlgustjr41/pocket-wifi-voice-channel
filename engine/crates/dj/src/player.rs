@@ -311,7 +311,11 @@ impl Dj {
 impl Drop for Dj {
     fn drop(&mut self) {
         self.send(Command::Stop);
-        if let Some(thread) = self.thread.take() {
+        // The output may hold the last owner of this DJ, so the worker itself
+        // can end up here. It must not wait for itself.
+        if let Some(thread) = self.thread.take()
+            && thread.thread().id() != thread::current().id()
+        {
             let _ = thread.join();
         }
     }

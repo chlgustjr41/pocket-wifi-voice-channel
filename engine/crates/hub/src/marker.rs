@@ -16,29 +16,41 @@ pub struct HubMarker {
     pub host: String,
 }
 
+impl HubMarker {
+    /// For an address that came without the name of its host.
+    pub fn unnamed(url: String) -> Self {
+        let host = url.trim_start_matches("http://").into();
+        Self { url, host }
+    }
+}
+
 /// The private message that tells a rider where the page is.
 pub fn hub_message(url: &str, host: &str) -> String {
     let (url, host) = (escape_html(url), escape_html(host));
     format!("WiFiVC page: <a href=\"{url}/\">{url}/</a> {HUB}{url};host={host}-->")
 }
 
-/// Finds the hub address. Only plain addresses on a local network count, so a
-/// message cannot lead the app to a place on the internet.
 pub fn parse_hub(html: &str) -> Option<HubMarker> {
     let (_, rest) = html.split_once(HUB)?;
     let (body, _) = rest.split_once("-->")?;
     let (url, host) = body.split_once(";host=")?;
-    let address = url.strip_prefix("http://")?;
+    Some(HubMarker {
+        url: local_url(url)?,
+        host: clean_name(host)?,
+    })
+}
+
+/// Checks the address of a hub. Only plain addresses on a local network count,
+/// so nobody can lead the app to a place on the internet.
+pub fn local_url(url: &str) -> Option<String> {
+    let address = url.trim_end_matches('/').strip_prefix("http://")?;
     let (ip, port) = address.rsplit_once(':')?;
     let port: u16 = port.parse().ok()?;
     let IpAddr::V4(ip) = ip.parse().ok()? else {
         return None;
     };
     let local = ip.is_private() || ip.is_loopback() || ip.is_link_local();
-    (local && port != 0).then_some(HubMarker {
-        url: format!("http://{ip}:{port}"),
-        host: clean_name(host)?,
-    })
+    (local && port != 0).then(|| format!("http://{ip}:{port}"))
 }
 
 /// Sent right before a rider leaves on purpose.

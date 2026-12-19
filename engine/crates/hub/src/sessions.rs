@@ -193,7 +193,16 @@ impl Sessions {
         if role == Role::Member && self.name_is_taken(name, address, now) {
             return Err(ErrorCode::NameTaken);
         }
-        let ended = self.make_room(role, address)?;
+        let mut ended = self.make_room(role, address)?;
+        if role == Role::Member {
+            // A name has one owner. The last one stayed away too long.
+            let lower = name.to_lowercase();
+            ended.extend(self.remove(|s| {
+                s.you.role == Role::Member
+                    && s.address != address
+                    && s.you.name.to_lowercase() == lower
+            }));
+        }
         let id = match role {
             Role::Host => HOST_ID.into(),
             _ => format!("w:{}", self.hash(address, &name.to_lowercase())),
@@ -220,7 +229,7 @@ impl Sessions {
 
     /// True while another device uses this name, or did a moment ago. Guests are
     /// not shown anywhere, so their names do not matter.
-    pub fn name_is_taken(&self, name: &str, address: IpAddr, now: Instant) -> bool {
+    fn name_is_taken(&self, name: &str, address: IpAddr, now: Instant) -> bool {
         let name = name.to_lowercase();
         self.by_token.values().any(|s| {
             s.you.role == Role::Member
@@ -292,8 +301,12 @@ impl Sessions {
 
     /// True when everybody should hear that this person listens now.
     pub fn announce(&mut self, person: &str, now: Instant) -> bool {
-        let last = self.announced.insert(person.into(), now);
-        last.is_none_or(|at| now.saturating_duration_since(at) >= ANNOUNCE_AGAIN)
+        let last = self.announced.get(person);
+        if last.is_some_and(|at| now.saturating_duration_since(*at) < ANNOUNCE_AGAIN) {
+            return false;
+        }
+        self.announced.insert(person.into(), now);
+        true
     }
 
     /// Ends every member session, for a new PIN. Returns their tokens.
@@ -474,16 +487,11 @@ mod tests {
         let soon = now + Duration::from_secs(100);
         assert!(s.name_is_taken("MINA", device(2), soon));
         assert!(!s.name_is_taken("MINA", device(1), soon));
-        let later = now + NAME_KEPT;
-        let other = join(&mut s, "mina", Role::Member, 2, later);
-        assert!(
-            s.name_is_taken("mina", device(1), later),
-            "now it belongs to the other one"
-        );
+        let other = join(&mut s, "mina", Role::Member, 2, now + NAME_KEPT);
+        assert_eq!(other.ended, [mina.token], "a name has one owner");
         assert_ne!(other.you.id, mina.you.id, "but it is another person");
-        assert_eq!(s.remove_name("MINA", now).len(), 2);
-        assert!(s.touch(&mina.token, now).is_none());
-        let pin = |s: &mut Sessions, at| s.check_pin(device(1), Some("1"), "1", at);
+        assert_eq!(s.remove_name("MINA", now), [other.token]);
+        let pin = |s: &mut Sessions, at| s.check_pin(device(2), Some("1"), "1", at);
         assert_eq!(pin(&mut s, now), Err(ErrorCode::Removed));
         assert_eq!(pin(&mut s, now + REMOVED_FOR), Ok(Role::Member));
     }
@@ -494,7 +502,10 @@ mod tests {
         let now = Instant::now();
         assert!(s.announce("w:1", now) && s.announce("w:2", now));
         assert!(!s.announce("w:1", now + Duration::from_secs(5)));
-        assert!(s.announce("w:1", now + ANNOUNCE_AGAIN + Duration::from_secs(5)));
+        assert!(
+            s.announce("w:1", now + ANNOUNCE_AGAIN),
+            "starting again and again does not keep it quiet"
+        );
     }
 
     #[test]

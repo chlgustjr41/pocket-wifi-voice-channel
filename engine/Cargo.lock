@@ -2650,6 +2650,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "wifivc-core"
+version = "1.0.0"
+dependencies = [
+ "futures-util",
+ "hound",
+ "parking_lot",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
+ "tracing",
+ "tracing-subscriber",
+ "uniffi",
+ "wifivc-audio",
+ "wifivc-common",
+ "wifivc-dj",
+ "wifivc-hub",
+ "wifivc-mumble",
+ "wifivc-testbot",
+]
+
+[[package]]
 name = "wifivc-dj"
 version = "1.0.0"
 dependencies = [

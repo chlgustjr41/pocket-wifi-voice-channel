@@ -22,7 +22,9 @@ use tokio::sync::watch;
 use wifivc_common::model::{ChatSource, ServerEvent, VoiceServer};
 use wifivc_dj::{Dj, Library};
 
-pub use members::{VoiceUser, VoiceView, build as build_members, parse_voice_id, voice_id};
+pub use members::{
+    VoiceUser, VoiceView, build as build_members, parse_voice_id, sort as sort_members, voice_id,
+};
 pub use shared::{DJ_PREFIX, Failure, Shared};
 
 const FIRST_PORT: u16 = 8080;

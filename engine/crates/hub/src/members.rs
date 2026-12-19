@@ -123,8 +123,13 @@ pub fn build(
             at_risk: false,
         });
     }
-    members.sort_by_cached_key(|m| (m.kind == MemberKind::Dj, !m.is_host, m.name.to_lowercase()));
+    sort(&mut members);
     members
+}
+
+/// The host comes first and the DJ last.
+pub fn sort(members: &mut [Member]) {
+    members.sort_by_cached_key(|m| (m.kind == MemberKind::Dj, !m.is_host, m.name.to_lowercase()));
 }
 
 #[cfg(test)]
