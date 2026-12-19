@@ -18,7 +18,6 @@ use std::time::Duration;
 
 use axum::serve::ListenerExt;
 use tokio::net::TcpListener;
-use tokio::sync::watch;
 use wifivc_common::model::{ChatSource, ServerEvent, VoiceServer};
 use wifivc_common::proof::Signer;
 use wifivc_dj::{Dj, Library};
@@ -69,10 +68,9 @@ pub struct HubConfig {
     pub settings: HubSettings,
 }
 
-/// A running hub. It stops when this is dropped.
+/// A running hub. When this is dropped, it stops and ends all connections.
 pub struct Hub {
     shared: Arc<Shared>,
-    stop: watch::Sender<bool>,
 }
 
 impl Hub {
@@ -87,7 +85,6 @@ impl Hub {
         let url = format!("http://{}", listener.local_addr()?);
         let shared = Shared::new(config, url, dj, library, backend)?;
 
-        let (stop, stopped) = watch::channel(false);
         let listener = listener.tap_io(|stream| {
             let socket = socket2::SockRef::from(&*stream);
             let _ = socket.set_tcp_nodelay(true);
@@ -95,18 +92,12 @@ impl Hub {
         });
         let router = api::router(shared.clone());
         let service = router.into_make_service_with_connect_info::<SocketAddr>();
-        let mut ended = stopped.clone();
-        tokio::spawn(async move {
-            // No graceful shutdown: open sound streams would never end.
-            tokio::select! {
-                result = async { axum::serve(listener, service).await } => {
-                    tracing::warn!("the hub has stopped by itself: {result:?}");
-                }
-                _ = ended.wait_for(|stop| *stop) => {}
-            }
-        });
-        tokio::spawn(housekeeping(shared.clone(), stopped));
-        Ok(Self { shared, stop })
+        let hub = shared.clone();
+        let server = axum::serve(listener, service)
+            .with_graceful_shutdown(async move { hub.closed().await });
+        tokio::spawn(server.into_future());
+        tokio::spawn(housekeeping(shared.clone()));
+        Ok(Self { shared })
     }
 
     /// `http://<address>:<port>`
@@ -121,7 +112,6 @@ impl Hub {
 
 impl Drop for Hub {
     fn drop(&mut self) {
-        self.stop.send_replace(true);
         self.shared.close();
     }
 }
@@ -137,12 +127,12 @@ async fn bind(address: IpAddr) -> std::io::Result<TcpListener> {
     Err(last.unwrap_or_else(|| std::io::ErrorKind::AddrInUse.into()))
 }
 
-async fn housekeeping(shared: Arc<Shared>, mut stopped: watch::Receiver<bool>) {
+async fn housekeeping(shared: Arc<Shared>) {
     let mut timer = tokio::time::interval(HOUSEKEEPING);
     loop {
         tokio::select! {
             _ = timer.tick() => shared.housekeeping(),
-            _ = stopped.wait_for(|stop| *stop) => return,
+            () = shared.closed() => return,
         }
     }
 }

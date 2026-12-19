@@ -135,7 +135,7 @@ struct Shared {
 pub struct Dj {
     shared: Arc<Shared>,
     commands: mpsc::Sender<Command>,
-    thread: Option<thread::JoinHandle<()>>,
+    thread: Mutex<Option<thread::JoinHandle<()>>>,
 }
 
 impl Dj {
@@ -171,7 +171,7 @@ impl Dj {
         Ok(Self {
             shared,
             commands,
-            thread: Some(thread),
+            thread: Mutex::new(Some(thread)),
         })
     }
 
@@ -296,6 +296,19 @@ impl Dj {
         }
     }
 
+    /// Ends the music for good, also when somebody still holds this DJ.
+    pub fn stop(&self) {
+        self.send(Command::Stop);
+        // The output may hold the last owner of this DJ, so the worker itself
+        // can end up here. It must not wait for itself.
+        let thread = self.thread.lock().take();
+        if let Some(thread) = thread
+            && thread.thread().id() != thread::current().id()
+        {
+            let _ = thread.join();
+        }
+    }
+
     fn change<T>(&self, change: impl FnOnce(&mut Saved) -> T) -> T {
         let result = change(&mut self.shared.saved.lock());
         self.send(Command::Refresh);
@@ -310,14 +323,7 @@ impl Dj {
 
 impl Drop for Dj {
     fn drop(&mut self) {
-        self.send(Command::Stop);
-        // The output may hold the last owner of this DJ, so the worker itself
-        // can end up here. It must not wait for itself.
-        if let Some(thread) = self.thread.take()
-            && thread.thread().id() != thread::current().id()
-        {
-            let _ = thread.join();
-        }
+        self.stop();
     }
 }
 
@@ -864,6 +870,19 @@ mod tests {
         fn now(&self) -> Option<String> {
             self.dj.snapshot().player.item.map(|i| i.track.title)
         }
+    }
+
+    #[test]
+    fn a_stopped_dj_is_silent_although_somebody_holds_it() {
+        let s = setup(&[("one", 5.0)]);
+        s.add("one");
+        s.dj.play();
+        s.wait("music", |s| s.channel.packets.lock().len() > 5);
+        s.dj.stop();
+        let sent = s.channel.packets.lock().len();
+        s.dj.play();
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(s.channel.packets.lock().len(), sent);
     }
 
     #[test]

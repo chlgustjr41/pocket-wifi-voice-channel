@@ -237,6 +237,7 @@ impl Drop for Host {
     fn drop(&mut self) {
         // Takes the DJ off the voice server.
         self.stage.send_replace(None);
+        self.dj.stop();
     }
 }
 

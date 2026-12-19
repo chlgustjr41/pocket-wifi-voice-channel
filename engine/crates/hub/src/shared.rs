@@ -11,7 +11,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use axum::extract::ws::Utf8Bytes;
 use bytes::{BufMut, Bytes, BytesMut};
 use parking_lot::Mutex;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 use wifivc_common::model::*;
 use wifivc_common::proof::Signer;
 use wifivc_common::text::{MAX_CHAT_CHARS, clean, clean_name};
@@ -80,6 +80,7 @@ pub struct Shared {
     pub(crate) live: broadcast::Sender<Live>,
     pub(crate) sound: broadcast::Sender<Sound>,
     sound_sequence: [AtomicU32; 2],
+    closed: watch::Sender<bool>,
 }
 
 impl Shared {
@@ -116,6 +117,7 @@ impl Shared {
             live: broadcast::channel(EVENT_BUFFER).0,
             sound: broadcast::channel(SOUND_BUFFER).0,
             sound_sequence: [AtomicU32::new(0), AtomicU32::new(0)],
+            closed: watch::Sender::new(false),
         }))
     }
 
@@ -574,9 +576,16 @@ impl Shared {
     }
 
     pub(crate) fn close(&self) {
+        self.closed.send_replace(true);
         if let Some((path, messages)) = self.inner.lock().chat.take_unsaved() {
             save_chat(&path, &messages);
         }
+    }
+
+    /// Returns when the hub has stopped. Everything that holds a connection has
+    /// to wait for this too, or browsers stay with a hub that nobody sees.
+    pub(crate) async fn closed(&self) {
+        let _ = self.closed.subscribe().wait_for(|closed| *closed).await;
     }
 
     fn add_chat(&self, from: &str, text: &str, source: ChatSource) {

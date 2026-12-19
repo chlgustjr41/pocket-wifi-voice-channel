@@ -70,7 +70,10 @@ async fn guard(
 ) -> Response {
     let is_api = request.uri().path().starts_with("/api/");
     let mut response = if shared.may_request(from.ip()) {
-        next.run(request).await
+        tokio::select! {
+            response = next.run(request) => response,
+            () = shared.closed() => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        }
     } else {
         Failure(ErrorCode::RateLimited).into_response()
     };

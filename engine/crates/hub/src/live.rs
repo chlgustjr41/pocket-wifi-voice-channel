@@ -38,7 +38,14 @@ struct Connection {
 /// Why a connection ends.
 struct Ended;
 
-pub async fn serve(mut socket: WebSocket, shared: Arc<Shared>) {
+pub async fn serve(socket: WebSocket, shared: Arc<Shared>) {
+    tokio::select! {
+        () = talk(socket, shared.clone()) => {}
+        () = shared.closed() => {}
+    }
+}
+
+async fn talk(mut socket: WebSocket, shared: Arc<Shared>) {
     let hello = timeout(HELLO_WITHIN, socket.recv()).await;
     let token = match hello {
         Ok(Some(Ok(Message::Text(text)))) => match serde_json::from_str(&text) {

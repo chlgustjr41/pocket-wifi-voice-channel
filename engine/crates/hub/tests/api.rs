@@ -710,6 +710,33 @@ async fn kicks_and_new_pins_end_sessions() {
     assert_eq!(closed_with(&mut stranger).await, CLOSE_UNAUTHORIZED);
 }
 
+#[tokio::test]
+async fn a_stopped_hub_lets_everybody_go() {
+    let s = Setup::new().await;
+    let token = s.join("Mina", Some("2468")).await;
+    let mut socket = s.connect(&token).await;
+    event(&mut socket, "state").await;
+    // This client keeps its connection for the next request.
+    let chat = format!("{}/api/chat", s.hub.url());
+    let ask = || s.http.get(&chat).bearer_auth(&token).send();
+    assert_eq!(ask().await.unwrap().status(), 200);
+
+    let dj = Arc::downgrade(&s.dj);
+    drop((s.hub, s.dj));
+    let end = async { while let Some(Ok(_)) = socket.next().await {} };
+    let soon = Duration::from_secs(2);
+    let ended = tokio::time::timeout(soon, end).await;
+    assert!(ended.is_ok(), "the live connection goes on");
+    assert!(ask().await.is_err(), "the old hub still answers");
+    let gone = async {
+        while dj.upgrade().is_some() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let gone = tokio::time::timeout(soon, gone).await;
+    assert!(gone.is_ok(), "somebody still holds the DJ");
+}
+
 async fn closed_with(socket: &mut Socket) -> u16 {
     loop {
         if let Message::Close(Some(frame)) = socket.next().await.unwrap().unwrap() {
