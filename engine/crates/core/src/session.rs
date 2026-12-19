@@ -142,7 +142,8 @@ impl Runner {
                 self.core.set_link(Link::Waiting);
                 tokio::select! {
                     () = tokio::time::sleep(delay) => {}
-                    () = self.retry.notified() => {}
+                    // The voice server of a router that starts up is a little later than its Wi-Fi.
+                    () = self.retry.notified() => tries = 0,
                     _ = self.stopped.wait_for(|s| *s) => break None,
                 }
             }
