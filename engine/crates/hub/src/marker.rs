@@ -16,14 +16,6 @@ pub struct HubMarker {
     pub host: String,
 }
 
-impl HubMarker {
-    /// For an address that came without the name of its host.
-    pub fn unnamed(url: String) -> Self {
-        let host = url.trim_start_matches("http://").into();
-        Self { url, host }
-    }
-}
-
 /// The private message that tells a rider where the page is.
 pub fn hub_message(url: &str, host: &str) -> String {
     let (url, host) = (escape_html(url), escape_html(host));

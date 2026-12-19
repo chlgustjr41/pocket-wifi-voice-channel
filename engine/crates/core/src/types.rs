@@ -129,16 +129,25 @@ pub enum Notice {
     HubFound {
         host_name: String,
     },
-    PinNeeded,
-    PinWrong,
+    PinNeeded {
+        host_name: String,
+    },
+    PinWrong {
+        host_name: String,
+    },
     /// The hub refuses this rider, for example because of the name.
     HubRefused {
         code: ErrorCode,
     },
-    /// Another phone has started a hub while this one runs one too.
+    /// Another phone has started a hub while this one has one already.
     OtherHost {
         host_name: String,
         url: String,
+    },
+    /// Only this phone sees it. Private texts never go to the hub.
+    PrivateText {
+        name: String,
+        text: String,
     },
     MusicFailed {
         title: String,

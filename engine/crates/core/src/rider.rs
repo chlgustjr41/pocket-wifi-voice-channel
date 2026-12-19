@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
 use parking_lot::Mutex;
+use reqwest::redirect::Policy;
 use reqwest::{Method, StatusCode};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -28,6 +29,8 @@ const TELEMETRY_EVERY: Duration = Duration::from_secs(15);
 /// The hub answers every ping, so this much silence means it is gone.
 const DEAD_AFTER: Duration = Duration::from_secs(12);
 const BACKOFF_S: [u64; 4] = [1, 2, 4, 8];
+/// Then a hub that somebody else has announced gets its chance.
+const TRIES_BEFORE_ANOTHER: usize = 3;
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -47,8 +50,10 @@ impl RiderHub {
         let http = reqwest::Client::builder()
             .timeout(ANSWER_WITHIN)
             .no_proxy()
+            // The hub never redirects, and nobody may send us elsewhere.
+            .redirect(Policy::none())
             .build()
-            .unwrap_or_default();
+            .expect("a client without TLS needs nothing from the system");
         let hub = Arc::new(Self {
             url: marker.url,
             host_name: marker.host,
@@ -95,6 +100,12 @@ impl RiderHub {
             }
             if visited.is_ok() {
                 continue;
+            }
+            if tries >= TRIES_BEFORE_ANOTHER
+                && let Some(core) = core.upgrade()
+                && let Some(offer) = core.next_offer(&self.url)
+            {
+                return core.use_hub(offer);
             }
             let delay = BACKOFF_S[tries.min(BACKOFF_S.len() - 1)];
             tries += 1;
@@ -161,7 +172,7 @@ impl RiderHub {
     /// Joins with the PIN if there is one that works, else as a guest.
     async fn open_session(&self, core: &Core) -> Result<SessionResponse, RoomError> {
         let name = core.my_name();
-        let pin = core.pin.lock().clone();
+        let pin = core.pins.lock().get(&self.host_name).cloned();
         let request = |pin| SessionRequest {
             name: name.clone(),
             pin,
@@ -170,7 +181,9 @@ impl RiderHub {
         if pin.is_none() {
             // Once is enough. The hub may come and go many times.
             if !self.asked_for_pin.swap(true, Relaxed) {
-                core.notify(Notice::PinNeeded);
+                core.notify(Notice::PinNeeded {
+                    host_name: self.host_name.clone(),
+                });
             }
         } else {
             match self
@@ -179,8 +192,10 @@ impl RiderHub {
             {
                 Err(RoomError::Refused { code }) => {
                     if code == ErrorCode::WrongPin {
-                        *core.pin.lock() = None;
-                        core.notify(Notice::PinWrong);
+                        core.pins.lock().remove(&self.host_name);
+                        core.notify(Notice::PinWrong {
+                            host_name: self.host_name.clone(),
+                        });
                     } else {
                         core.notify(Notice::HubRefused { code });
                     }
@@ -197,7 +212,7 @@ impl RiderHub {
             ServerEvent::Chat { message } => return core.listener.on_chat(message),
             ServerEvent::Range { name, change } => return core.rider_alert(&name, change),
             ServerEvent::HubMoved { url } => match marker::local_url(&url) {
-                Some(url) => return core.hub_found(HubMarker::unnamed(url)),
+                Some(url) => return core.hub_moved(&self.host_name, url),
                 None => return tracing::warn!("the hub wants to move to a strange address"),
             },
             ServerEvent::State { state } => *self.state.lock() = Some(*state),

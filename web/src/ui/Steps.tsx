@@ -81,6 +81,7 @@ export function StepGet(props: { platform: Platform; portal: boolean }) {
   const { t } = useT();
   const { platform, portal } = props;
   const member = s.session !== null && s.session.role !== 'guest';
+  const noDownload = !portal && s.hub !== null && !s.hub.hub.appDownload;
 
   if (platform === 'ios') {
     if (s.prefs.hasMumble) {
@@ -114,14 +115,18 @@ export function StepGet(props: { platform: Platform; portal: boolean }) {
         <p>{t('android.intro')}</p>
         {!portal && s.hub?.hub.appDownload && member && <ApkDownload />}
         {!portal && s.hub?.hub.appDownload && !member && <p className="note"><IconInfo size={20} /> <span>{t('android.needPin')}</span></p>}
-        {!portal && s.hub && !s.hub.hub.appDownload && <p className="note"><IconInfo size={20} /> <span>{t('android.unavailable')}</span></p>}
+        {noDownload && <p className="note"><IconInfo size={20} /> <span>{t('android.unavailable')}</span></p>}
         {portal && <p className="note"><IconInfo size={20} /> <span>{t('android.portal')}</span></p>}
-        <ol className="plain-steps">
-          <li>{t('android.s1')}</li>
-          <li>{t('android.s2')}</li>
-          <li>{t('android.s3')}</li>
-        </ol>
-        <p className="muted">{t('android.license')}</p>
+        {!noDownload && (
+          <>
+            <ol className="plain-steps">
+              <li>{t('android.s1')}</li>
+              <li>{t('android.s2')}</li>
+              <li>{t('android.s3')}</li>
+            </ol>
+            <p className="muted">{t('android.license')}</p>
+          </>
+        )}
       </div>
     );
   }
@@ -251,6 +256,14 @@ function VoiceValues(props: { platform: Platform }) {
       </details>
     </div>
   );
+}
+
+/** True when a voice app with my name is on the server. The PIN alone is not enough. */
+export function useInVoice(): boolean {
+  const s = useAppState();
+  const name = s.session?.name;
+  if (!s.hub || !name || s.session?.role === 'guest') return false;
+  return s.hub.members.some((m) => m.name === name && m.channelId !== null);
 }
 
 export function StepConnect(props: { platform: Platform }) {

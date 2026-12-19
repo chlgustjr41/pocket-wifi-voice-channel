@@ -19,7 +19,8 @@ use wifivc_testbot::{Bot, BotOptions, Recording};
 const UMURMUR: u16 = 64738;
 const UMURMUR_LOW: u16 = 64739;
 const SECOND: Duration = Duration::from_secs(1);
-const PIN: &str = "2468";
+/// Not the PIN of the example host, so that an open browser page stays out.
+const PIN: &str = "7351";
 
 #[derive(Default)]
 struct Seen {
@@ -68,7 +69,9 @@ impl Phone {
 
     async fn join(port: u16, name: &str, pin: Option<&str>) -> Self {
         let phone = Self::new();
-        phone.engine.set_pin(pin.map(Into::into));
+        for host in ["Jacob", "Mina"] {
+            phone.engine.set_pin(host.into(), pin.map(Into::into));
+        }
         phone.engine.connect(profile(port, name));
         phone
             .until("connected", |s| s.link == Link::Connected)
@@ -387,7 +390,8 @@ async fn chat_reaches_everybody_once() {
         phone.chat_says("Mina", "wait for me").await;
         phone.chat_says("Jacob", "ok").await;
         sleep(SECOND / 2).await;
-        assert_eq!(phone.seen.chat.lock().len(), 4, "nothing comes twice");
+        let chat = phone.seen.chat.lock().clone();
+        assert_eq!(chat.len(), 4, "nothing comes twice: {chat:#?}");
         let page = phone.engine.chat_history(None).await.unwrap();
         assert_eq!(page.messages.len(), 4);
     }
@@ -563,7 +567,10 @@ async fn leaving_vanishing_and_being_removed() {
     let mina = Phone::join(UMURMUR, "Mina", Some(PIN)).await;
     let sora = Phone::join(UMURMUR, "Sora", None).await;
     let alex = bot(UMURMUR, "Alex").await;
-    sora.hears_of(Notice::PinNeeded).await;
+    sora.hears_of(Notice::PinNeeded {
+        host_name: "Jacob".into(),
+    })
+    .await;
     host.until("everybody", |s| s.members.len() == 5).await;
 
     // A plain client that disappears is an alert; a goodbye is not.
@@ -619,7 +626,7 @@ async fn the_hub_moves_to_another_phone() {
         url: url.clone(),
     };
     jacob.hears_of(notice).await;
-    jacob.engine.set_pin(Some(PIN.into()));
+    jacob.engine.set_pin("Mina".into(), Some(PIN.into()));
     jacob.engine.stop_host(Some(url.clone())).await;
     for phone in [&jacob, &sora] {
         phone
@@ -638,4 +645,57 @@ async fn the_hub_moves_to_another_phone() {
     })
     .await;
     drop(jacob.folder);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the test servers"]
+async fn strangers_cannot_lead_riders_to_their_own_hub() {
+    let trap = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", trap.local_addr().unwrap());
+    let host = Phone::host(UMURMUR, "Jacob", &[]).await;
+    let mina = Phone::join(UMURMUR, "Mina", Some(PIN)).await;
+    let is_member = |s: &RoomState| s.hub.as_ref().is_some_and(|h| h.role == Some(Role::Member));
+    mina.until("the hub", is_member).await;
+    let eve = bot(UMURMUR, "Eve").await;
+    let target = mina.state().my_id.unwrap()[2..].parse().unwrap();
+    let say = |html: &str| eve.client.send_text(TextTarget::User(target), html);
+
+    say(&wifivc_hub::marker::hub_message(&url, "Jacob"));
+    say(&wifivc_hub::marker::hub_message(&url, "Eve"));
+    let offer = Notice::OtherHost {
+        host_name: "Eve".into(),
+        url: url.clone(),
+    };
+    mina.hears_of(offer).await;
+    say("psst");
+    mina.hears_of(Notice::PrivateText {
+        name: "Eve".into(),
+        text: "psst".into(),
+    })
+    .await;
+    let offers = mina.seen.notices.lock().clone();
+    let others = offers
+        .iter()
+        .filter(|n| matches!(n, Notice::OtherHost { .. }));
+    assert_eq!(
+        others.count(),
+        1,
+        "the one in the name of Jacob does not count"
+    );
+    assert!(is_member(&mina.state()) && mina.state().hub.unwrap().host_name == "Jacob");
+    assert!(
+        host.seen.chat.lock().is_empty(),
+        "private texts stay private"
+    );
+
+    // A rider who goes there by choice still keeps the PIN of Jacob.
+    assert!(mina.engine.use_hub(url));
+    let (mut visitor, _) = trap.accept().await.unwrap();
+    let mut request = [0u8; 2048];
+    let length = tokio::io::AsyncReadExt::read(&mut visitor, &mut request).await;
+    let request = String::from_utf8_lossy(&request[..length.unwrap()]).to_string();
+    assert!(
+        request.contains("/api/session") && !request.contains(PIN),
+        "{request}"
+    );
 }

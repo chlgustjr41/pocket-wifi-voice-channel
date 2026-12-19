@@ -130,6 +130,7 @@ export const ko: Record<keyof typeof en, string> = {
 
   'player.idle': '재생 중인 곡 없음',
   'player.idleHint': '대기열에 곡을 추가해 보세요.',
+  'player.readyHint': '호스트가 음악을 시작할 수 있어요.',
   'player.capturing': '호스트 휴대폰에서 재생 중',
   'player.capturingHint': '호스트 휴대폰의 다른 앱 소리예요.',
   'player.unknownArtist': '아티스트 정보 없음',

@@ -12,7 +12,7 @@ use tokio::runtime::Runtime;
 use wifivc_common::model::{ChatPage, LibraryPage, Role, Telemetry};
 use wifivc_common::store;
 use wifivc_hub::Failure;
-use wifivc_hub::marker::{self, HubMarker};
+use wifivc_hub::marker;
 use wifivc_mumble::Identity;
 
 use crate::host::Host;
@@ -250,20 +250,27 @@ impl Engine {
 
     // The hub, on this phone or on another one.
 
-    pub fn set_pin(&self, pin: Option<String>) {
-        let is_new = std::mem::replace(&mut *self.core.pin.lock(), pin.clone()) != pin;
-        if let (true, Some(hub)) = (is_new, self.core.rider()) {
+    /// Remembers the PIN for the hub of one host. Nobody else gets to see it.
+    pub fn set_pin(&self, host_name: String, pin: Option<String>) {
+        let old = match pin.clone() {
+            Some(pin) => self.core.pins.lock().insert(host_name.clone(), pin),
+            None => self.core.pins.lock().remove(&host_name),
+        };
+        if let Some(hub) = self.core.rider()
+            && hub.host_name == host_name
+            && old != pin
+        {
             hub.retry_with_new_pin();
         }
     }
 
-    /// Connects to a hub by a typed address. Returns false when the address is
-    /// not one of a local network.
+    /// Goes to a hub that the rider has chosen or typed. Returns false when the
+    /// address is not one of a local network.
     pub fn use_hub(&self, url: String) -> bool {
         let Some(url) = marker::local_url(&url) else {
             return false;
         };
-        self.core.hub_found(HubMarker::unnamed(url));
+        self.core.use_hub(self.core.name_hub(url));
         true
     }
 
@@ -365,7 +372,7 @@ impl Engine {
             // The DJ thread needs a moment to end, so do not block the runtime.
             let _ = tokio::task::spawn_blocking(move || drop((old, host))).await;
             if let Some(url) = target {
-                core.hub_found(HubMarker::unnamed(url));
+                core.use_hub(core.name_hub(url));
             }
         });
         let _ = stopping.await;

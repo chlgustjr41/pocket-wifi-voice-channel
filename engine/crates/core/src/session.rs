@@ -277,9 +277,10 @@ impl Runner {
             }
             Event::Text {
                 from: Some(user),
+                private,
                 html,
                 ..
-            } => self.text(&user, &html),
+            } => self.text(client, &user, private, &html),
             Event::Text {
                 from: None, html, ..
             } => {
@@ -310,6 +311,12 @@ impl Runner {
 
     fn user_left(&self, client: &Arc<Client>, user: &User, kicked: bool) {
         let name = names::display(&user.name);
+        if let Some(host) = self.core.host()
+            && name == names::display(&self.profile.name)
+        {
+            // My old login is gone, so now people see my real name and believe me.
+            host.announce_to_all(client);
+        }
         let still_here = client.with_model(|m| {
             let mut users = m.users.values();
             users.any(|u| names::display(&u.name) == name)
@@ -333,21 +340,31 @@ impl Runner {
         }
     }
 
-    fn text(&self, user: &User, html: &str) {
-        let name = names::display(&user.name);
+    fn text(&self, client: &Arc<Client>, user: &User, private: bool, html: &str) {
+        let core = &self.core;
+        let name = client.with_model(|m| names::shown(m, user).to_string());
         if let Some(marker) = marker::parse_hub(html) {
-            return self.core.hub_found(marker);
-        }
-        if marker::is_goodbye(html) {
-            return self.core.riders.lock().goodbye(name);
-        }
-        let text = html_to_text(html);
-        if text.eq_ignore_ascii_case(marker::ASK) {
-            if let (Some(host), Some(client)) = (self.core.host(), self.core.voice.client()) {
-                host.announce_to(&client, user.session);
+            // A host speaks for itself, so nobody can announce a hub in the
+            // name of somebody who is here.
+            if marker.host == name {
+                core.hub_announced(marker);
+            } else {
+                tracing::warn!("ignored a hub that came from somebody else");
             }
             return;
         }
-        self.core.chat_received(name, &text);
+        if marker::is_goodbye(html) {
+            return core.riders.lock().goodbye(&name);
+        }
+        let text = html_to_text(html);
+        if text.eq_ignore_ascii_case(marker::ASK) {
+            if let Some(host) = core.host() {
+                host.announce_to(client, user.session);
+            }
+        } else if !private {
+            core.chat_received(&name, &text);
+        } else if !text.is_empty() {
+            core.notify(Notice::PrivateText { name, text });
+        }
     }
 }

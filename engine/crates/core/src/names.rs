@@ -4,11 +4,9 @@
 //! refuses the same name. Then we log in as `Mina (2)` and show `Mina`. Our own
 //! name rules do not allow brackets, so this cannot hit a real name.
 
-use std::collections::BTreeMap;
-
 use wifivc_common::model::{Channel, Telemetry};
 use wifivc_hub::{DJ_PREFIX, VoiceUser, VoiceView};
-use wifivc_mumble::Model;
+use wifivc_mumble::{Model, User};
 
 /// The `n`th try for a name: 0 is the plain name.
 pub fn attempt(name: &str, n: u32) -> String {
@@ -43,6 +41,19 @@ pub fn is_dj(name: &str) -> bool {
     name.starts_with(DJ_PREFIX)
 }
 
+/// The name that people should see. Two logins with the same base name may be
+/// one person whose connection broke, or somebody who pretends to be them. So
+/// both keep their full name until only one is left.
+pub fn shown<'a>(model: &Model, user: &'a User) -> &'a str {
+    let base = display(&user.name);
+    let mut others = model.users.values();
+    if others.any(|u| u.session != user.session && display(&u.name) == base) {
+        &user.name
+    } else {
+        base
+    }
+}
+
 /// What the host knows better than the names can tell.
 pub struct HostView {
     pub dj: Option<u32>,
@@ -51,14 +62,6 @@ pub struct HostView {
 
 /// Turns the model of the voice client into what people should see.
 pub fn view(model: &Model, host: Option<HostView>) -> VoiceView {
-    // An old login and its successor are one person: the newest one counts.
-    let mut newest: BTreeMap<&str, u32> = BTreeMap::new();
-    for user in model.users.values() {
-        let session = newest.entry(display(&user.name)).or_insert(user.session);
-        if user.session == model.session || (*session != model.session && user.session > *session) {
-            *session = user.session;
-        }
-    }
     let mut channels: Vec<_> = model.channels.values().collect();
     channels.sort_by(|a, b| (a.position, &a.name).cmp(&(b.position, &b.name)));
     VoiceView {
@@ -74,10 +77,9 @@ pub fn view(model: &Model, host: Option<HostView>) -> VoiceView {
         users: model
             .users
             .values()
-            .filter(|u| newest.get(display(&u.name)) == Some(&u.session))
             .map(|u| VoiceUser {
                 session: u.session,
-                name: display(&u.name).into(),
+                name: shown(model, u).into(),
                 channel_id: u.channel_id,
                 muted: u.muted,
                 deafened: u.deafened,
@@ -95,7 +97,7 @@ pub fn view(model: &Model, host: Option<HostView>) -> VoiceView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wifivc_mumble::User;
+    use std::collections::BTreeMap;
 
     #[test]
     fn numbers_come_and_go() {
@@ -116,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn old_logins_are_hidden() {
+    fn nobody_can_hide_behind_a_number() {
         let user = |session, name: &str| {
             let name = name.to_string();
             let user = User {
@@ -128,7 +130,7 @@ mod tests {
             };
             (session, user)
         };
-        let model = Model {
+        let mut model = Model {
             session: 3,
             max_bandwidth: 0,
             channels: BTreeMap::new(),
@@ -136,24 +138,25 @@ mod tests {
                 user(1, "Mina"),
                 user(2, "Mina (2)"),
                 user(3, "Jacob (2)"),
-                user(4, "Jacob"),
                 user(5, "DJ_Jacob"),
             ]
             .into(),
         };
-        let seen = view(&model, None);
-        let names: Vec<_> = seen.users.iter().map(|u| (u.session, &*u.name)).collect();
-        assert_eq!(names, [(2, "Mina"), (3, "Jacob"), (5, "DJ_Jacob")]);
-        assert!(seen.users[2].is_dj && !seen.users[1].is_host);
+        let names = |model: &Model| -> Vec<String> {
+            let seen = view(model, None);
+            seen.users.into_iter().map(|u| u.name).collect()
+        };
+        assert_eq!(names(&model), ["Mina", "Mina (2)", "Jacob", "DJ_Jacob"]);
+        model.users.remove(&1);
+        assert_eq!(names(&model), ["Mina", "Jacob", "DJ_Jacob"]);
 
+        assert!(view(&model, None).users[2].is_dj);
         let host = HostView {
             dj: None,
             telemetry: None,
         };
         let seen = view(&model, Some(host));
-        assert!(
-            seen.users[1].is_host && !seen.users[2].is_dj,
-            "a foreign DJ is not mine"
-        );
+        assert!(seen.users[1].is_host);
+        assert!(!seen.users[2].is_dj, "the DJ of somebody else");
     }
 }

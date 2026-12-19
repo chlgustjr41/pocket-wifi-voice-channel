@@ -3,7 +3,7 @@ import { ridersOnline } from '../lib/channels';
 import { checkName } from '../lib/validate';
 import { useAppState, useController } from './hooks';
 import { IconAlert, IconCheck, IconSettings, IconWave, Logo } from './Icons';
-import { PlatformSwitch, Step, StepConnect, StepGet } from './Steps';
+import { PlatformSwitch, Step, StepConnect, useInVoice, StepGet } from './Steps';
 import { useT } from '../i18n/react';
 
 export const RELEASE_URL = 'http://slope.lan/release';
@@ -57,6 +57,7 @@ export function StartScreen(props: { onSettings: () => void }) {
     return () => c.stopPolling();
   }, [c]);
 
+  const inVoice = useInVoice();
   const hasSession = s.session !== null;
   const lookAround = async () => {
     const typed = c.saved.name;
@@ -82,7 +83,7 @@ export function StartScreen(props: { onSettings: () => void }) {
         <Step n={1} title={t('step1.title')} done={platform === 'ios' && s.prefs.hasMumble}>
           <StepGet platform={platform} portal={portal} />
         </Step>
-        <Step n={2} title={t('step2.title')} done={s.session !== null && s.session.role !== 'guest'}>
+        <Step n={2} title={t('step2.title')} done={inVoice}>
           <StepConnect platform={platform} />
         </Step>
         <Step n={3} title={t('step3.title')}>

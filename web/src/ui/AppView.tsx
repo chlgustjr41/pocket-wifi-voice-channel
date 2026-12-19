@@ -9,7 +9,7 @@ import { Music } from './Music';
 import { PlayerBar } from './Player';
 import { ChannelList, RiderGroups } from './Riders';
 import { Sheet } from './Settings';
-import { PlatformSwitch, Step, StepConnect, StepGet } from './Steps';
+import { PlatformSwitch, Step, StepConnect, StepGet, useInVoice } from './Steps';
 import type { Key } from '../i18n';
 
 type Tab = 'riders' | 'chat' | 'music' | 'connect';
@@ -26,7 +26,7 @@ function ConnectPanel() {
         <Step n={1} title={t('step1.title')} done={platform === 'ios' && s.prefs.hasMumble}>
           <StepGet platform={platform} portal={c.env.portal} />
         </Step>
-        <Step n={2} title={t('step2.title')} done={s.session !== null && s.session.role !== 'guest'}>
+        <Step n={2} title={t('step2.title')} done={useInVoice()}>
           <StepConnect platform={platform} />
         </Step>
       </ol>
