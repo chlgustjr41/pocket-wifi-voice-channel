@@ -126,7 +126,7 @@ private fun NowPlayingCard(ui: MusicUi) {
         }
         val now = ui.now
         if (now == null) {
-            if (ui.status == PlayerStatus.IDLE) Hint(stringResource(R.string.music_idle_hint))
+            if (ui.status == PlayerStatus.IDLE && ui.queue.isEmpty()) Hint(stringResource(R.string.music_idle_hint))
         } else {
             Text(now.title, style = Type.name)
             if (!now.artist.isNullOrBlank()) Text(now.artist)

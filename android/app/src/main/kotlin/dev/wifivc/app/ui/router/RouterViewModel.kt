@@ -23,9 +23,11 @@ import dev.wifivc.engine.router.PromptSettings
 import dev.wifivc.engine.router.RouterDevice
 import dev.wifivc.engine.router.SetupStep
 import dev.wifivc.engine.router.VoiceSettings
+import dev.wifivc.engine.router.WebPage
 import dev.wifivc.engine.router.WifiSettings
 import java.security.SecureRandom
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,8 +55,8 @@ data class RouterPages(
     val prompt: PromptSettings? = null,
     val backups: List<RouterBackup> = emptyList(),
     val setup: SetupUi = SetupUi(),
-    /** The address of the router's own page. Only this phone can open it, and only while the screen is open. */
-    val webPage: String? = null,
+    /** The router's own page. It works only while it is on the screen. */
+    val webPage: WebPage? = null,
 )
 
 data class RouterUi(val link: RouterLink, val change: WifiChange?, val pages: RouterPages)
@@ -68,6 +70,7 @@ class RouterViewModel @Inject constructor(
     private val messages: Messages,
 ) : ViewModel() {
     private val pages = MutableStateFlow(RouterPages())
+    private var openingPage: Job? = null
 
     val ui: StateFlow<RouterUi?> = combine(router.link, router.change, pages, ::RouterUi)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -146,8 +149,16 @@ class RouterViewModel @Inject constructor(
     }
 
     fun openWebPage() {
+        openingPage = viewModelScope.launch {
+            val page = router.ask { openWebPage() }.orTell(messages)
+            if (page is AppResult.Done) pages.update { it.copy(webPage = page.value) }
+        }
+    }
+
+    fun closeWebPage() {
+        openingPage?.cancel()
         pages.update { it.copy(webPage = null) }
-        work({ router.ask { webPage() } }) { address -> pages.update { it.copy(webPage = "$address/") } }
+        viewModelScope.launch { router.closeWebPage() }
     }
 
     fun makeBackup() = work(::backUp) { tell(R.string.router_backup_saved) }

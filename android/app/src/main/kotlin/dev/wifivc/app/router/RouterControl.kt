@@ -61,7 +61,8 @@ class RouterControl @Inject constructor(
     private var onScreen = false
 
     /** Typed, but not sent yet: the host has to look at the new key of the router first. */
-    private var waitingPassword = ""
+    private class Waiting(val address: String, val password: String, val key: String)
+    private var waiting: Waiting? = null
     private val _link = MutableStateFlow<RouterLink>(RouterLink.SignedOut)
     private val _change = MutableStateFlow<WifiChange?>(null)
 
@@ -80,6 +81,7 @@ class RouterControl @Inject constructor(
     /** Keeps the password after it has worked once. */
     suspend fun signIn(address: String, password: String) {
         _link.value = RouterLink.Connecting
+        waiting = null
         settings.change { it.copy(router = it.router.copy(address = address.trim())) }
         val opened = lock.withLock {
             close()
@@ -91,14 +93,16 @@ class RouterControl @Inject constructor(
                 refresh()
             }
             is AppResult.Failed -> {
-                if (opened.problem is Problem.RouterKey) waitingPassword = password
-                _link.value = RouterLink.Failed(opened.problem)
+                val problem = opened.problem
+                if (problem is Problem.RouterKey) waiting = Waiting(address, password, problem.seen)
+                _link.value = RouterLink.Failed(problem)
             }
         }
     }
 
     /** The key stays, so another router is noticed next time. */
     suspend fun signOut() {
+        waiting = null
         lock.withLock { close() }
         secrets.set(SecretStore.ROUTER, "")
         _link.value = RouterLink.SignedOut
@@ -107,9 +111,8 @@ class RouterControl @Inject constructor(
     /** The host has looked at the warning and says that the router with this key is theirs. */
     suspend fun trust(key: String) {
         settings.change { it.copy(router = it.router.copy(key = key)) }
-        val password = waitingPassword
-        waitingPassword = ""
-        if (password.isEmpty()) refresh() else signIn(address(), password)
+        val typed = waiting?.takeIf { it.key == key }
+        if (typed == null) refresh() else signIn(typed.address, typed.password)
     }
 
     /** Asks the router how it is, for the screen. */
@@ -138,6 +141,8 @@ class RouterControl @Inject constructor(
             scope.launch { closeWhenUnused() }
         }
     }
+
+    suspend fun closeWebPage() = lock.withLock { router?.closeWebPage() }
 
     suspend fun changeWifi(new: WifiSettings): AppResult<Unit> {
         val answer = ask { wifi() to setWifi(new) }

@@ -87,6 +87,7 @@ internal class RouterActions(
     val restore: (RouterBackup) -> Unit,
     val setUp: (VoiceSettings) -> Unit,
     val openWebPage: () -> Unit,
+    val closeWebPage: () -> Unit,
 )
 
 @Composable
@@ -112,6 +113,7 @@ fun RouterScreen(onBack: () -> Unit, model: RouterViewModel = hiltViewModel()) {
         restore = model::restore,
         setUp = model::setUp,
         openWebPage = model::openWebPage,
+        closeWebPage = model::closeWebPage,
     )
     ui?.let { RouterContent(it, actions, onBack) }
 }

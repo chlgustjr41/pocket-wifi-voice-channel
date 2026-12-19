@@ -11,10 +11,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use parking_lot::Mutex;
-use tokio::io::copy_bidirectional;
+use ring::rand::SystemRandom;
+use tokio::io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
 use tokio::task::JoinSet;
+use tokio::time::timeout;
 
 use files::{CHECK, FILES, Installed, compare};
 use ssh::Ssh;
@@ -28,6 +30,7 @@ const SHORT: Duration = Duration::from_secs(20);
 const MEDIUM: Duration = Duration::from_secs(60);
 /// Loading packages, or making a certificate.
 const LONG: Duration = Duration::from_secs(300);
+const MAX_REQUEST_HEAD: usize = 16 * 1024;
 
 struct Connection {
     ssh: Ssh,
@@ -78,9 +81,17 @@ impl Connection {
         Ok(())
     }
 
-    async fn pass_on(self: Arc<Self>, mut browser: TcpStream) {
+    /// Every app on the phone can open our port, but only ours knows the cookie.
+    async fn pass_on(self: Arc<Self>, mut browser: TcpStream, cookie: Arc<str>) {
+        let Ok(Some(start)) = timeout(SHORT, first_request(&mut browser, &cookie)).await else {
+            return;
+        };
         match self.ssh.web().await {
-            Ok(mut web) => drop(copy_bidirectional(&mut browser, &mut web).await),
+            Ok(mut web) => {
+                if web.write_all(&start).await.is_ok() {
+                    drop(copy_bidirectional(&mut browser, &mut web).await);
+                }
+            }
             Err(e) => tracing::warn!("router: web page: {e}"),
         }
     }
@@ -116,11 +127,26 @@ impl Connection {
     }
 }
 
-/// Passes on everything that arrives at this port.
-async fn serve_web(port: TcpListener, connection: Arc<Connection>) {
+/// What the browser has sent so far, if its first request shows the cookie.
+async fn first_request(browser: &mut TcpStream, cookie: &str) -> Option<Vec<u8>> {
+    let mut start = Vec::new();
+    while !holds(&start, b"\r\n\r\n") {
+        let more = browser.read_buf(&mut start).await.ok()?;
+        if more == 0 || start.len() > MAX_REQUEST_HEAD {
+            return None;
+        }
+    }
+    holds(&start, cookie.as_bytes()).then_some(start)
+}
+
+fn holds(text: &[u8], part: &[u8]) -> bool {
+    text.windows(part.len()).any(|w| w == part)
+}
+
+async fn serve_web(port: TcpListener, connection: Arc<Connection>, cookie: Arc<str>) {
     let mut browsers = JoinSet::new();
     while let Ok((browser, _)) = port.accept().await {
-        browsers.spawn(connection.clone().pass_on(browser));
+        browsers.spawn(connection.clone().pass_on(browser, cookie.clone()));
         while browsers.try_join_next().is_some() {}
     }
 }
@@ -358,27 +384,35 @@ impl Router {
         Ok(())
     }
 
-    /// The address of the router's own web page for this phone only. Everything
-    /// goes through this connection, because the page itself is not encrypted.
-    pub async fn web_page(&self) -> Result<String, RouterError> {
-        let opening = async {
-            let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
-            let address = port.local_addr()?;
-            Ok((port, format!("http://{address}")))
-        };
-        let (port, address) = self
-            .on_runtime(|_| async move {
-                opening
+    /// Opens the router's own web page for this app only. Everything goes through
+    /// this connection, because the page itself is not encrypted.
+    pub async fn open_web_page(&self) -> Result<WebPage, RouterError> {
+        let failed = |e: String| RouterError::Failed { reason: e };
+        let secret: [u8; 16] = ring::rand::generate(&SystemRandom::new())
+            .map_err(|e| failed(e.to_string()))?
+            .expose();
+        let secret: String = secret.iter().map(|b| format!("{b:02x}")).collect();
+        let cookie = format!("wifivc={secret}");
+        let port = self
+            .on_runtime(move |_| async move {
+                TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
                     .await
-                    .map_err(|e: std::io::Error| RouterError::Failed {
-                        reason: e.to_string(),
-                    })
+                    .map_err(|e| failed(e.to_string()))
             })
             .await?;
+        let address = port.local_addr().map_err(|e| failed(e.to_string()))?;
         let mut web = JoinSet::new();
-        web.spawn_on(serve_web(port, self.connection.clone()), &self.runtime);
+        let serving = serve_web(port, self.connection.clone(), cookie.as_str().into());
+        web.spawn_on(serving, &self.runtime);
         *self.web.lock() = web;
-        Ok(address)
+        Ok(WebPage {
+            url: format!("http://{address}/"),
+            cookie,
+        })
+    }
+
+    pub fn close_web_page(&self) {
+        *self.web.lock() = JoinSet::new();
     }
 
     pub async fn reboot(&self) -> Result<(), RouterError> {

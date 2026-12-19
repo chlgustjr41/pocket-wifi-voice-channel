@@ -58,6 +58,7 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
         restore = { calls += "restore" },
         setUp = { calls += "setUp:${it.password}" },
         openWebPage = { calls += "openWebPage" },
+        closeWebPage = { calls += "closeWebPage" },
     )
 
     private val wifi = WifiSettings("Test Wifi", "test-password", false, 1u, null, false)
@@ -184,7 +185,9 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
         show()
         rule.press(text(R.string.router_admin))
         rule.assertShows(text(R.string.router_loading))
-        assertEquals(listOf("openWebPage"), calls)
+        rule.press(text(R.string.back))
+        rule.assertShows(text(R.string.router_reboot))
+        assertEquals(listOf("openWebPage", "closeWebPage"), calls)
     }
 
     @Test

@@ -31,7 +31,8 @@ The server checks the role on every request. The web page only hides what would 
 - **Router.** The app remembers the key of the router and stops before it sends the password when the key
   has changed. It runs a fixed list of commands. Values never become part of a command. Nothing from the
   web page or from other riders can reach this part.
-- **The router's own page** comes to the host phone through the same safe connection. The app opens no other
+- **The router's own page** comes to the host phone through the same safe connection. Other apps on the phone
+  cannot use this way: it asks for a new secret at each visit and closes with the page. The app opens no other
   page, and plain HTTP is off for every other address.
 - **Passwords on the phone** are encrypted with a key that stays in the key chip of the phone. They are not
   in backups, logs or the diagnostics file.

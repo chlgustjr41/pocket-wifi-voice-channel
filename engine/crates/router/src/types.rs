@@ -76,6 +76,15 @@ pub struct WifiSettings {
     pub slow_rates: bool,
 }
 
+/// The router's own page, for one visit. Cannot be printed, because it holds
+/// the secret.
+#[derive(Clone, uniffi::Record)]
+pub struct WebPage {
+    pub url: String,
+    /// The browser has to send it. Nobody else gets in.
+    pub cookie: String,
+}
+
 /// Cannot be printed, because it holds passwords.
 #[derive(Clone, PartialEq, Eq, uniffi::Record)]
 pub struct VoiceSettings {

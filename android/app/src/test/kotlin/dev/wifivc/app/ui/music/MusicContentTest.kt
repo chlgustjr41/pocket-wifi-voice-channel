@@ -201,5 +201,13 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     fun `nothing playing is told`() {
         show(ui(status = PlayerStatus.IDLE, now = null))
         rule.assertShows(text(R.string.music_idle))
+        rule.assertShows(text(R.string.music_idle_hint))
+    }
+
+    @Test
+    fun `waiting songs need no hint to add one`() {
+        show(ui(status = PlayerStatus.IDLE, now = null, queue = listOf(MusicRow(7UL, "Snow", null, "Mina", mine = false))))
+        rule.assertShows(text(R.string.music_idle))
+        rule.assertMissing(text(R.string.music_idle_hint))
     }
 }
