@@ -4,6 +4,7 @@ import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.audio.SoundPath
 import dev.wifivc.app.network.WifiState
 import dev.wifivc.app.settings.AppSettings
+import dev.wifivc.app.ui.components.shortPrint
 import dev.wifivc.engine.ConnectionStats
 import dev.wifivc.engine.HostStatus
 import dev.wifivc.engine.Link
@@ -61,7 +62,7 @@ internal fun DiagnosticsUi.fileText(): String = buildString {
     appendLine("WiFiVC diagnostics")
     appendLine("link: ${link::class.simpleName}")
     appendLine("server: $server")
-    appendLine("certificate: ${certificate?.take(CERTIFICATE_CHARS) ?: "-"}")
+    appendLine("certificate: ${certificate?.shortPrint() ?: "-"}")
     stats?.let { appendLine("transport: ${if (it.udp) "UDP" else "TCP"}, delay ${it.pingMs} ms, received ${it.received}, late ${it.late}, lost ${it.lost}") }
     appendLine("sound path: $path, device: ${earwear ?: "phone"}, microphone: ${if (phoneMic) "phone" else "earwear"}")
     appendLine("wifi: ${wifiAddress ?: "-"}, signal ${signalDbm ?: "-"} dBm, battery ${battery ?: "-"} %")
@@ -74,4 +75,3 @@ internal fun DiagnosticsUi.fileText(): String = buildString {
     log.forEach(::appendLine)
 }
 
-private const val CERTIFICATE_CHARS = 16

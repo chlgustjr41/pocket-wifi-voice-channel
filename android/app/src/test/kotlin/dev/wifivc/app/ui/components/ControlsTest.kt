@@ -26,6 +26,6 @@ class ControlsTest {
 
     @Test
     fun `a fingerprint is shown in groups of four`() {
-        assertEquals("AB12 CD34 EF56 7890", "AB12CD34EF567890FFFF".shortPrint())
+        assertEquals("AB12 CD34 EF56 7890", "ab:12:cd:34:ef:56:78:90:ff:ff".shortPrint())
     }
 }

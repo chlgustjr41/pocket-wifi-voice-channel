@@ -32,7 +32,7 @@ private val stats = ConnectionStats(udp = true, pingMs = 23u, received = 1000u, 
 private val status = HostStatus("http://192.168.8.2:8080", 120u, 2u, true, 96_000u, 0u, 3u, 12u)
 
 private fun build(log: List<String> = listOf("old", "middle", "new"), host: HostStatus? = null) = diagnosticsUi(
-    room = connected { copy(fingerprint = "AB12CD34EF567890FFFF", hub = HubView("Mina", "http://192.168.8.2:8080", null, false, Role.MEMBER, myId = "w:1")) },
+    room = connected { copy(fingerprint = "ab:12:cd:34:ef:56:78:90:ff:ff", hub = HubView("Mina", "http://192.168.8.2:8080", null, false, Role.MEMBER, myId = "w:1")) },
     settings = AppSettings(),
     audio = AudioView(SoundPath.Music, earwear = "Buds", phoneMic = false),
     wifi = WifiState("192.168.8.55", "192.168.8.1"),
@@ -69,8 +69,8 @@ class DiagnosticsFileTest {
     @Test
     fun `only the start of the certificate is in the file`() {
         val text = build().fileText()
-        assertTrue(text.contains("AB12CD34EF567890"))
-        assertFalse(text.contains("FFFF"))
+        assertTrue(text.contains("AB12 CD34 EF56 7890"))
+        assertFalse(text.contains("ff:ff"))
     }
 
     @Test

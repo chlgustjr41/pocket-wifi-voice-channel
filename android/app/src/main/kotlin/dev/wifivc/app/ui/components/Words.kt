@@ -101,4 +101,4 @@ val AudioMode.icon: Int
     }
 
 /** Enough of a fingerprint to compare it by eye. */
-fun String.shortPrint(): String = take(16).chunked(4).joinToString(" ")
+fun String.shortPrint(): String = filter { it.isLetterOrDigit() }.take(16).uppercase().chunked(4).joinToString(" ")
