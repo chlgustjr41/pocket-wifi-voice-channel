@@ -403,15 +403,22 @@ impl Core {
         self.set_rider(Some(RiderHub::start(self, marker, pin)));
     }
 
-    /// Finds the name and the id that belong to an address.
-    pub fn name_hub(&self, url: String) -> HubMarker {
+    /// Finds out what is known about the hub at an address. The name counts only
+    /// when the voice server has confirmed the sender, see `names`. Two hubs
+    /// that claim one address are both nothing.
+    pub fn look_up_hub(&self, url: String, id: Option<String>) -> HubMarker {
         let offers = self.offers.lock();
-        let known = offers.iter().find(|o| o.url == url).cloned();
-        known.unwrap_or_else(|| HubMarker {
-            host: url.trim_start_matches("http://").into(),
-            url,
-            id: None,
-        })
+        let mut fitting = offers
+            .iter()
+            .filter(|o| o.url == url && (id.is_none() || o.id == id));
+        match (fitting.next(), fitting.next()) {
+            (Some(offer), None) => offer.clone(),
+            _ => HubMarker {
+                host: url.trim_start_matches("http://").into(),
+                url,
+                id,
+            },
+        }
     }
 
     /// Forgets everything about hubs, for another voice server.

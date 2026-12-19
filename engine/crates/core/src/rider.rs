@@ -237,10 +237,10 @@ impl RiderHub {
         match event {
             ServerEvent::Chat { message } => return core.listener.on_chat(message),
             ServerEvent::Range { name, change } => return core.rider_alert(&name, change),
-            ServerEvent::HubMoved { url, host, id } => match marker::local_url(&url) {
+            ServerEvent::HubMoved { url, id, .. } => match marker::local_url(&url) {
                 Some(url) => {
                     let pin = self.id.lock().as_ref().and_then(|id| core.pins.get(id));
-                    return core.use_hub(HubMarker { url, host, id }, pin);
+                    return core.use_hub(core.look_up_hub(url, id), pin);
                 }
                 None => return tracing::warn!("the hub wants to move to a strange address"),
             },

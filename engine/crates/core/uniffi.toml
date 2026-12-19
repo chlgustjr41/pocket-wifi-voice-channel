@@ -1,5 +1,6 @@
 [bindings.kotlin]
 package_name = "dev.wifivc.engine"
+generate_immutable_records = true
 android = true
 android_cleaner = true
 

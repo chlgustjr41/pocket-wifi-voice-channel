@@ -265,7 +265,7 @@ impl Engine {
         let Some(url) = marker::local_url(&url) else {
             return false;
         };
-        self.core.use_hub(self.core.name_hub(url), None);
+        self.core.use_hub(self.core.look_up_hub(url, None), None);
         true
     }
 
@@ -358,7 +358,7 @@ impl Engine {
         let Some(host) = self.core.host() else { return };
         let target = moved_to
             .and_then(|url| marker::local_url(&url))
-            .map(|url| self.core.name_hub(url));
+            .map(|url| self.core.look_up_hub(url, None));
         // The group keeps its PIN, so this phone can join like the others.
         let pin = host.pin();
         let core = self.core.clone();
