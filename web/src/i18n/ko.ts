@@ -124,6 +124,7 @@ export const ko: Record<keyof typeof en, string> = {
   'chat.newMessages': '새 메시지',
   'chat.unread': '새 메시지',
   'chat.you': '나',
+  'chat.listening': '{name}님이 듣기 시작했어요',
   'chat.input': '메시지',
   'chat.placeholder': '메시지를 입력하세요',
   'chat.send': '보내기',

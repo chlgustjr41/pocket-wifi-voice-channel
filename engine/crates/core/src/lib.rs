@@ -4,6 +4,7 @@ mod engine;
 mod host;
 mod log;
 mod names;
+mod pins;
 mod rider;
 mod riders;
 mod session;

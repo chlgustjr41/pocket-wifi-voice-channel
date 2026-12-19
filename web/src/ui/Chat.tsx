@@ -91,7 +91,7 @@ export function Chat() {
             <div key={m.id} className="msg-wrap">
               {showDay && <div className="day">{formatDay(m.at, locale)}</div>}
               {m.source === 'system' ? (
-                <p className="msg system">{m.text} <time>{formatTime(m.at, locale)}</time></p>
+                <p className="msg system">{t('chat.listening', { name: m.from })} <time>{formatTime(m.at, locale)}</time></p>
               ) : (
                 <div className={own ? 'msg own' : 'msg'}>
                   <div className="msg-head">

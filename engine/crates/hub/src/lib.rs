@@ -20,6 +20,7 @@ use axum::serve::ListenerExt;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 use wifivc_common::model::{ChatSource, ServerEvent, VoiceServer};
+use wifivc_common::proof::Signer;
 use wifivc_dj::{Dj, Library};
 
 pub use members::{
@@ -58,6 +59,8 @@ pub struct HubConfig {
     /// App-private folder for the chat history and the uploads.
     pub folder: PathBuf,
     pub host_name: String,
+    /// Proves to rider phones that this is the hub they know.
+    pub signer: Signer,
     /// The address that people type into their voice app.
     pub voice: VoiceServer,
     pub short_url: Option<String>,

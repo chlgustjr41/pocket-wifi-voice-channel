@@ -122,6 +122,7 @@ export const en = {
   'chat.newMessages': 'New messages',
   'chat.unread': 'New messages',
   'chat.you': 'You',
+  'chat.listening': '{name} started listening',
   'chat.input': 'Message',
   'chat.placeholder': 'Write a message',
   'chat.send': 'Send',

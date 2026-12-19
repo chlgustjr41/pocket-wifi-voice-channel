@@ -15,8 +15,10 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 use wifivc_common::model::*;
+use wifivc_common::proof::{Signer, verify};
 use wifivc_dj::{Dj, DjOutput, DjSettings, DjSnapshot, Library, SongError, TrackOpener};
 use wifivc_hub::{Backend, Hub, HubConfig, HubSettings, VoiceUser, VoiceView};
+use wifivc_mumble::Identity;
 
 struct PathOpener;
 
@@ -89,6 +91,7 @@ impl Setup {
             bind: "127.0.0.1".parse().unwrap(),
             folder: folder.path().join("hub"),
             host_name: "Jacob".into(),
+            signer: test_signer(),
             voice: VoiceServer {
                 address: "192.168.8.1".into(),
                 port: 64738,
@@ -238,6 +241,24 @@ fn tone() -> Vec<u8> {
     }
     file.finalize().unwrap();
     bytes.into_inner()
+}
+
+fn test_signer() -> Signer {
+    let identity = Identity::generate().unwrap();
+    Signer::new(&identity.private_key_der).unwrap()
+}
+
+#[tokio::test]
+async fn the_hub_proves_who_it_is() {
+    let s = Setup::new().await;
+    let url = s.hub.url();
+    let ask = |nonce: &str| reqwest::get(format!("{url}/api/identity?nonce={nonce}"));
+    let answer: HubIdentity = ask("12ab").await.unwrap().json().await.unwrap();
+    assert!(verify(&answer, url, "12ab").is_some());
+    assert_eq!(
+        ask(&"x".repeat(65)).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
 }
 
 #[tokio::test]
@@ -509,6 +530,7 @@ async fn listening_is_limited_and_announced() {
     let mut first = s.connect(&a).await;
     first.send(listen.clone()).await.unwrap();
     let chat = event(&mut first, "chat").await;
+    assert_eq!(chat["message"]["from"], "Sora");
     assert_eq!(chat["message"]["text"], "Sora started listening");
     assert_eq!(
         *s.backend.chat.lock(),

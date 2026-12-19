@@ -17,6 +17,7 @@ use tokio::time::{MissedTickBehavior, interval, timeout};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 use wifivc_common::model::*;
+use wifivc_common::proof;
 use wifivc_hub::marker::{self, HubMarker};
 
 use crate::RoomError;
@@ -43,10 +44,14 @@ pub struct RiderHub {
     stop: watch::Sender<bool>,
     new_pin: Notify,
     asked_for_pin: AtomicBool,
+    /// Known after the hub has proved who it is.
+    id: Mutex<Option<String>>,
+    /// The PIN of the hub that sent this phone here.
+    inherited_pin: Mutex<Option<String>>,
 }
 
 impl RiderHub {
-    pub fn start(core: &Arc<Core>, marker: HubMarker) -> Arc<Self> {
+    pub fn start(core: &Arc<Core>, marker: HubMarker, pin: Option<String>) -> Arc<Self> {
         let http = reqwest::Client::builder()
             .timeout(ANSWER_WITHIN)
             .no_proxy()
@@ -63,6 +68,8 @@ impl RiderHub {
             stop: watch::channel(false).0,
             new_pin: Notify::new(),
             asked_for_pin: AtomicBool::new(false),
+            id: Mutex::default(),
+            inherited_pin: Mutex::new(pin),
         });
         core.runtime.spawn(hub.clone().run(Arc::downgrade(core)));
         hub
@@ -72,9 +79,11 @@ impl RiderHub {
         self.stop.send_replace(true);
     }
 
-    /// Joins again with the PIN that the rider has just typed.
-    pub fn retry_with_new_pin(&self) {
-        self.new_pin.notify_one();
+    /// Joins again with the PIN that the rider has just typed for `hub_id`.
+    pub fn new_pin(&self, hub_id: &str) {
+        if self.id.lock().as_deref() == Some(hub_id) {
+            self.new_pin.notify_one();
+        }
     }
 
     /// `None` while the hub does not answer.
@@ -105,7 +114,7 @@ impl RiderHub {
                 && let Some(core) = core.upgrade()
                 && let Some(offer) = core.next_offer(&self.url)
             {
-                return core.use_hub(offer);
+                return core.use_hub(offer, None);
             }
             let delay = BACKOFF_S[tries.min(BACKOFF_S.len() - 1)];
             tries += 1;
@@ -169,42 +178,52 @@ impl RiderHub {
         }
     }
 
-    /// Joins with the PIN if there is one that works, else as a guest.
+    /// Asks the hub to prove who it is. Returns its id.
+    async fn identify(&self) -> Result<String, RoomError> {
+        let nonce = proof::new_nonce();
+        let path = format!("/api/identity?nonce={nonce}");
+        let answer = self.json(Method::GET, &path, None::<&()>).await?;
+        let id = proof::verify(&answer, &self.url, &nonce).ok_or_else(|| {
+            tracing::warn!("a hub could not prove who it is");
+            RoomError::Unreachable
+        })?;
+        *self.id.lock() = Some(id.clone());
+        Ok(id)
+    }
+
+    /// Joins with the PIN for exactly this hub, else as a guest.
     async fn open_session(&self, core: &Core) -> Result<SessionResponse, RoomError> {
-        let name = core.my_name();
-        let pin = core.pins.lock().get(&self.host_name).cloned();
+        let hub_id = self.identify().await?;
+        let host_name = self.host_name.clone();
+        let inherited = self.inherited_pin.lock().take();
         let request = |pin| SessionRequest {
-            name: name.clone(),
+            name: core.my_name(),
             pin,
             client: ClientKind::App,
         };
-        if pin.is_none() {
-            // Once is enough. The hub may come and go many times.
-            if !self.asked_for_pin.swap(true, Relaxed) {
-                core.notify(Notice::PinNeeded {
-                    host_name: self.host_name.clone(),
-                });
-            }
-        } else {
-            match self
-                .json(Method::POST, "/api/session", Some(&request(pin)))
-                .await
-            {
-                Err(RoomError::Refused { code }) => {
-                    if code == ErrorCode::WrongPin {
-                        core.pins.lock().remove(&self.host_name);
-                        core.notify(Notice::PinWrong {
-                            host_name: self.host_name.clone(),
-                        });
-                    } else {
-                        core.notify(Notice::HubRefused { code });
-                    }
+        if let Some(pin) = core.pins.get(&hub_id).or(inherited) {
+            let body = request(Some(pin.clone()));
+            let answer = self.json(Method::POST, "/api/session", Some(&body)).await;
+            match answer {
+                Ok(session) => {
+                    core.pins.set(&hub_id, Some(pin));
+                    return Ok(session);
                 }
-                other => return other,
+                Err(RoomError::Refused {
+                    code: ErrorCode::WrongPin,
+                }) => {
+                    core.pins.set(&hub_id, None);
+                    core.notify(Notice::PinWrong { host_name, hub_id });
+                }
+                Err(RoomError::Refused { code }) => core.notify(Notice::HubRefused { code }),
+                Err(e) => return Err(e),
             }
+        } else if !self.asked_for_pin.swap(true, Relaxed) {
+            // Once is enough. The hub may come and go many times.
+            core.notify(Notice::PinNeeded { host_name, hub_id });
         }
-        self.json(Method::POST, "/api/session", Some(&request(None)))
-            .await
+        let guest = request(None);
+        self.json(Method::POST, "/api/session", Some(&guest)).await
     }
 
     fn handle(&self, core: &Arc<Core>, event: ServerEvent) {
@@ -212,7 +231,10 @@ impl RiderHub {
             ServerEvent::Chat { message } => return core.listener.on_chat(message),
             ServerEvent::Range { name, change } => return core.rider_alert(&name, change),
             ServerEvent::HubMoved { url } => match marker::local_url(&url) {
-                Some(url) => return core.hub_moved(&self.host_name, url),
+                Some(url) => {
+                    let pin = self.id.lock().as_ref().and_then(|id| core.pins.get(id));
+                    return core.use_hub(core.name_hub(url), pin);
+                }
                 None => return tracing::warn!("the hub wants to move to a strange address"),
             },
             ServerEvent::State { state } => *self.state.lock() = Some(*state),

@@ -67,11 +67,8 @@ impl Phone {
         }
     }
 
-    async fn join(port: u16, name: &str, pin: Option<&str>) -> Self {
+    async fn join(port: u16, name: &str) -> Self {
         let phone = Self::new();
-        for host in ["Jacob", "Mina"] {
-            phone.engine.set_pin(host.into(), pin.map(Into::into));
-        }
         phone.engine.connect(profile(port, name));
         phone
             .until("connected", |s| s.link == Link::Connected)
@@ -79,9 +76,32 @@ impl Phone {
         phone
     }
 
+    /// A rider who types the PIN when the app asks for it.
+    async fn join_with_pin(port: u16, name: &str, host: &str) -> Self {
+        let phone = Self::join(port, name).await;
+        let hub_id = phone.asked_for_pin(host).await;
+        phone.engine.set_pin(hub_id, Some(PIN.into()));
+        phone.until("the hub", is_member).await;
+        phone
+    }
+
+    async fn asked_for_pin(&self, host: &str) -> String {
+        let asked = || {
+            let notices = self.seen.notices.lock();
+            notices.iter().find_map(|n| match n {
+                Notice::PinNeeded { host_name, hub_id } if host_name == host => {
+                    Some(hub_id.clone())
+                }
+                _ => None,
+            })
+        };
+        wait("the question for the PIN", || asked().is_some()).await;
+        asked().unwrap()
+    }
+
     /// A phone in host mode with these songs.
     async fn host(port: u16, name: &str, songs: &[PathBuf]) -> Self {
-        let phone = Self::join(port, name, None).await;
+        let phone = Self::join(port, name).await;
         phone
             .engine
             .start_host(host_settings(port, name))
@@ -156,6 +176,11 @@ impl Phone {
         }
         Recording { samples }
     }
+}
+
+fn is_member(state: &RoomState) -> bool {
+    let hub = state.hub.as_ref();
+    hub.is_some_and(|h| h.role == Some(Role::Member))
 }
 
 fn sine(freq: f32, n: usize, amplitude: f32) -> i16 {
@@ -275,14 +300,10 @@ async fn play(host: &Phone, song: &str) {
 #[ignore = "needs the test servers"]
 async fn phones_talk_and_know_each_other() {
     let host = Phone::host(UMURMUR, "Jacob", &[]).await;
-    let mina = Phone::join(UMURMUR, "Mina", Some(PIN)).await;
+    let mina = Phone::join_with_pin(UMURMUR, "Mina", "Jacob").await;
     let bot = bot(UMURMUR, "Alex").await;
 
     // The rider finds the hub alone, and everybody sees everybody.
-    mina.until("the hub", |s| {
-        s.hub.as_ref().is_some_and(|h| h.role == Some(Role::Member))
-    })
-    .await;
     host.engine.report(Some(80), Some(-50));
     mina.engine.report(Some(60), Some(-65));
     for phone in [&host, &mina] {
@@ -350,11 +371,7 @@ async fn chat_reaches_everybody_once() {
     bot.client.send_text(TextTarget::Channel(channel), "!hub");
     next_text(&bot, "wifivc-hub").await;
 
-    let mina = Phone::join(UMURMUR, "Mina", Some(PIN)).await;
-    mina.until("the hub", |s| {
-        s.hub.as_ref().is_some_and(|h| h.role == Some(Role::Member))
-    })
-    .await;
+    let mina = Phone::join_with_pin(UMURMUR, "Mina", "Jacob").await;
 
     // A-9: from the page into the voice channel.
     let http = reqwest::Client::builder().no_proxy().build().unwrap();
@@ -503,7 +520,7 @@ async fn a_low_server_limit_lowers_the_music_quality() {
 async fn everybody_returns_after_the_server_does() {
     // A-7
     let host = Phone::host(UMURMUR, "Jacob", &[]).await;
-    let mina = Phone::join(UMURMUR, "Mina", Some(PIN)).await;
+    let mina = Phone::join_with_pin(UMURMUR, "Mina", "Jacob").await;
     let lift = host
         .state()
         .channels
@@ -564,13 +581,10 @@ async fn everybody_returns_after_the_server_does() {
 #[ignore = "needs the test servers"]
 async fn leaving_vanishing_and_being_removed() {
     let host = Phone::host(UMURMUR, "Jacob", &[]).await;
-    let mina = Phone::join(UMURMUR, "Mina", Some(PIN)).await;
-    let sora = Phone::join(UMURMUR, "Sora", None).await;
+    let mina = Phone::join_with_pin(UMURMUR, "Mina", "Jacob").await;
+    let sora = Phone::join(UMURMUR, "Sora").await;
     let alex = bot(UMURMUR, "Alex").await;
-    sora.hears_of(Notice::PinNeeded {
-        host_name: "Jacob".into(),
-    })
-    .await;
+    sora.asked_for_pin("Jacob").await;
     host.until("everybody", |s| s.members.len() == 5).await;
 
     // A plain client that disappears is an alert; a goodbye is not.
@@ -609,13 +623,8 @@ async fn leaving_vanishing_and_being_removed() {
 #[ignore = "needs the test servers"]
 async fn the_hub_moves_to_another_phone() {
     let jacob = Phone::host(UMURMUR, "Jacob", &[]).await;
-    let mina = Phone::join(UMURMUR, "Mina", Some(PIN)).await;
-    let sora = Phone::join(UMURMUR, "Sora", Some(PIN)).await;
-    let with_role = |role| move |s: &RoomState| s.hub.as_ref().is_some_and(|h| h.role == role);
-    for phone in [&mina, &sora] {
-        phone.until("the hub", with_role(Some(Role::Member))).await;
-    }
-
+    let mina = Phone::join_with_pin(UMURMUR, "Mina", "Jacob").await;
+    let sora = Phone::join_with_pin(UMURMUR, "Sora", "Jacob").await;
     mina.engine
         .start_host(host_settings(UMURMUR, "Mina"))
         .await
@@ -626,12 +635,11 @@ async fn the_hub_moves_to_another_phone() {
         url: url.clone(),
     };
     jacob.hears_of(notice).await;
-    jacob.engine.set_pin("Mina".into(), Some(PIN.into()));
     jacob.engine.stop_host(Some(url.clone())).await;
     for phone in [&jacob, &sora] {
         phone
             .until("the new hub", |s| {
-                with_role(Some(Role::Member))(s) && s.hub.as_ref().unwrap().url == url
+                is_member(s) && s.hub.as_ref().unwrap().url == url
             })
             .await;
     }
@@ -650,52 +658,47 @@ async fn the_hub_moves_to_another_phone() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the test servers"]
 async fn strangers_cannot_lead_riders_to_their_own_hub() {
-    let trap = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", trap.local_addr().unwrap());
     let host = Phone::host(UMURMUR, "Jacob", &[]).await;
-    let mina = Phone::join(UMURMUR, "Mina", Some(PIN)).await;
-    let is_member = |s: &RoomState| s.hub.as_ref().is_some_and(|h| h.role == Some(Role::Member));
-    mina.until("the hub", is_member).await;
-    let eve = bot(UMURMUR, "Eve").await;
-    let target = mina.state().my_id.unwrap()[2..].parse().unwrap();
-    let say = |html: &str| eve.client.send_text(TextTarget::User(target), html);
-
-    say(&wifivc_hub::marker::hub_message(&url, "Jacob"));
-    say(&wifivc_hub::marker::hub_message(&url, "Eve"));
+    let mina = Phone::join_with_pin(UMURMUR, "Mina", "Jacob").await;
+    let eve = Phone::host(UMURMUR, "Eve", &[]).await;
+    let url = eve.engine.host_status().unwrap().url;
     let offer = Notice::OtherHost {
         host_name: "Eve".into(),
         url: url.clone(),
     };
     mina.hears_of(offer).await;
+
+    let alex = bot(UMURMUR, "Alex").await;
+    let target = mina.state().my_id.unwrap()[2..].parse().unwrap();
+    let say = |html: &str| alex.client.send_text(TextTarget::User(target), html);
+    say(&wifivc_hub::marker::hub_message(
+        "http://127.0.0.1:9",
+        "Jacob",
+    ));
     say("psst");
     mina.hears_of(Notice::PrivateText {
-        name: "Eve".into(),
+        name: "Alex".into(),
         text: "psst".into(),
     })
     .await;
-    let offers = mina.seen.notices.lock().clone();
-    let others = offers
-        .iter()
-        .filter(|n| matches!(n, Notice::OtherHost { .. }));
-    assert_eq!(
-        others.count(),
-        1,
-        "the one in the name of Jacob does not count"
-    );
-    assert!(is_member(&mina.state()) && mina.state().hub.unwrap().host_name == "Jacob");
+    let is_offer = |n: &&Notice| matches!(n, Notice::OtherHost { .. });
+    let offers = mina.seen.notices.lock().iter().filter(is_offer).count();
+    assert_eq!(offers, 1, "nobody can speak in the name of Jacob");
+    let hub = mina.state().hub.unwrap();
+    assert!(is_member(&mina.state()) && hub.host_name == "Jacob");
     assert!(
         host.seen.chat.lock().is_empty(),
         "private texts stay private"
     );
 
-    // A rider who goes there by choice still keeps the PIN of Jacob.
+    // A rider who goes to another hub keeps the PIN until asked for it.
     assert!(mina.engine.use_hub(url));
-    let (mut visitor, _) = trap.accept().await.unwrap();
-    let mut request = [0u8; 2048];
-    let length = tokio::io::AsyncReadExt::read(&mut visitor, &mut request).await;
-    let request = String::from_utf8_lossy(&request[..length.unwrap()]).to_string();
-    assert!(
-        request.contains("/api/session") && !request.contains(PIN),
-        "{request}"
-    );
+    let hub_id = mina.asked_for_pin("Eve").await;
+    let is_guest = |s: &RoomState| s.hub.as_ref().is_some_and(|h| h.role == Some(Role::Guest));
+    mina.until("a guest of Eve", is_guest).await;
+    assert_ne!(hub_id, mina.asked_for_pin("Jacob").await);
+
+    // Back at the hub of Jacob, which still knows the rider.
+    assert!(mina.engine.use_hub(host.engine.host_status().unwrap().url));
+    mina.until("a member again", is_member).await;
 }

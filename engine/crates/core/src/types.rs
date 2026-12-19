@@ -131,9 +131,11 @@ pub enum Notice {
     },
     PinNeeded {
         host_name: String,
+        hub_id: String,
     },
     PinWrong {
         host_name: String,
+        hub_id: String,
     },
     /// The hub refuses this rider, for example because of the name.
     HubRefused {

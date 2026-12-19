@@ -34,6 +34,7 @@ type Done = Result<StatusCode, Failure>;
 
 pub fn router(shared: Arc<Shared>) -> Router {
     Router::new()
+        .route("/api/identity", get(identity))
         .route("/api/session", post(open_session))
         .route("/api/state", get(state))
         .route("/api/voice-server", get(voice_server))
@@ -177,6 +178,18 @@ impl IntoResponse for Failure {
         )
             .into_response()
     }
+}
+
+#[derive(Deserialize)]
+struct Challenge {
+    nonce: String,
+}
+
+async fn identity(
+    State(hub): Hub,
+    Query(challenge): Query<Challenge>,
+) -> Result<Json<HubIdentity>, Failure> {
+    Ok(Json(hub.identity(&challenge.nonce)?))
 }
 
 async fn open_session(

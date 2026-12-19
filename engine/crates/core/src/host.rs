@@ -15,6 +15,7 @@ use wifivc_common::model::{
     BUS_MUSIC, BUS_VOICE, ChatSource, LibraryPage, MUSIC_RATE, ServerEvent, Track, VOICE_RATE,
     VoiceServer,
 };
+use wifivc_common::proof::Signer;
 use wifivc_common::text::escape_html;
 use wifivc_dj::{Dj, DjOutput, DjSettings, DjSnapshot, FoundFile, Library, SongError, TrackOpener};
 use wifivc_hub::{Backend, Hub, HubConfig, HubSettings, Shared, marker};
@@ -79,10 +80,12 @@ impl Host {
         );
         let dj = Arc::new(dj.map_err(|e| failed(e.to_string()))?);
         let backend = Arc::new(HubBackend(Arc::downgrade(core)));
+        let signer = Signer::new(&core.identity.private_key_der);
         let config = HubConfig {
             bind,
             folder,
             host_name: settings.name.clone(),
+            signer: signer.ok_or_else(|| failed("this phone has no key".into()))?,
             voice: voice_server(&settings),
             short_url: settings.short_url.clone(),
             app_file: settings.app_file.clone().map(PathBuf::from),
@@ -121,6 +124,10 @@ impl Host {
 
     pub fn url(&self) -> &str {
         self.hub.url()
+    }
+
+    pub fn pin(&self) -> String {
+        self.settings.lock().pin.clone()
     }
 
     pub fn dj(&self) -> &Dj {

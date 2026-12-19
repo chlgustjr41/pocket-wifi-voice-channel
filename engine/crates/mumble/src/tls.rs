@@ -19,7 +19,8 @@ pub struct Identity {
 
 impl Identity {
     pub fn generate() -> Result<Self, rcgen::Error> {
-        let key = rcgen::KeyPair::generate()?;
+        // The hub signs with the same key, see `wifivc_common::proof`.
+        let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)?;
         let mut params = rcgen::CertificateParams::default();
         params
             .distinguished_name

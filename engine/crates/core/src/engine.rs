@@ -108,6 +108,7 @@ impl Engine {
 
     pub fn connect(&self, profile: ServerProfile) {
         self.session.lock().take();
+        self.core.leave_hub();
         *self.core.profile.lock() = Some(profile.clone());
         *self.core.fingerprint.lock() = None;
         let session = Session::start(&self.core, profile);
@@ -123,7 +124,7 @@ impl Engine {
             if let Some(hub) = core.rider() {
                 hub.goodbye().await;
             }
-            core.set_rider(None);
+            core.leave_hub();
             tokio::time::sleep(FLUSH).await;
         });
         let _ = goodbye.await;
@@ -250,17 +251,11 @@ impl Engine {
 
     // The hub, on this phone or on another one.
 
-    /// Remembers the PIN for the hub of one host. Nobody else gets to see it.
-    pub fn set_pin(&self, host_name: String, pin: Option<String>) {
-        let old = match pin.clone() {
-            Some(pin) => self.core.pins.lock().insert(host_name.clone(), pin),
-            None => self.core.pins.lock().remove(&host_name),
-        };
-        if let Some(hub) = self.core.rider()
-            && hub.host_name == host_name
-            && old != pin
-        {
-            hub.retry_with_new_pin();
+    /// Remembers the PIN for one hub. No other hub gets to see it.
+    pub fn set_pin(&self, hub_id: String, pin: Option<String>) {
+        self.core.pins.set(&hub_id, pin);
+        if let Some(hub) = self.core.rider() {
+            hub.new_pin(&hub_id);
         }
     }
 
@@ -270,7 +265,7 @@ impl Engine {
         let Some(url) = marker::local_url(&url) else {
             return false;
         };
-        self.core.use_hub(self.core.name_hub(url));
+        self.core.use_hub(self.core.name_hub(url), None);
         true
     }
 
@@ -362,6 +357,8 @@ impl Engine {
     pub async fn stop_host(&self, moved_to: Option<String>) {
         let Some(host) = self.core.host() else { return };
         let target = moved_to.and_then(|url| marker::local_url(&url));
+        // The group keeps its PIN, so this phone can join like the others.
+        let pin = host.pin();
         let core = self.core.clone();
         let stopping = core.runtime.clone().spawn(async move {
             if let Some(url) = &target {
@@ -372,7 +369,7 @@ impl Engine {
             // The DJ thread needs a moment to end, so do not block the runtime.
             let _ = tokio::task::spawn_blocking(move || drop((old, host))).await;
             if let Some(url) = target {
-                core.use_hub(core.name_hub(url));
+                core.use_hub(core.name_hub(url), Some(pin));
             }
         });
         let _ = stopping.await;

@@ -20,6 +20,7 @@ use wifivc_mumble::{Identity, TextTarget};
 
 use crate::host::{Host, Stage};
 use crate::names;
+use crate::pins::Pins;
 use crate::rider::RiderHub;
 use crate::riders::Riders;
 use crate::signal::SignalWatch;
@@ -40,9 +41,7 @@ pub(crate) struct Core {
     pub signal: Mutex<SignalWatch>,
     /// Battery and signal of this phone.
     pub telemetry: Mutex<Option<Telemetry>>,
-    /// The PINs that the rider has typed, by the name of the host. A hub gets
-    /// only the PIN of its own host.
-    pub pins: Mutex<HashMap<String, String>>,
+    pub pins: Pins,
     /// The voice server of this connection, and my name there.
     pub profile: Mutex<Option<ServerProfile>>,
     pub fingerprint: Mutex<Option<String>>,
@@ -64,6 +63,7 @@ impl Core {
         folder: PathBuf,
         identity: Identity,
     ) -> Arc<Self> {
+        let pins = Pins::load(folder.join("pins.json"));
         let core = Arc::new(Self {
             runtime: runtime.clone(),
             listener,
@@ -73,7 +73,7 @@ impl Core {
             riders: Mutex::default(),
             signal: Mutex::new(SignalWatch::new()),
             telemetry: Mutex::default(),
-            pins: Mutex::default(),
+            pins,
             offers: Mutex::default(),
             profile: Mutex::default(),
             fingerprint: Mutex::default(),
@@ -94,7 +94,10 @@ impl Core {
     }
 
     pub fn notify(&self, notice: Notice) {
-        tracing::info!("{notice:?}");
+        match &notice {
+            Notice::PrivateText { .. } => tracing::info!("a private text"),
+            notice => tracing::info!("{notice:?}"),
+        }
         self.listener.on_notice(notice);
         self.changed();
     }
@@ -362,42 +365,44 @@ impl Core {
 
     // The hub of another phone.
 
-    /// Anybody can announce a hub. So this takes one only while there is no
-    /// other, and leaves the rest to the rider.
+    /// Anybody can announce a hub. So this takes one only while there is none,
+    /// and leaves the rest to the rider. An offer also gets its chance when the
+    /// current hub stays away.
     pub fn hub_announced(self: &Arc<Self>, marker: HubMarker) {
-        let mine = self.host().map(|h| h.url().to_string());
-        let current = mine.or_else(|| {
-            let rider = self.rider()?;
-            rider.state().map(|_| rider.url.clone())
-        });
-        match current {
-            None => self.use_hub(marker),
-            Some(url) if url == marker.url => {}
-            Some(_) => {
-                let HubMarker { url, host } = marker.clone();
-                let mut offers = self.offers.lock();
-                offers.retain(|o| o.host != host);
-                offers.push(marker);
-                drop(offers);
-                self.notify(Notice::OtherHost {
-                    host_name: host,
-                    url,
-                });
-            }
+        let rider = self.rider();
+        let (url, connected) = match (self.host(), &rider) {
+            (Some(host), _) => (host.url().to_string(), true),
+            (None, Some(rider)) => (rider.url.clone(), rider.state().is_some()),
+            (None, None) => return self.use_hub(marker, None),
+        };
+        if url == marker.url {
+            return;
+        }
+        {
+            let mut offers = self.offers.lock();
+            offers.retain(|o| o.host != marker.host);
+            offers.push(marker.clone());
+        }
+        if connected {
+            self.notify(Notice::OtherHost {
+                host_name: marker.host,
+                url: marker.url,
+            });
         }
     }
 
-    pub fn use_hub(self: &Arc<Self>, marker: HubMarker) {
+    /// `pin` comes from a hub that this phone trusts and that sent it here.
+    pub fn use_hub(self: &Arc<Self>, marker: HubMarker, pin: Option<String>) {
         if self.host().is_some() || self.rider().is_some_and(|r| r.url == marker.url) {
             return;
         }
         self.notify(Notice::HubFound {
             host_name: marker.host.clone(),
         });
-        self.set_rider(Some(RiderHub::start(self, marker)));
+        self.set_rider(Some(RiderHub::start(self, marker, pin)));
     }
 
-    /// Finds the name that belongs to an address.
+    /// Finds the name that belongs to an address, only to show it.
     pub fn name_hub(&self, url: String) -> HubMarker {
         let offers = self.offers.lock();
         let known = offers.iter().find(|o| o.url == url).cloned();
@@ -407,16 +412,10 @@ impl Core {
         })
     }
 
-    /// My hub sends me to another one, so that one may have the same PIN.
-    pub fn hub_moved(self: &Arc<Self>, from: &str, url: String) {
-        let marker = self.name_hub(url);
-        {
-            let mut pins = self.pins.lock();
-            if let Some(pin) = pins.get(from).cloned() {
-                pins.entry(marker.host.clone()).or_insert(pin);
-            }
-        }
-        self.use_hub(marker);
+    /// Forgets everything about hubs, for another voice server.
+    pub fn leave_hub(&self) {
+        self.set_rider(None);
+        self.offers.lock().clear();
     }
 
     /// Takes another hub when the current one stays away.

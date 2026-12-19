@@ -53,6 +53,9 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
+/* Korean lines break between words, not inside them. */
+:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
+
 h1, h2, h3, p, ol, ul, dl { margin: 0; }
 h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.01em; }
 h2 { font-size: 1.15rem; line-height: 1.3; }

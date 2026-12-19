@@ -13,6 +13,7 @@ use bytes::{BufMut, Bytes, BytesMut};
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
 use wifivc_common::model::*;
+use wifivc_common::proof::Signer;
 use wifivc_common::text::{MAX_CHAT_CHARS, clean, clean_name};
 use wifivc_dj::{Dj, DjError, DjSnapshot, Library};
 
@@ -67,6 +68,7 @@ struct Inner {
 pub struct Shared {
     pub(crate) url: String,
     pub(crate) host_name: String,
+    signer: Signer,
     pub(crate) app_file: Option<PathBuf>,
     pub(crate) uploads: PathBuf,
     pub(crate) storage: Storage,
@@ -92,6 +94,7 @@ impl Shared {
         Ok(Arc::new(Self {
             url,
             host_name: config.host_name,
+            signer: config.signer,
             app_file: config.app_file.filter(|f| f.is_file()),
             storage: Storage::measure(&uploads)?,
             uploads,
@@ -358,6 +361,14 @@ impl Shared {
         }
     }
 
+    pub(crate) fn identity(&self, nonce: &str) -> Result<HubIdentity, Failure> {
+        if nonce.len() > 64 {
+            return Err(Failure(ErrorCode::BadRequest));
+        }
+        let identity = self.signer.prove(&self.url, nonce);
+        identity.ok_or(Failure(ErrorCode::Internal))
+    }
+
     pub fn voice_server(&self) -> VoiceServer {
         self.inner.lock().voice_server.clone()
     }
@@ -529,7 +540,7 @@ impl Shared {
         self.refresh_members();
         if let Some(name) = started {
             let text = format!("{name} started listening");
-            self.add_chat("WiFiVC", &text, ChatSource::System);
+            self.add_chat(&name, &text, ChatSource::System);
             self.backend.relay_chat(ChatSource::System, "WiFiVC", &text);
         }
         Ok(())

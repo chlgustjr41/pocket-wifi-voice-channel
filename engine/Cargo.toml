@@ -17,6 +17,7 @@ opus = "0.4"
 parking_lot = "0.12"
 prost = "0.14"
 rand = "0.9"
+ring = "0.17"
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 russh = { version = "0.66", default-features = false, features = ["ring"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

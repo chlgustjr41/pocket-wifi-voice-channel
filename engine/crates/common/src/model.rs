@@ -129,7 +129,8 @@ pub struct Player {
 pub enum ChatSource {
     Voice,
     Web,
-    /// Written by the hub itself, for example "Mina started listening".
+    /// `from` started listening in a browser. Screens show this in their own
+    /// language, the text is for plain Mumble apps.
     System,
 }
 
@@ -265,6 +266,14 @@ pub struct PlayerCommand {
     /// For `mode`.
     pub shuffle: Option<bool>,
     pub repeat: Option<Repeat>,
+}
+
+/// The public key of the host phone and its signature. See `proof`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HubIdentity {
+    pub key: String,
+    pub proof: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
