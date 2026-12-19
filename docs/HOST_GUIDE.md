@@ -47,7 +47,7 @@ Carry the router high and outside the bag if you can. Your body and other people
 | Play, pause, next | The Ride screen, the notification, or **Menu**, **Music** |
 | Choose songs | **Add songs** |
 | Change the order | **Up** and **Down** next to a song |
-| Music from another app | **Play another app**. Android asks every time. Some apps do not allow it. |
+| Music from another app | **Play another app**. Android asks for the microphone the first time, and for a recording every time. Choose the app or the whole screen. Some apps do not allow it, and then nobody hears them. |
 | Quieter music while somebody talks | **Host**, **Host settings** |
 
 Riders with the PIN can add songs, upload songs and vote to skip. A song is skipped when enough riders vote.
@@ -61,7 +61,7 @@ Riders with the PIN can add songs, upload songs and vote to skip. A song is skip
 
 ## 6. Another host
 
-If another phone becomes the host, your app asks you. **Hand over** stops your music and sends the group to that
+If another phone becomes the host, your app asks you. **Hand over to …** stops your music and sends the group to that
 phone. It also gives that phone's page your PIN, so do it only with somebody you know.
 
 ## 7. The join prompt
@@ -75,6 +75,8 @@ Under **Router**, **Join prompt**:
 | Off | Nothing opens. Riders open `slope.lan` by themselves. |
 
 The prompt turns itself off while the router has internet.
+
+**Full admin page** opens the router's own page inside the app, for everything that WiFiVC does not show.
 
 ## 8. When something does not work
 

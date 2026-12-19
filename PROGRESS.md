@@ -11,8 +11,9 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 | Hub server (Rust) | done, tested |
 | Web page (TypeScript) | done, tested in Chromium only |
 | Router scripts and router control (Rust, shell) | done, tested on a stand-in, not on the real router |
-| Android app | in work |
-| Guides, release build | open |
+| Android app (Kotlin) | done, tested on the emulator, not on a real phone |
+| Guides | done, the Korean needs a check by Jacob |
+| Release build | builds and runs; the signature needs Jacob's keystore |
 | Tests with the real phone, iPhones, earwear and router | open, needs Jacob |
 
 ## Decisions
@@ -22,6 +23,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-19: Jacob approved: Rust, Android SDK 36 and its command-line tools, Docker, and port 64738 in the Windows firewall.
 - 2026-12-19: The landing page shows how to install and connect first. The voice password shows only after the PIN.
 - The app is built with SDK 36, because SDK 37 is not installed.
+- The release is for 64-bit ARM phones only. That keeps the download at 12.8 MB.
 
 ## Hardware
 
@@ -46,20 +48,49 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 4. **dnsmasq** differs between router versions. 2.86 needs `address=/*/`, others know `#`. The scripts write both.
 5. **GL.iNet firmware 3.x** is based on OpenWrt 19.07. Its SSH server only has an RSA key. Sign-in to that version works.
 6. **PC network.** The network profile is Public and a VPN adapter is active. Both can stop a phone from reaching a test server on the PC.
+7. **Wi-Fi with the screen off.** Since Android 14 there is only the low-latency Wi-Fi lock, and it works only while the screen is on. The voice delay with the screen off must be measured on the S24 Ultra.
 
 ## Test results
 
 All voices, songs and settings in these tests are generated test data.
 
+### Automated tests
+
 | Test | Result |
 |---|---|
-| Rust unit tests | all pass |
-| Live voice tests against uMurmur (6) and the room tests (8) | pass |
-| Stress: 300 connects, 4 at a time | pass |
+| Rust unit tests | 99 pass |
+| Live voice tests (6) and room tests (8) against the test servers | pass |
+| Live router tests on the stand-in (6) | pass |
+| App tests (344) and Android lint | pass |
 | Web page tests (65) | pass; page is 91.4 KB compressed |
-| Web page by eye in Chromium: start, sign-in page, PIN, riders, music, reorder, remove, upload; Korean at phone size | pass |
 | Contrast in both themes | 7:1 or better |
-| Router stand-in (5 live tests, 158 s) | pass, see below |
+
+### Voice and music tests of the spec
+
+| Test | Where | Result |
+|---|---|---|
+| A-1 tone arrives | engine to engine | first sound after 50 to 70 ms. Not measured through the phone's speaker path |
+| A-2 phone talks | emulator | 201 packets in 4 s, none lost, screen on and off |
+| A-3 60 s sweep | engine | 60 s, no gap, level steady |
+| A-4 ducking | engine | music at 25% after 200 ms, back after 1 s |
+| A-5 end marker | engine | 14 ms |
+| A-6 low server limit | engine | quality goes down to 28.4 kbit/s, no gap |
+| A-7 server restart | engine and emulator | all back after 0.14 s (engine), 3.2 s (app), 2.7 s with a Wi-Fi break |
+| A-8, A-9 marker and chat | engine | pass |
+| A-10 30 minutes | emulator, release build | running |
+| A-11 capture | emulator | melody complete, no holes. Voices and spoken notes of the app are not in it |
+| A-12 weak link | hub on the PC | see below |
+
+A-12, a web listener with music (the stream needs about 510 kbit/s):
+
+| Link | Longest stall | Behind |
+|---|---|---|
+| 1000 kbit/s | 0.05 s | 0 s |
+| 450 kbit/s | 0.05 s | up to 3.8 s |
+| 300 kbit/s | 0.09 s | up to 4.7 s, then it jumps to the newest sound |
+| 1000 kbit/s with a break of 3 s | 3.0 s (the break) | 0 s after the break |
+
+### Router
 
 The **router stand-in** is OpenWrt 22.03.7 in Docker (`tools/test-router`). It has no real Wi-Fi radio.
 
@@ -72,13 +103,56 @@ The **router stand-in** is OpenWrt 22.03.7 in Docker (`tools/test-router`). It h
 | R-7, R-8, R-9 | parts that need no phone: join prompt and its modes, first setup run twice: pass |
 | R-5, R-6, R-10 | need real phones |
 
-## Open tasks
+### Targets of section 11
 
-- [ ] Finish and review the app screens, merge the router screen
-- [ ] Emulator tests: A-1, A-2, A-10 (30 minutes), A-11, A-12, lock, notification, Korean, Night
-- [ ] Security and code review of the app
-- [ ] User guide (English, Korean), host guide
-- [ ] Release build
+| Target | Measured | Where |
+|---|---|---|
+| Voice delay under 250 ms | 50 to 70 ms without the phone's sound path | PC |
+| Talking again within 5 s | 0.4 s after a Wi-Fi break, 3.2 s after a server restart | emulator |
+| Cold start under 2 s | 1.4 s | emulator, release build |
+| Host load under 35% of a big core | open | needs the phone |
+| Battery | open | needs the phone |
+
+## Build and release
+
+- Build the app: `cd android`, then `./gradlew assembleDebug`. It needs Rust, Node, the Android SDK 36 and the NDK.
+- Release: Jacob makes a keystore and the file `android/keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Then `./gradlew assembleRelease`. Both files stay out of Git.
+- Try a release on the emulator: `./gradlew assembleRelease -Pabis=x86_64`.
+
+## Tests for Jacob
+
+Write "ok" or what went wrong in the last column.
+
+### At home, without the router
+
+Prepare: start `tools/test-server` on the PC, turn the VPN of the PC off, and put the phone on the same Wi-Fi.
+In the app choose the server **Home test** and type the address of the PC.
+
+| Test | Do this | It is right when | Result |
+|---|---|---|---|
+| M-1 Talk both ways | Touch **Join** on the phone and in a second app (emulator or desktop Mumble). Talk on one, then on the other. | Both hear each other clearly. The name of the talker lights up. | |
+| M-2 Pocket | Join, turn the screen off, put the phone in a pocket for 10 minutes. Let the other side talk every minute. Answer with the talk key. | Every sentence is heard, in both directions. Say if the voice comes later than with the screen on. | |
+| M-3 Earwear | **Menu**, **Sound**: try **Earwear**, **Phone mic, good sound** and **Automatic**. In each one talk, listen, play music, use the talk key and the button of the earwear. | Each does what its text says. You hear the alert sounds. | |
+| M-6 Music | **Menu**, **Host**, **Become the host**, **Add a folder**. Play, pause, next, change the order. Let somebody talk during a song. | The music gets quieter while somebody talks and then comes back. No gaps. | |
+| M-7 Web page | Open the page on the PC and on a second phone. Type the PIN. Chat, add a song, upload a song, touch **Listen**. | Both see the riders and who is talking. Chat arrives in the app and on the page. | |
+| M-9 Korean | Change the language to Korean. Read every screen of the app, the web page and `docs/USER_GUIDE.ko.md`. | Every text sounds natural. Write down each one that does not. | |
+| M-10 Plain Mumble | Join with Mumble on a PC, and with Mumble on an iPhone. | It hears voices and music, and sees the link to the page in the chat. It can mute the DJ. | |
+| M-11 Another music app | **Menu**, **Music**, **Play another app**. Play a song in that app. | The others hear the song. They do not hear their own voices again. | |
+| M-12 Battery | Charge to 100%. 1 hour as host with music, then 1 hour as rider. Screen off. | Host: less than 15% in the hour. Rider: less than 8%. | |
+
+### Outside, with the router
+
+| Test | Do this | It is right when | Result |
+|---|---|---|---|
+| M-13 Full run | Set up the router with `docs/HOST_GUIDE.md`, step by step. Then ride with everybody for 30 minutes. | Everybody can talk and hears the music. Nothing in the guide is wrong or missing. | |
+| M-4 Gloves | With ski gloves, also with a wet screen: talk, **Silence**, **Hear again**, **Lock**, unlock, next song, volume. | Every button works at the first try. Snow on the screen presses nothing while it is locked. | |
+| M-5 Bright light | Use the Snow theme in the sun. | You can read names and buttons without shade. | |
+| M-8 Range | Walk away until the connection is lost. Come back. | The app warns before the loss, and joins again by itself within 5 seconds when the Wi-Fi is back. | |
+| R-5 Join prompt, Android | Join the Wi-Fi with a phone that never saw it. | "Sign in" appears. One tap shows the group's page. | |
+| R-6 Join prompt, iPhone | The same with an iPhone, with **Show once** and with **Show at every join**. | The page opens by itself. After **Continue** Mumble connects. Write down if mobile data still works. | |
+| R-10 App from the page | On another Android phone open `slope.lan`, type the PIN, touch **Download the Android app**. | The app downloads, installs and joins. | |
+
+R-1 to R-4 and R-7 to R-9 run again on the real router when it is here. Before the first change the app saves the old settings.
 
 ## Needs Jacob
 
@@ -88,5 +162,7 @@ The **router stand-in** is OpenWrt 22.03.7 in Docker (`tools/test-router`). It h
 4. The S24 Ultra for the M-tests.
 5. Keystore for the release build. Jacob makes it himself.
 6. Check of the Korean texts.
-7. Default of the join prompt: at every join, once, or off.
+7. Default of the join prompt: at every join, once, or off. The first setup now uses "once".
 8. May a fixed uMurmur build be installed if the crash shows on the real router?
+9. Wording of the license note next to the app download. Now: "Free software under GPL v3. Ask the host for the source code."
+10. May the setup install the small router packages `uhttpd`, `px5g-mbedtls` and `iwinfo` if they are missing?

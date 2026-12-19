@@ -30,6 +30,8 @@ Keep the page in Safari to see who is online, to chat and to choose songs. You t
 
 ## Android
 
+You need Android 8 or newer, on a phone with a 64-bit ARM processor. Almost every phone since 2018 has one.
+
 1. Join the group's Wi-Fi. Tap **Continue** on the page that opens.
 2. Open your browser, go to `slope.lan`, and type your name and the group PIN.
 3. Tap **Download the Android app**. If the button is missing, the host has turned it off.
@@ -80,6 +82,7 @@ leave the Wi-Fi.
 |---|---|
 | `slope.lan` does not open | Type `http://slope.lan` with `http://` in front. Turn off VPN and "Private Relay" for this Wi-Fi. |
 | The page says that no host is online | The host has to start the host mode. You can still talk. |
+| Android says that the app was not installed | The phone is too old for it. Use Mumla and the web page. |
 | Wrong PIN | Ask the host. After 5 wrong tries, wait a minute. |
 | Name already in use | Wait 15 seconds, or choose another name. |
 | No sound in the browser on an iPhone | Turn off the silent switch. |
