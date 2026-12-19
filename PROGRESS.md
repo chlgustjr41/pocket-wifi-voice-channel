@@ -9,7 +9,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 | Voice engine (Rust) | done, tested against uMurmur and the big Mumble server |
 | DJ music engine (Rust) | done, tested |
 | Hub server (Rust) | done, tested |
-| Web page (TypeScript) | done, tested in Chromium only |
+| Web page (TypeScript) | done, tested in Chromium. Edge and Firefox show it. Safari is open |
 | Router scripts and router control (Rust, shell) | done, tested on a stand-in, not on the real router |
 | Android app (Kotlin) | done, tested on the emulator, not on a real phone |
 | Guides | done, the Korean needs a check by Jacob |
@@ -23,7 +23,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-19: Jacob approved: Rust, Android SDK 36 and its command-line tools, Docker, and port 64738 in the Windows firewall.
 - 2026-12-19: The landing page shows how to install and connect first. The voice password shows only after the PIN.
 - The app is built with SDK 36, because SDK 37 is not installed.
-- The release is for 64-bit ARM phones only. That keeps the download at 12.8 MB.
+- The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
 ## Hardware
 
@@ -49,6 +49,8 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 5. **GL.iNet firmware 3.x** is based on OpenWrt 19.07. Its SSH server only has an RSA key. Sign-in to that version works.
 6. **PC network.** The network profile is Public and a VPN adapter is active. Both can stop a phone from reaching a test server on the PC.
 7. **Wi-Fi with the screen off.** Since Android 14 there is only the low-latency Wi-Fi lock, and it works only while the screen is on. The voice delay with the screen off must be measured on the S24 Ultra.
+8. **Short UDP outages.** The first 30-minute test had one hole of 6.9 s. UDP had stopped for a moment, and the engine needed 8 s to notice. The cause of the outage is not known (emulator or Docker). Now the engine asks twice a second and changes to TCP after 8 missing answers in a row. That takes about 1.4 s. A weak link that only loses single packets stays on UDP.
+9. **A stopped host.** Open browsers kept the old hub and its music alive. Now they are let go and find the new hub by themselves.
 
 ## Test results
 
@@ -58,10 +60,10 @@ All voices, songs and settings in these tests are generated test data.
 
 | Test | Result |
 |---|---|
-| Rust unit tests | 99 pass |
-| Live voice tests (6) and room tests (8) against the test servers | pass |
+| Rust unit tests | 101 pass |
+| Live voice tests (9) and room tests (9) against the test servers | pass |
 | Live router tests on the stand-in (6) | pass |
-| App tests (344) and Android lint | pass |
+| App tests (347) and Android lint | pass |
 | Web page tests (65) | pass; page is 91.4 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
@@ -77,9 +79,11 @@ All voices, songs and settings in these tests are generated test data.
 | A-6 low server limit | engine | quality goes down to 28.4 kbit/s, no gap |
 | A-7 server restart | engine and emulator | all back after 0.14 s (engine), 3.2 s (app), 2.7 s with a Wi-Fi break |
 | A-8, A-9 marker and chat | engine | pass |
-| A-10 30 minutes | emulator, release build | running |
+| A-10 30 minutes, voice, music, 2 web listeners | emulator, release build, screen off | pass, run on the final version: no hole, 0 of 117,774 packets lost at a rider and 8 of 115,966 at the host, memory 50 MB and flat, 24% of one core |
 | A-11 capture | emulator | melody complete, no holes. Voices and spoken notes of the app are not in it |
 | A-12 weak link | hub on the PC | see below |
+| UDP dies while somebody talks | engine, both servers | at most 1.5 s missing, then voice goes on over TCP |
+| Voice server loses packets | engine, 40 s of talk each | 10% lost: 0.1 s silent in total. 25%: 0.4 s. 40%: 2.5 s, longest hole 0.2 s |
 
 A-12, a web listener with music (the stream needs about 510 kbit/s):
 
@@ -89,6 +93,17 @@ A-12, a web listener with music (the stream needs about 510 kbit/s):
 | 450 kbit/s | 0.05 s | up to 3.8 s |
 | 300 kbit/s | 0.09 s | up to 4.7 s, then it jumps to the newest sound |
 | 1000 kbit/s with a break of 3 s | 3.0 s (the break) | 0 s after the break |
+
+More checks on the emulator with the release build:
+
+| Check | Result |
+|---|---|
+| Wi-Fi off for 10 s with mobile data on | the app waits for the Wi-Fi. It never uses mobile data |
+| Hold to talk, touch to talk | pass, packets counted |
+| Just talk | a quiet room sends nothing (emulator). Speech opens the mic and the first word is whole (engine) |
+| Buttons in the notification | pause, play, next song, mic off and on work |
+| Download of the app from the page | needs the PIN; the file is the same as the installed one |
+| Host stops and starts while a browser listens | the sound comes back by itself |
 
 ### Router
 
@@ -113,6 +128,64 @@ The **router stand-in** is OpenWrt 22.03.7 in Docker (`tools/test-router`). It h
 | Host load under 35% of a big core | open | needs the phone |
 | Battery | open | needs the phone |
 
+## Definition of done (section 15)
+
+A box is checked when the whole line is proven. "Engine" means the live tests of `engine/crates/core` and `engine/crates/testbot`.
+
+**Voice**
+- [x] Connects to uMurmur and to the big Mumble server; remembers the certificate. Engine: `voice_arrives_complete_over_udp_and_tcp`, `a_changed_certificate_is_refused`.
+- [ ] Three talk modes; talk key and earwear button. The modes and the key work (emulator, engine). Open: the button of the real earwear (M-3).
+- [ ] Three audio modes with the real earwear. Open: M-3.
+- [ ] All traffic stays on Wi-Fi with mobile data on. Works on the emulator. Open: the real phone (M-8).
+- [ ] Voice survives screen off and 30 minutes. A-10 passes on the emulator. Open: the real phone (M-2).
+- [x] Auto reconnect within 5 s. A-7; 0.4 s after a Wi-Fi break on the emulator.
+
+**Music**
+- [x] The DJ plays local files; a plain Mumble client hears it. A-3, A-10. The client is our test bot, which speaks the plain Mumble protocol.
+- [x] Queue, shuffle, repeat, seek, volume, notification controls. `queue.rs` and `player.rs` tests; notification on the emulator.
+- [x] Ducking meets A-4.
+- [x] Capture from another app, without the app's own sound. A-11 on the emulator. Real music apps: M-11.
+- [x] Votes, requests and uploads with the limits of section 10. Hub: `uploads_are_checked_and_can_be_queued`, `one_device_is_one_person_with_one_vote`, `many_uploads_share_one_limit`.
+- [x] Per-rider music off and music volume. `a rider with a DJ switches music for their own ears`, `volume_and_mute_change_only_the_speaker`.
+
+**Hub and web page**
+- [x] The hub starts with host mode; riders find it without typing. Engine: `phones_talk_and_know_each_other`.
+- [x] Members with live talking, chat both ways, music control, upload, listen with two volumes. Web tests; tried in a real browser.
+- [ ] Offline in Chrome, Safari, Firefox and Edge from a plain address. The built-in Chromium browser, Edge and Firefox open the page. Sound was tried in Chromium only. Open: Safari (R-6).
+- [x] Roles and PIN on every route. Hub: `every_route_checks_the_role`, `pins_names_and_bad_input`.
+- [x] Web listeners are visible to everyone. Hub: `listening_is_limited_and_announced`.
+
+**Glove UI**
+- [ ] Every ride control meets section 9.1. Size tests pass (`RideScreenTest`, `ControlsTest`). Open: real gloves (M-4).
+- [ ] Pocket lock, over the lock screen, Snow and Night. Works on the emulator. Open: M-4, M-5.
+- [ ] Sound and vibration on every ride action. Built in. The emulator cannot vibrate. Open: M-3, M-4.
+
+**Range warning**
+- [ ] Own signal states with tone, speech and vibration. The states are tested (`signal.rs`). Open: a real walk (M-8).
+- [x] Left, back and may-be-out-of-range notes; no false note on a planned leave. Engine: `leaving_vanishing_and_being_removed`, `leaving_on_purpose_is_quiet`.
+
+**Languages**
+- [ ] English and Korean everywhere. Complete (`bothLanguagesHaveTheSameNames`, `i18n.test.ts`). Open: Jacob's check of the Korean (M-9).
+
+**Join prompt and router**
+- [ ] The sign-in prompt opens on a new phone. Open: R-5, R-6.
+- [ ] `http://slope.lan/` reaches the hub; a static page shows without a host. Works on the stand-in. Open: the real router.
+- [ ] Three prompt modes. They work on the stand-in. Open: Jacob chooses the default.
+- [ ] The prompt switches off with an uplink; the admin page keeps working. Works on the stand-in. Open: the real router.
+- [ ] Wi-Fi name, password, channel and power with safe apply. R-3 on the stand-in. Open: the real router.
+- [ ] Devices, voice server, backup, restore, reboot, full admin page. Work on the stand-in. Open: the real router.
+- [ ] First-time setup of a factory-state router. R-9 on the stand-in. Open: the real router.
+- [ ] "Get the Android app" from the hub. The download is correct. Open: installing on a second phone (R-10).
+
+**Quality**
+- [ ] All tests pass. The automated ones and the A-tests do, except the delay through a real phone (A-1). Open: the M-tests and R-tests.
+- [ ] Targets of section 11. Open: load, battery and delay on the real phone.
+- [x] Security review done; no high finding open. `docs/SECURITY.md`.
+- [x] No mock data, no fake parts, no TODO, no dead code in the release build. Parts named `Fake…` are only in tests.
+- [x] GPL v3 license in place (`LICENSE`). Humla is not used, so there are no patches.
+- [ ] Signed release APK, user guide (en, ko), host guide. The guides are done. Open: Jacob's keystore.
+- [ ] `PROGRESS.md` is final; temporary files removed with Jacob's OK. Open until the tests above are done.
+
 ## Build and release
 
 - Build the app: `cd android`, then `./gradlew assembleDebug`. It needs Rust, Node, the Android SDK 36 and the NDK.
@@ -125,7 +198,11 @@ Write "ok" or what went wrong in the last column.
 
 ### At home, without the router
 
-Prepare: start `tools/test-server` on the PC, turn the VPN of the PC off, and put the phone on the same Wi-Fi.
+Prepare:
+1. PC: start Docker, then `docker compose -f tools/test-server/compose.yaml up -d`. Turn the VPN of the PC off.
+2. Phone: switch on USB debugging, connect the cable, then run `./gradlew installDebug` in the folder `android`.
+3. Phone: use the same Wi-Fi as the PC.
+
 In the app choose the server **Home test** and type the address of the PC.
 
 | Test | Do this | It is right when | Result |
