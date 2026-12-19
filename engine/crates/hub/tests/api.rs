@@ -515,6 +515,13 @@ async fn listening_is_limited_and_announced() {
         [("WiFiVC".into(), "Sora started listening".into())]
     );
 
+    // A second window of the same person counts too.
+    let mut window = s.connect(&a).await;
+    window.send(listen.clone()).await.unwrap();
+    let refused = event(&mut window, "listenRefused").await;
+    assert_eq!(refused["code"], "rateLimited");
+    window.close(None).await.unwrap();
+
     let mut second = s.connect(&b).await;
     second.send(listen.clone()).await.unwrap();
     assert_eq!(
@@ -652,7 +659,10 @@ async fn kicks_and_new_pins_end_sessions() {
         .await;
     assert_eq!(closed_with(&mut socket).await, CLOSE_UNAUTHORIZED);
 
-    let again = s.join("Sora", Some("2468")).await;
+    let (status, answer) = s.try_join("Sora", Some("2468"), 4).await;
+    assert_eq!((status.as_u16(), &answer["code"]), (403, &json!("removed")));
+    let (_, again) = s.try_join("Sora", Some("2468"), 77).await;
+    let again = again["token"].as_str().unwrap().to_string();
     let mut socket = s.connect(&again).await;
     event(&mut socket, "state").await;
     let mut settings = s.hub.shared().settings();

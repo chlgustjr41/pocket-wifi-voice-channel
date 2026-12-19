@@ -1,0 +1,189 @@
+// Mirrors engine/crates/common/src/model.rs by hand. Change both together.
+
+export type Role = 'guest' | 'member' | 'host';
+export type MemberKind = 'app' | 'mumble' | 'dj' | 'web';
+
+export interface Member {
+  id: string;
+  kind: MemberKind;
+  name: string;
+  channelId: number | null;
+  talking: boolean;
+  muted: boolean;
+  deafened: boolean;
+  isHost: boolean;
+  listening: boolean;
+  battery: number | null;
+  signalDbm: number | null;
+  atRisk: boolean;
+}
+
+export interface Channel {
+  id: number;
+  parentId: number | null;
+  name: string;
+}
+
+export interface Track {
+  id: string;
+  title: string;
+  artist: string | null;
+  durationMs: number;
+  uploaded: boolean;
+}
+
+export interface QueueItem {
+  id: number;
+  track: Track;
+  addedBy: string;
+  addedById: string;
+}
+
+export type PlayerStatus = 'idle' | 'playing' | 'paused' | 'capturing';
+export type Repeat = 'off' | 'all' | 'one';
+
+export interface Player {
+  status: PlayerStatus;
+  item: QueueItem | null;
+  positionMs: number;
+  volume: number;
+  shuffle: boolean;
+  repeat: Repeat;
+  skipVotes: number;
+  skipVotesNeeded: number;
+}
+
+export type ChatSource = 'voice' | 'web' | 'system';
+
+export interface ChatMessage {
+  id: number;
+  at: number;
+  from: string;
+  text: string;
+  source: ChatSource;
+}
+
+export interface HubInfo {
+  hostName: string;
+  version: string;
+  url: string;
+  shortUrl: string | null;
+  voiceAddress: string;
+  voicePort: number;
+  online: boolean;
+  appDownload: boolean;
+  maxUploadMb: number;
+}
+
+export interface You {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export interface HubState {
+  hub: HubInfo;
+  you: You;
+  channels: Channel[];
+  members: Member[];
+  player: Player;
+  queue: QueueItem[];
+}
+
+export type ClientKind = 'app' | 'web';
+
+export interface SessionRequest {
+  name: string;
+  pin: string | null;
+  client: ClientKind;
+}
+
+export interface SessionResponse {
+  token: string;
+  you: You;
+}
+
+export interface VoiceServer {
+  address: string;
+  port: number;
+  password: string;
+}
+
+export interface ChatRequest {
+  text: string;
+}
+
+export interface ChatPage {
+  messages: ChatMessage[];
+  hasMore: boolean;
+}
+
+export interface LibraryPage {
+  tracks: Track[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AddToQueue {
+  trackId: string;
+}
+
+export interface MoveInQueue {
+  id: number;
+  to: number;
+}
+
+export interface PlayerCommand {
+  positionMs?: number;
+  volume?: number;
+  shuffle?: boolean;
+  repeat?: Repeat;
+}
+
+export type ErrorCode =
+  | 'badRequest'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'notFound'
+  | 'wrongPin'
+  | 'nameTaken'
+  | 'removed'
+  | 'blocked'
+  | 'rateLimited'
+  | 'tooLarge'
+  | 'notAudio'
+  | 'storageFull'
+  | 'queueFull'
+  | 'offline'
+  | 'internal';
+
+export interface ApiError {
+  code: ErrorCode;
+  message: string;
+}
+
+export type RangeChange = 'left' | 'atRisk' | 'back';
+
+export type ServerEvent =
+  | { type: 'state'; state: HubState }
+  | { type: 'members'; members: Member[] }
+  | { type: 'talk'; talking: string[] }
+  | { type: 'chat'; message: ChatMessage }
+  | { type: 'queue'; queue: QueueItem[] }
+  | { type: 'player'; player: Player }
+  | { type: 'range'; name: string; change: RangeChange }
+  | { type: 'hubMoved'; url: string }
+  | { type: 'listenRefused'; code: ErrorCode }
+  | { type: 'pong' };
+
+export type ClientEvent =
+  | { type: 'hello'; token: string }
+  | { type: 'ping' }
+  | { type: 'listen'; voice: boolean; music: boolean };
+
+export const BUS_VOICE = 1;
+export const BUS_MUSIC = 2;
+export const VOICE_RATE = 16_000;
+export const MUSIC_RATE = 32_000;
+export const CLOSE_UNAUTHORIZED = 4401;

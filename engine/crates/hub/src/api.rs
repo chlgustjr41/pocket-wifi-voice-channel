@@ -146,6 +146,7 @@ impl IntoResponse for Failure {
             NotFound => (StatusCode::NOT_FOUND, "There is no such thing."),
             WrongPin => (StatusCode::FORBIDDEN, "The PIN is wrong."),
             NameTaken => (StatusCode::CONFLICT, "Somebody else uses this name."),
+            Removed => (StatusCode::FORBIDDEN, "The host removed you."),
             Blocked => (
                 StatusCode::TOO_MANY_REQUESTS,
                 "Too many wrong PINs. Wait a minute.",

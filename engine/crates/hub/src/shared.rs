@@ -443,7 +443,11 @@ impl Shared {
         if let Some(session) = session {
             self.backend.kick(session);
         }
-        let ended = self.inner.lock().sessions.remove_name(&name);
+        let ended = self
+            .inner
+            .lock()
+            .sessions
+            .remove_name(&name, Instant::now());
         self.end_sessions(ended);
         self.refresh_members();
         Ok(())
@@ -452,15 +456,21 @@ impl Shared {
     // Live connections.
 
     pub(crate) fn attach(&self, token: &str) -> Result<You, Failure> {
+        let unauthorized = Failure(ErrorCode::Unauthorized);
         let you = {
+            let now = Instant::now();
             let mut inner = self.inner.lock();
-            let session = inner
-                .sessions
-                .touch(token, Instant::now())
-                .ok_or(Failure(ErrorCode::Unauthorized))?;
-            session.sockets += 1;
-            session.left = false;
-            session.you.clone()
+            let session = inner.sessions.touch(token, now).ok_or(unauthorized)?;
+            let (you, from) = (session.you.clone(), session.address);
+            // Another person may have taken the name in the meantime.
+            if you.role == Role::Member && inner.sessions.name_is_taken(&you.name, from, now) {
+                return Err(unauthorized);
+            }
+            if let Some(session) = inner.sessions.get(token) {
+                session.sockets += 1;
+                session.left = false;
+            }
+            you
         };
         self.refresh_members();
         Ok(you)
@@ -469,40 +479,38 @@ impl Shared {
     pub(crate) fn detach(&self, token: &str, was_listening: bool) {
         if let Some(session) = self.inner.lock().sessions.get(token) {
             session.sockets = session.sockets.saturating_sub(1);
-            session.listening &= !was_listening;
+            session.listening = session.listening.saturating_sub(u32::from(was_listening));
         }
         self.refresh_members();
     }
 
-    /// Starts or stops listening. Everybody is told when somebody starts.
+    /// Starts or stops the sound for one connection. The caller makes sure that
+    /// `on` really changes. Everybody is told when a person starts.
     pub(crate) fn set_listening(&self, token: &str, on: bool) -> Result<(), Failure> {
+        let now = Instant::now();
         let started = {
             let mut inner = self.inner.lock();
-            let (listeners, limit) = (
-                inner.sessions.listeners(),
-                inner.settings.max_listeners as usize,
-            );
-            let now = Instant::now();
+            let listeners = inner.sessions.listeners();
+            let limit = inner.settings.max_listeners;
             let session = inner.sessions.touch(token, now);
             let session = session.ok_or(Failure(ErrorCode::Unauthorized))?;
-            let from = session.address;
-            if on && session.you.role < Role::Member {
+            if !on {
+                session.listening = session.listening.saturating_sub(1);
+                None
+            } else if session.you.role < Role::Member {
                 return Err(Failure(ErrorCode::Forbidden));
+            } else {
+                let (you, from) = (session.you.clone(), session.address);
+                // Nobody may listen unannounced, so the limit stops the start
+                // itself and not only the message about it.
+                if listeners >= limit || !inner.sessions.may(from, Action::Listen, now) {
+                    return Err(Failure(ErrorCode::RateLimited));
+                }
+                if let Some(session) = inner.sessions.get(token) {
+                    session.listening += 1;
+                }
+                inner.sessions.announce(&you.id, now).then_some(you.name)
             }
-            if on && !session.listening && listeners >= limit {
-                return Err(Failure(ErrorCode::RateLimited));
-            }
-            let started = on && !session.listening;
-            let name = session.you.name.clone();
-            // Nobody may listen unannounced, so the limit stops the start
-            // itself and not only the message about it.
-            if started && !inner.sessions.may(from, Action::Listen, now) {
-                return Err(Failure(ErrorCode::RateLimited));
-            }
-            if let Some(session) = inner.sessions.get(token) {
-                session.listening = on;
-            }
-            started.then_some(name)
         };
         self.refresh_members();
         if let Some(name) = started {

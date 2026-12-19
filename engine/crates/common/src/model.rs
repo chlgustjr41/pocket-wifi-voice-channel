@@ -295,6 +295,8 @@ pub enum ErrorCode {
     WrongPin,
     /// Another person, or the host, uses this name.
     NameTaken,
+    /// The host removed this person a short while ago.
+    Removed,
     /// Too many wrong PINs. Wait a minute.
     Blocked,
     RateLimited,

@@ -1,0 +1,167 @@
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { App } from '../App';
+import { Controller } from '../app/controller';
+import { Store } from '../lib/storage';
+import { FakeHub } from '../test/FakeHub';
+import { testEnv } from '../test/fixtures';
+import type { Env } from '../lib/env';
+
+let hub: FakeHub;
+let controller: Controller;
+
+beforeEach(() => {
+  hub = new FakeHub();
+  hub.install();
+});
+
+afterEach(() => {
+  controller.leave();
+  hub.uninstall();
+});
+
+async function mount(env: Partial<Env> = {}) {
+  controller = new Controller(testEnv(env), new Store(true));
+  render(<App controller={controller} />);
+  await act(() => controller.init());
+}
+
+describe('start screen', () => {
+  it('shows the iPhone steps and the live status', async () => {
+    await mount();
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(await screen.findByText('2 riders online')).toBeInTheDocument();
+    expect(screen.getByText('Voice server online')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open Mumble in the App Store/ })).toHaveAttribute('href', 'https://apps.apple.com/app/mumble/id443472808');
+    expect(screen.getByText(/no internet/)).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Get the voice app', 'Connect', 'Open the channel view',
+    ]);
+  });
+
+  it('skips the install step once the rider has the app', async () => {
+    await mount();
+    await userEvent.click(screen.getByRole('button', { name: 'I have the app' }));
+    expect(screen.getByText('Mumble is installed.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /App Store/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the Android steps with the license note', async () => {
+    await mount({ platform: 'android' });
+    expect(screen.getByText(/GPL v3/)).toBeInTheDocument();
+    expect(screen.getByText(/allow installs from this browser/)).toBeInTheDocument();
+    expect(await screen.findByText(/Enter the PIN in step 2/)).toBeInTheDocument();
+  });
+
+  it('shows the computer steps and switches platform on request', async () => {
+    await mount({ platform: 'desktop' });
+    expect(screen.getByText(/desktop client/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'iPhone' }));
+    expect(screen.getByRole('link', { name: /App Store/ })).toBeInTheDocument();
+  });
+
+  it('validates the name and PIN before sending', async () => {
+    await mount();
+    await userEvent.type(screen.getByLabelText('Rider name'), 'bad!');
+    await userEvent.click(screen.getByRole('button', { name: 'Join' }));
+    expect(screen.getByText('Use only letters, numbers, spaces, - or _.')).toBeInTheDocument();
+    expect(hub.requests.some((r) => r.path === '/api/session')).toBe(false);
+  });
+
+  it('portal mode: Continue goes to the release url, no store link, no APK, no upload', async () => {
+    await mount({ portal: true, platform: 'android' });
+    const link = screen.getByRole('link', { name: 'Continue' });
+    expect(link.getAttribute('href')).toBe(`http://slope.lan/release?back=${encodeURIComponent(window.location.origin)}`);
+    expect(screen.queryByRole('button', { name: /Download the Android app/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'iPhone' }));
+    expect(screen.queryByRole('link', { name: /App Store/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/search for “Mumble”/)).toBeInTheDocument();
+  });
+
+  it('portal mode after release shows the success text instead of Continue', async () => {
+    await mount({ portal: true, released: true });
+    expect(screen.getByText('You are connected')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Continue' })).not.toBeInTheDocument();
+  });
+});
+
+describe('whole app against the fake hub', () => {
+  it('joins with a PIN, shows riders, receives and sends chat, and votes to skip', async () => {
+    hub.nowPlaying();
+    const user = userEvent.setup();
+    await mount();
+
+    await user.type(screen.getByLabelText('Rider name'), 'Mina');
+    await user.type(screen.getByLabelText('Group PIN'), '1234');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+
+    const connect = await screen.findByRole('link', { name: 'Connect in Mumble' });
+    expect(connect).toHaveAttribute('href', 'mumble://Mina:group%20pass@192.168.8.2:64738/');
+    expect(screen.getByText('64738')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Copy: Password/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Open channel view' }));
+    expect(await screen.findByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
+    expect(await screen.findByText('Jun')).toBeInTheDocument();
+    expect(screen.getByText('Talking')).toBeInTheDocument();
+    expect(screen.getByText('Lodge')).toBeInTheDocument();
+    expect(screen.getByText('No one here')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Root/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Chat/ }));
+    expect(await screen.findByText('Lift is open')).toBeInTheDocument();
+
+    await act(async () => {
+      hub.push({ type: 'chat', message: { id: 50, at: Date.now(), from: 'Jun', text: '<b>hi</b> there', source: 'voice' } });
+    });
+    expect(await screen.findByText('<b>hi</b> there')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Message'), 'On my way');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    const own = await screen.findByText('On my way');
+    expect(own.closest('.msg')).toHaveClass('own');
+    expect(hub.requests.find((r) => r.path === '/api/chat' && r.method === 'POST')?.body).toEqual({ text: 'On my way' });
+
+    await act(async () => {
+      hub.push({ type: 'state', state: { ...hub.stateFor({ id: 'w:1', name: 'Mina', role: 'member' }) } });
+    });
+    await user.click(screen.getByRole('button', { name: /^Music/ }));
+    const panel = screen.getAllByText('Powder Day')[0];
+    expect(panel).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Vote to skip/ }));
+    expect(await screen.findByRole('button', { name: /Skip vote sent/ })).toHaveTextContent('1 of 2');
+    expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: /^Music/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('guests see the PIN prompt in chat and music', async () => {
+    const user = userEvent.setup();
+    await mount();
+    await user.click(screen.getByRole('button', { name: 'Just look around' }));
+    await user.click(await screen.findByRole('button', { name: /^Chat/ }));
+    expect(screen.getByRole('heading', { name: 'Enter the PIN' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Music/ }));
+    expect(screen.getByText(/Enter the group PIN to add music/)).toBeInTheDocument();
+  });
+
+  it('shows a banner when the voice server is offline', async () => {
+    hub.state = { ...hub.state, hub: { ...hub.state.hub, online: false } };
+    await mount();
+    expect(await screen.findByText('Voice server offline')).toBeInTheDocument();
+  });
+
+  it('lays out channels, members and the player bar side by side on a wide screen', async () => {
+    (window as unknown as { desktop?: boolean }).desktop = true;
+    hub.nowPlaying();
+    const user = userEvent.setup();
+    await mount();
+    await user.type(screen.getByLabelText('Rider name'), 'Mina');
+    await user.type(screen.getByLabelText('Group PIN'), '1234');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    await user.click(await screen.findByRole('button', { name: 'Open channel view' }));
+    expect(await screen.findByRole('navigation', { name: 'Channels' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Riders' })).toBeInTheDocument();
+    expect(screen.getByRole('log', { name: 'Chat' })).toBeInTheDocument();
+    expect(screen.getByText('Powder Day')).toBeInTheDocument();
+  });
+});

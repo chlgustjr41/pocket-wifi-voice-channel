@@ -44,7 +44,7 @@ pub trait Backend: Send + Sync + 'static {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HubSettings {
-    /// Four to eight digits.
+    /// Four digits.
     pub pin: String,
     pub max_upload_mb: u32,
     pub max_uploads_total_mb: u32,

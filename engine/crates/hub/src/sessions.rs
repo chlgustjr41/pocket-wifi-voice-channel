@@ -17,6 +17,12 @@ use crate::members::Presence;
 
 const MAX_WRONG_PINS: u32 = 5;
 const PIN_BLOCK: Duration = Duration::from_secs(60);
+/// Riders drop out for a moment all the time. Nobody else gets their name then.
+const NAME_KEPT: Duration = Duration::from_secs(300);
+/// A removed person cannot come straight back.
+const REMOVED_FOR: Duration = Duration::from_secs(600);
+/// Reconnecting listeners are not announced again and again.
+const ANNOUNCE_AGAIN: Duration = Duration::from_secs(600);
 const MAX_SESSIONS: usize = 100;
 /// A phone needs two: the Wi-Fi sign-in sheet and the real browser.
 const MAX_SESSIONS_PER_DEVICE: usize = 8;
@@ -90,7 +96,8 @@ pub struct Session {
     pub address: IpAddr,
     pub client: ClientKind,
     pub sockets: u32,
-    pub listening: bool,
+    /// Connections that receive sound.
+    pub listening: u32,
     pub left: bool,
     pub telemetry: Option<Telemetry>,
     pub last_seen: Instant,
@@ -113,6 +120,9 @@ pub struct Sessions {
     by_token: HashMap<String, Session>,
     wrong_pins: HashMap<IpAddr, WrongPins>,
     limits: HashMap<(IpAddr, Action), Bucket>,
+    removed: HashMap<IpAddr, Instant>,
+    /// Who was announced as a listener, by person, and when.
+    announced: HashMap<String, Instant>,
     /// Makes the ids impossible to guess.
     salt: [u8; 16],
 }
@@ -123,6 +133,8 @@ impl Sessions {
             by_token: HashMap::new(),
             wrong_pins: HashMap::new(),
             limits: HashMap::new(),
+            removed: HashMap::new(),
+            announced: HashMap::new(),
             salt: random(),
         }
     }
@@ -145,6 +157,10 @@ impl Sessions {
         let Some(given) = given else {
             return Ok(Role::Guest);
         };
+        let removed = self.removed.get(&from);
+        if removed.is_some_and(|at| now.saturating_duration_since(*at) < REMOVED_FOR) {
+            return Err(ErrorCode::Removed);
+        }
         let tries = self.wrong_pins.entry(from).or_insert(WrongPins {
             count: 0,
             blocked_until: None,
@@ -174,14 +190,7 @@ impl Sessions {
         address: IpAddr,
         now: Instant,
     ) -> Result<Opened, ErrorCode> {
-        // Guests are not shown anywhere, so their names do not matter.
-        let taken = |s: &Session| {
-            s.you.role != Role::Guest
-                && s.sockets > 0
-                && s.address != address
-                && s.you.name.to_lowercase() == name.to_lowercase()
-        };
-        if role == Role::Member && self.by_token.values().any(taken) {
+        if role == Role::Member && self.name_is_taken(name, address, now) {
             return Err(ErrorCode::NameTaken);
         }
         let ended = self.make_room(role, address)?;
@@ -200,13 +209,25 @@ impl Sessions {
             address,
             client,
             sockets: 0,
-            listening: false,
+            listening: 0,
             left: false,
             telemetry: None,
             last_seen: now,
         };
         self.by_token.insert(token.clone(), session);
         Ok(Opened { token, you, ended })
+    }
+
+    /// True while another device uses this name, or did a moment ago. Guests are
+    /// not shown anywhere, so their names do not matter.
+    pub fn name_is_taken(&self, name: &str, address: IpAddr, now: Instant) -> bool {
+        let name = name.to_lowercase();
+        self.by_token.values().any(|s| {
+            s.you.role == Role::Member
+                && s.address != address
+                && s.you.name.to_lowercase() == name
+                && (s.sockets > 0 || now.saturating_duration_since(s.last_seen) < NAME_KEPT)
+        })
     }
 
     /// Ends old sessions when there are too many. Nobody can push out people
@@ -252,10 +273,27 @@ impl Sessions {
         self.by_token.get_mut(token)
     }
 
-    /// Ends all sessions under a name except the host's. Returns their tokens.
-    pub fn remove_name(&mut self, name: &str) -> Vec<String> {
+    /// Ends all sessions under a name except the host's, and keeps their
+    /// devices out for a while. Returns the tokens.
+    pub fn remove_name(&mut self, name: &str, now: Instant) -> Vec<String> {
         let name = name.to_lowercase();
-        self.remove(|s| s.you.role != Role::Host && s.you.name.to_lowercase() == name)
+        let is_meant =
+            |s: &Session| s.you.role == Role::Member && s.you.name.to_lowercase() == name;
+        let devices: Vec<IpAddr> = self
+            .by_token
+            .values()
+            .filter(|s| is_meant(s))
+            .map(|s| s.address)
+            .collect();
+        self.removed
+            .extend(devices.iter().map(|device| (*device, now)));
+        self.remove(|s| s.you.role != Role::Host && devices.contains(&s.address))
+    }
+
+    /// True when everybody should hear that this person listens now.
+    pub fn announce(&mut self, person: &str, now: Instant) -> bool {
+        let last = self.announced.insert(person.into(), now);
+        last.is_none_or(|at| now.saturating_duration_since(at) >= ANNOUNCE_AGAIN)
     }
 
     /// Ends every member session, for a new PIN. Returns their tokens.
@@ -268,8 +306,8 @@ impl Sessions {
         gone.map(|(token, _)| token).collect()
     }
 
-    pub fn listeners(&self) -> usize {
-        self.by_token.values().filter(|s| s.listening).count()
+    pub fn listeners(&self) -> u32 {
+        self.by_token.values().map(|s| s.listening).sum()
     }
 
     /// Everybody who showed the PIN.
@@ -282,7 +320,7 @@ impl Sessions {
                 name: s.you.name.clone(),
                 client: s.client,
                 connected: s.sockets > 0,
-                listening: s.listening,
+                listening: s.listening > 0,
                 left: s.left,
                 telemetry: s.telemetry.clone(),
                 last_seen: s.last_seen,
@@ -322,6 +360,9 @@ impl Sessions {
                 || now.saturating_duration_since(s.last_seen) < SESSION_LIFE
         });
         self.limits.retain(|_, b| !b.is_full(now));
+        let recent = |at: &Instant, time| now.saturating_duration_since(*at) < time;
+        self.removed.retain(|_, at| recent(at, REMOVED_FOR));
+        self.announced.retain(|_, at| recent(at, ANNOUNCE_AGAIN));
         self.wrong_pins
             .retain(|_, t| t.blocked_until.is_none_or(|until| now < until));
     }
@@ -430,10 +471,30 @@ mod tests {
         let other = s.open("mina", Role::Member, ClientKind::Web, device(2), now);
         assert_eq!(other.unwrap_err(), ErrorCode::NameTaken);
         s.touch(&mina.token, now).unwrap().sockets = 0;
-        let other = join(&mut s, "mina", Role::Member, 2, now);
+        let soon = now + Duration::from_secs(100);
+        assert!(s.name_is_taken("MINA", device(2), soon));
+        assert!(!s.name_is_taken("MINA", device(1), soon));
+        let later = now + NAME_KEPT;
+        let other = join(&mut s, "mina", Role::Member, 2, later);
+        assert!(
+            s.name_is_taken("mina", device(1), later),
+            "now it belongs to the other one"
+        );
         assert_ne!(other.you.id, mina.you.id, "but it is another person");
-        assert_eq!(s.remove_name("MINA").len(), 2);
+        assert_eq!(s.remove_name("MINA", now).len(), 2);
         assert!(s.touch(&mina.token, now).is_none());
+        let pin = |s: &mut Sessions, at| s.check_pin(device(1), Some("1"), "1", at);
+        assert_eq!(pin(&mut s, now), Err(ErrorCode::Removed));
+        assert_eq!(pin(&mut s, now + REMOVED_FOR), Ok(Role::Member));
+    }
+
+    #[test]
+    fn a_listener_is_announced_once_in_a_while() {
+        let mut s = Sessions::new();
+        let now = Instant::now();
+        assert!(s.announce("w:1", now) && s.announce("w:2", now));
+        assert!(!s.announce("w:1", now + Duration::from_secs(5)));
+        assert!(s.announce("w:1", now + ANNOUNCE_AGAIN + Duration::from_secs(5)));
     }
 
     #[test]
