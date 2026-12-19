@@ -15,6 +15,7 @@ import dev.wifivc.engine.router.RouterException
 import dev.wifivc.engine.router.RouterStatus
 import dev.wifivc.engine.router.SetupStep
 import dev.wifivc.engine.router.VoiceSettings
+import dev.wifivc.engine.router.WebPage
 import dev.wifivc.engine.router.WifiSettings
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,9 +66,13 @@ class RouterControl @Inject constructor(
     private var waiting: Waiting? = null
     private val _link = MutableStateFlow<RouterLink>(RouterLink.SignedOut)
     private val _change = MutableStateFlow<WifiChange?>(null)
+    private val _webPage = MutableStateFlow<WebPage?>(null)
 
     val link: StateFlow<RouterLink> = _link
     val change: StateFlow<WifiChange?> = _change
+
+    /** The router's own page. Null again as soon as its connection ends. */
+    val webPage: StateFlow<WebPage?> = _webPage
 
     suspend fun address(): String = settings.now().router.address.ifEmpty { wifi.state.value?.router ?: DEFAULT_ADDRESS }
 
@@ -142,7 +147,12 @@ class RouterControl @Inject constructor(
         }
     }
 
-    suspend fun closeWebPage() = lock.withLock { router?.closeWebPage() }
+    suspend fun openWebPage(): AppResult<Unit> = ask { _webPage.value = openWebPage() }
+
+    suspend fun closeWebPage() {
+        _webPage.value = null
+        lock.withLock { router?.closeWebPage() }
+    }
 
     suspend fun changeWifi(new: WifiSettings): AppResult<Unit> {
         val answer = ask { wifi() to setWifi(new) }
@@ -230,6 +240,7 @@ class RouterControl @Inject constructor(
     private suspend fun closeWhenUnused() = lock.withLock { if (!onScreen) close() }
 
     private fun close() {
+        _webPage.value = null
         router?.close()
         router = null
     }

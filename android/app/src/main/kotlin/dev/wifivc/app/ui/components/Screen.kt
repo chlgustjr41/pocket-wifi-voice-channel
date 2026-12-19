@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
@@ -92,12 +92,11 @@ fun Notice(text: String, paint: Paint, @DrawableRes icon: Int, modifier: Modifie
     }
 }
 
-/** Name on the left, value on the right. */
+/** Name on the left, value on the right, or below when there is no room. */
 @Composable
 fun Fact(name: String, value: String, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, Arrangement.SpaceBetween) {
-        Text(name, Modifier.weight(1f), color = LocalPalette.current.quiet)
-        Spacer(Modifier.width(12.dp))
+    FlowRow(modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, Arrangement.SpaceBetween) {
+        Text(name, Modifier.padding(end = 12.dp), color = LocalPalette.current.quiet)
         Text(value, style = Type.strong)
     }
 }

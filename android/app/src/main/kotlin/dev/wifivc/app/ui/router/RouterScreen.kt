@@ -124,7 +124,7 @@ internal fun RouterContent(ui: RouterUi, actions: RouterActions, onBack: () -> U
     val back = { if (page == RouterPage.Overview) onBack() else page = RouterPage.Overview }
     BackHandler(enabled = page != RouterPage.Overview) { back() }
     if (page == RouterPage.Admin) {
-        AdminPage(ui.pages, actions, back)
+        AdminPage(ui.webPage, actions, back)
         return
     }
     Screen(stringResource(page.title), back) {

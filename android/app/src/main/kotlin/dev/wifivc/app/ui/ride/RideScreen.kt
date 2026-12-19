@@ -143,7 +143,7 @@ private fun Banner(ui: RideUi, onClick: (() -> Unit)?) {
                 Small(R.drawable.ic_host, ui.hostName ?: stringResource(R.string.no_host), Modifier.widthIn(max = 130.dp))
                 ui.signalDbm?.let { Small(R.drawable.ic_signal, it.toString(), description = stringResource(R.string.signal_spoken, it)) }
                 ui.battery?.let { Small(R.drawable.ic_battery, stringResource(R.string.percent, it), description = stringResource(R.string.battery_spoken, it)) }
-                Small(ui.audioMode.icon, ui.audio.earwear ?: stringResource(R.string.sound_phone), Modifier.weight(1f))
+                Small(ui.audioMode.icon, ui.audio.earwear.orEmpty(), Modifier.weight(1f), description = ui.audio.earwear ?: stringResource(R.string.sound_phone))
             }
         }
     }
@@ -211,11 +211,12 @@ fun RiderTile(rider: Member, onClick: (() -> Unit)?, modifier: Modifier = Modifi
 private class RiderState(@param:DrawableRes val icon: Int, val word: Int, val isNews: Boolean = true)
 
 private fun Member.state(): RiderState = when {
+    // Music is not somebody who talks.
+    kind == MemberKind.DJ -> RiderState(R.drawable.ic_music, R.string.rider_dj, isNews = false)
     talking -> RiderState(R.drawable.ic_wave, R.string.rider_talking)
     atRisk -> RiderState(R.drawable.ic_signal_off, R.string.rider_at_risk)
     deafened -> RiderState(R.drawable.ic_deafened, R.string.status_silent)
     muted -> RiderState(R.drawable.ic_mic_off, R.string.rider_muted)
-    kind == MemberKind.DJ -> RiderState(R.drawable.ic_music, R.string.rider_dj, isNews = false)
     kind == MemberKind.WEB -> RiderState(R.drawable.ic_globe, R.string.rider_web, isNews = false)
     kind == MemberKind.APP -> RiderState(R.drawable.ic_battery, R.string.rider_here, isNews = false)
     else -> RiderState(R.drawable.ic_phone, R.string.rider_mumble)

@@ -55,11 +55,9 @@ data class RouterPages(
     val prompt: PromptSettings? = null,
     val backups: List<RouterBackup> = emptyList(),
     val setup: SetupUi = SetupUi(),
-    /** The router's own page. It works only while it is on the screen. */
-    val webPage: WebPage? = null,
 )
 
-data class RouterUi(val link: RouterLink, val change: WifiChange?, val pages: RouterPages)
+data class RouterUi(val link: RouterLink, val change: WifiChange?, val pages: RouterPages, val webPage: WebPage? = null)
 
 @HiltViewModel
 class RouterViewModel @Inject constructor(
@@ -72,7 +70,7 @@ class RouterViewModel @Inject constructor(
     private val pages = MutableStateFlow(RouterPages())
     private var openingPage: Job? = null
 
-    val ui: StateFlow<RouterUi?> = combine(router.link, router.change, pages, ::RouterUi)
+    val ui: StateFlow<RouterUi?> = combine(router.link, router.change, pages, router.webPage, ::RouterUi)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
@@ -149,15 +147,11 @@ class RouterViewModel @Inject constructor(
     }
 
     fun openWebPage() {
-        openingPage = viewModelScope.launch {
-            val page = router.ask { openWebPage() }.orTell(messages)
-            if (page is AppResult.Done) pages.update { it.copy(webPage = page.value) }
-        }
+        openingPage = viewModelScope.launch { router.openWebPage().orTell(messages) }
     }
 
     fun closeWebPage() {
         openingPage?.cancel()
-        pages.update { it.copy(webPage = null) }
         viewModelScope.launch { router.closeWebPage() }
     }
 
