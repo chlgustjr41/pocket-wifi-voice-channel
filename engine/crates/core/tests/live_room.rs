@@ -149,12 +149,16 @@ impl Phone {
             .cloned()
     }
 
-    /// Plays a tone into the microphone at real speed, like the app does.
     async fn speak(&self, freq: f32, length: Duration) {
+        self.sound_at_mic(freq, 0.4, length).await;
+    }
+
+    /// Plays a tone into the microphone at real speed, like the app does.
+    async fn sound_at_mic(&self, freq: f32, amplitude: f32, length: Duration) {
         let mut ticks = tokio::time::interval(Duration::from_millis(10));
         for n in 0..length.as_millis() as usize / 10 {
             ticks.tick().await;
-            let sound = (0..480).map(|i| sine(freq, n * 480 + i, 0.4));
+            let sound = (0..480).map(|i| sine(freq, n * 480 + i, amplitude));
             self.engine
                 .push_mic(sound.flat_map(i16::to_le_bytes).collect());
         }
@@ -366,6 +370,40 @@ async fn phones_talk_and_know_each_other() {
     mina.engine.talk_key(true);
     mina.hears_of(Notice::TalkRefused).await;
     host.until("the mute sign", |s| s.members[2].muted).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the test servers"]
+async fn speech_opens_the_microphone_and_a_quiet_room_does_not() {
+    let mina = Phone::join(UMURMUR, "Mina").await;
+    let bot = bot(UMURMUR, "Alex").await;
+    mina.engine.set_talk(TalkSettings {
+        mode: TalkMode::Voice,
+        threshold_db: -42.0,
+        hold_ms: 400,
+        tap_limit_s: 60,
+        bitrate: 32_000,
+    });
+    mina.until("the microphone", |s| s.mic_wanted).await;
+    let quiet = async |length| mina.sound_at_mic(300.0, 0.003, length).await;
+
+    quiet(2 * SECOND).await;
+    assert!(!mina.state().talking && bot.arrivals().is_empty());
+
+    let (heard, ()) = tokio::join!(bot.record(3 * SECOND), async {
+        mina.speak(1000.0, SECOND).await;
+        quiet(SECOND).await;
+    });
+    let (length, gap) = heard.sound_and_gap();
+    println!("{length:?} of 1 s arrived, gap {gap:?}");
+    assert!(
+        length >= Duration::from_millis(980),
+        "the first word is whole"
+    );
+    assert!(gap <= Duration::from_millis(20), "{gap:?}");
+    let last = bot.arrivals().last().copied();
+    assert!(last.is_some_and(|(_, _, is_end)| is_end), "{last:?}");
+    assert!(!mina.state().talking);
 }
 
 #[tokio::test(flavor = "multi_thread")]
