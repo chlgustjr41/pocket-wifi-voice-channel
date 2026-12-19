@@ -72,7 +72,7 @@ describe('start screen', () => {
   it('portal mode: Continue goes to the release url, no store link, no APK, no upload', async () => {
     await mount({ portal: true, platform: 'android' });
     const link = screen.getByRole('link', { name: 'Continue' });
-    expect(link.getAttribute('href')).toBe(`http://slope.lan/release?back=${encodeURIComponent(window.location.origin)}`);
+    expect(link.getAttribute('href')).toBe('http://slope.lan/release');
     expect(screen.queryByRole('button', { name: /Download the Android app/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'iPhone' }));
     expect(screen.queryByRole('link', { name: /App Store/ })).not.toBeInTheDocument();

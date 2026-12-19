@@ -1,0 +1,20 @@
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config interface 'lan'
+	option device 'eth0'
+	option proto 'static'
+	option ipaddr '172.30.64.2'
+	option netmask '255.255.255.0'
+
+# The way to the internet. "ifdown wan" cuts it off, as on the slope.
+config interface 'wan'
+	option device 'eth0'
+	option proto 'static'
+	option ipaddr '172.30.64.3'
+	option netmask '255.255.255.0'
+	option gateway '172.30.64.1'
+	option dns '127.0.0.11'

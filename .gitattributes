@@ -6,6 +6,8 @@
 *.conf      text eol=lf
 gradlew     text eol=lf
 Dockerfile  text eol=lf
+/router/**  text eol=lf
+/tools/test-router/** text eol=lf
 
 *.bat       text eol=crlf
 *.cmd       text eol=crlf

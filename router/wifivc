@@ -1,0 +1,375 @@
+#!/bin/sh
+# WiFiVC on the router. The host app installs this file and calls it over SSH.
+#
+# Values arrive on standard input as "name=value" lines, never inside a command.
+# Answers are "name=value" lines too. The last one is "ok=1" or "error=<reason>".
+
+set -uf
+
+STATE=/tmp/wifivc            # forgotten at a reboot
+KEEP=/etc/wifivc
+PORTAL_IP=10.64.64.64        # exists only on this Wi-Fi, see setup_prompt
+PORTAL_PORT=8088
+VOICE_CONF=/etc/umurmur.conf
+VOICE_CERT=/etc/umurmur/cert.crt
+VOICE_KEY=/etc/umurmur/key.key
+UNDO_S=90
+
+say() { printf '%s=%s\n' "$1" "$2"; }
+done_() { say ok 1; exit 0; }
+fail() { say error "$1"; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# Reads the named values into V_<name>. Anything else is an error.
+read_values() {
+	local allowed=" $1 " line name
+	while IFS= read -r line; do
+		name=${line%%=*}
+		case "$name" in '' | *[!a-z_]*) fail "bad input" ;; esac
+		case "$allowed" in *" $name "*) ;; *) fail "unknown value $name" ;; esac
+		eval "V_$name=\${line#*=}"
+	done
+}
+
+# The first access point of the home network.
+main_wifi() {
+	local s
+	for s in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+		[ "$(uci -q get "wireless.$s.mode")" = ap ] || continue
+		[ "$(uci -q get "wireless.$s.network")" = lan ] || continue
+		echo "$s"
+		return
+	done
+	return 1
+}
+
+# A way to the internet, by cable or through another Wi-Fi.
+uplink() { ip route | sed -n 's/^default .*dev \([^ ]*\).*/\1/p' | head -n 1; }
+
+lan_ip() { uci -q get network.lan.ipaddr | cut -d/ -f1; }
+
+voice_runs() { netstat -ltn 2>/dev/null | grep -q ':64738 '; }
+
+prompt_mode() { uci -q get wifivc.prompt.mode || echo off; }
+
+# --- What the app shows -------------------------------------------------------
+
+status() {
+	local up load mem
+	say model "$(cat /tmp/sysinfo/model 2>/dev/null)"
+	say firmware "$(sed -n "s/^DISTRIB_DESCRIPTION='\(.*\)'/\1/p" /etc/openwrt_release)"
+	[ -r /etc/glversion ] && say gl_version "$(cat /etc/glversion)"
+	read -r up _ </proc/uptime
+	say uptime_s "${up%%.*}"
+	read -r load _ </proc/loadavg
+	say load "$load"
+	mem=$(awk '/^MemTotal/ {t=$2} /^MemAvailable/ {a=$2} END {print a, t}' /proc/meminfo)
+	say memory_free_kb "${mem% *}"
+	say memory_total_kb "${mem#* }"
+	say storage_free_kb "$(df -k /overlay 2>/dev/null | awk 'END {print $4}')"
+	say uplink "$(uplink)"
+	voice_runs && say voice_runs 1 || say voice_runs 0
+	say prompt_mode "$(prompt_mode)"
+	say prompt_active "$(grep -qs '/#/' "$(prompt_file)" && echo 1 || echo 0)"
+	say hub "$(cat $STATE/hub 2>/dev/null)"
+	say has_voice "$(have umurmurd && [ -s $VOICE_CERT ] && echo 1 || echo 0)"
+	say has_prompt "$(uci -q get firewall.wifivc >/dev/null && have uhttpd && echo 1 || echo 0)"
+	say wifi_undo_s "$(undo_left)"
+}
+
+# One line per device: address, MAC, signal in dBm, name.
+devices() {
+	local seen='' dev mac ip name signal
+	if have iwinfo; then
+		for dev in $(iwinfo | sed -n 's/^\([^ ]\{1,\}\) .*/\1/p'); do
+			seen="$seen
+$(iwinfo "$dev" assoclist | sed -n 's/^\([0-9A-Fa-f:]\{17\}\) *\(-[0-9]*\) dBm.*/\1 \2/p')"
+		done
+	fi
+	while read -r _ mac ip name _; do
+		signal=$(printf '%s\n' "$seen" | grep -i "^$mac " | cut -d' ' -f2)
+		have iwinfo && [ -z "$signal" ] && continue
+		[ "$name" = '*' ] && name=''
+		printf 'device=%s\t%s\t%s\t%s\n' "$ip" "$mac" "$signal" "$name"
+	done </tmp/dhcp.leases
+}
+
+# --- Wi-Fi ---------------------------------------------------------------------
+
+wifi_get() {
+	local ap radio
+	ap=$(main_wifi) || fail "no access point"
+	radio=$(uci -q get "wireless.$ap.device")
+	say ssid "$(uci -q get "wireless.$ap.ssid")"
+	say key "$(uci -q get "wireless.$ap.key")"
+	say hidden "$(uci -q get "wireless.$ap.hidden" || echo 0)"
+	say channel "$(uci -q get "wireless.$radio.channel" || echo auto)"
+	say txpower "$(uci -q get "wireless.$radio.txpower")"
+	say legacy_rates "$(uci -q get "wireless.$radio.legacy_rates" || echo 0)"
+}
+
+# Changes the Wi-Fi. The old settings come back by themselves when nobody calls
+# wifi_keep in time, also after a power cut.
+wifi_set() {
+	local ap radio
+	read_values "ssid key hidden channel txpower legacy_rates"
+	ap=$(main_wifi) || fail "no access point"
+	radio=$(uci -q get "wireless.$ap.device")
+	mkdir -p $KEEP
+	[ -e $KEEP/wireless.old ] || cp /etc/config/wireless $KEEP/wireless.old
+	uci set "wireless.$ap.ssid=$V_ssid"
+	uci set "wireless.$ap.key=$V_key"
+	uci set "wireless.$ap.hidden=$V_hidden"
+	case "$(uci -q get "wireless.$ap.encryption")" in
+	psk2* | sae*) ;;
+	*) uci set "wireless.$ap.encryption=psk2" ;;
+	esac
+	uci set "wireless.$radio.channel=$V_channel"
+	uci set "wireless.$radio.legacy_rates=$V_legacy_rates"
+	if [ -n "$V_txpower" ]; then
+		uci set "wireless.$radio.txpower=$V_txpower"
+	else
+		uci -q delete "wireless.$radio.txpower"
+	fi
+	uci commit wireless
+	sync
+	mkdir -p $STATE
+	now >$STATE/undo_from
+	in_background undo_wait
+	in_background wifi_reload
+	say undo_s $UNDO_S
+}
+
+now() {
+	local up
+	read -r up _ </proc/uptime
+	echo "${up%%.*}"
+}
+
+undo_left() {
+	local from
+	[ -e $KEEP/wireless.old ] && from=$(cat $STATE/undo_from 2>/dev/null) || { echo 0; return; }
+	from=$((from + UNDO_S - $(now)))
+	[ $from -gt 0 ] && echo $from || echo 0
+}
+
+in_background() { start-stop-daemon -S -b -x "$0" -- "$1"; }
+
+# The answer must leave before the Wi-Fi goes down.
+wifi_reload() {
+	sleep 1
+	wifi reload
+}
+
+undo_wait() {
+	while [ "$(undo_left)" -gt 0 ]; do sleep 1; done
+	wifi_undo && wifi reload
+}
+
+# True when there was something to undo.
+wifi_undo() {
+	[ -e $KEEP/wireless.old ] || return 1
+	mv $KEEP/wireless.old /etc/config/wireless
+	rm -f $STATE/undo_from
+	sync
+	logger -t wifivc "nobody confirmed the new Wi-Fi settings, the old ones are back"
+}
+
+wifi_keep() {
+	[ -e $KEEP/wireless.old ] || fail "too late"
+	rm -f $KEEP/wireless.old $STATE/undo_from
+	sync
+}
+
+# --- Voice server ---------------------------------------------------------------
+
+voice_value() { sed -n "s/^$1 = \"\{0,1\}\([^\";]*\)\"\{0,1\};.*/\1/p" $VOICE_CONF 2>/dev/null; }
+
+voice_get() {
+	say password "$(voice_value password)"
+	say admin_password "$(voice_value admin_password)"
+	say max_users "$(voice_value max_users)"
+	say max_bandwidth "$(voice_value max_bandwidth)"
+}
+
+voice_config() {
+	cat <<-END
+		# Written by WiFiVC. Change it in the app.
+		max_bandwidth = $V_max_bandwidth;
+		welcometext = "WiFiVC";
+		certificate = "$VOICE_CERT";
+		private_key = "$VOICE_KEY";
+		password = "$V_password";
+		admin_password = "$V_admin_password";
+		allow_textmessage = true;
+		opus_threshold = 0;
+		max_users = $V_max_users;
+
+		channels = (
+		    { name = "Root";  parent = "";     description = "Root";  noenter = true; },
+		    { name = "Slope"; parent = "Root"; description = "Main channel"; },
+		    { name = "Lift";  parent = "Root"; description = "Second channel"; }
+		);
+
+		default_channel = "Slope";
+	END
+}
+
+# A config that does not work never replaces one that does.
+voice_set() {
+	local trouble
+	read_values "password admin_password max_users max_bandwidth"
+	have umurmurd || fail "not installed"
+	umask 077
+	voice_config >$VOICE_CONF.new
+	trouble=$(umurmurd -t -c $VOICE_CONF.new 2>&1) || {
+		rm -f $VOICE_CONF.new
+		fail "config refused: $(echo "$trouble" | head -n 1)"
+	}
+	[ -e $VOICE_CONF ] && cp $VOICE_CONF $VOICE_CONF.old
+	mv $VOICE_CONF.new $VOICE_CONF
+	sync
+	voice_restart && return
+	[ -e $VOICE_CONF.old ] && mv $VOICE_CONF.old $VOICE_CONF
+	voice_restart
+	fail "did not start, the old settings are back"
+}
+
+voice_restart() {
+	local i=0
+	/etc/init.d/wifivc restart
+	while [ $i -lt 10 ]; do
+		sleep 1
+		voice_runs && return 0
+		i=$((i + 1))
+	done
+	return 1
+}
+
+# --- Join prompt ----------------------------------------------------------------
+
+prompt_get() {
+	say mode "$(prompt_mode)"
+	say note "$(uci -q get wifivc.prompt.note)"
+}
+
+prompt_set() {
+	read_values "mode note"
+	touch /etc/config/wifivc
+	uci set wifivc.prompt=prompt
+	uci set "wifivc.prompt.mode=$V_mode"
+	uci set "wifivc.prompt.note=$V_note"
+	uci commit wifivc
+	set +f
+	rm -f $STATE/released/*
+	set -f
+	prompt_apply
+}
+
+# dnsmasq reads every file in this folder. Its name depends on the firmware.
+prompt_file() {
+	local folder
+	set +f
+	folder=$(sed -n 's/^conf-dir=\([^,]*\).*/\1/p' /var/etc/dnsmasq.conf* 2>/dev/null | head -n 1)
+	set -f
+	echo "${folder:-/tmp/dnsmasq.d}/wifivc.conf"
+}
+
+# Answers every name with our own address, but never when there is real internet.
+# dnsmasq 2.86 needs "*" where older versions only know "#". The "local" lines say
+# "no such record" to questions for IPv6, so that phones do not wait for it.
+prompt_rules() {
+	echo "address=/slope.lan/$PORTAL_IP"
+	echo "local=/slope.lan/"
+	[ "$(prompt_mode)" = off ] || [ -n "$(uplink)" ] && return
+	echo "address=/#/$PORTAL_IP"
+	echo "address=/*/$PORTAL_IP"
+	echo "local=/*/"
+}
+
+prompt_apply() {
+	local file rules
+	file=$(prompt_file)
+	rules=$(prompt_rules)
+	[ "$(cat "$file" 2>/dev/null)" = "$rules" ] && return
+	mkdir -p "${file%/*}"
+	echo "$rules" >"$file"
+	/etc/init.d/dnsmasq restart
+}
+
+# The web page of the host phone. Empty when nobody is the host.
+hub_set() {
+	read_values "url"
+	mkdir -p $STATE
+	if [ -n "$V_url" ]; then echo "$V_url" >$STATE/hub; else rm -f $STATE/hub; fi
+	rm -f $STATE/hub_seen
+}
+
+# --- First setup. Every step can run again without harm. ------------------------
+
+setup_packages() {
+	local missing='' name log=/tmp/wifivc-opkg.log
+	have umurmurd || missing="$missing umurmur-mbedtls"
+	[ -s $VOICE_CERT ] || have px5g || missing="$missing px5g-mbedtls"
+	have uhttpd || missing="$missing uhttpd"
+	have iwinfo || missing="$missing iwinfo"
+	[ -z "$missing" ] && return
+	[ -n "$(uplink)" ] || fail "no internet"
+	opkg update >$log 2>&1 || fail "cannot read the package list: $(tail -n 1 $log)"
+	for name in $missing; do
+		opkg install "$name" >$log 2>&1 || fail "cannot install $name: $(tail -n 1 $log)"
+		case "$name" in
+		# Its own service would fight with the admin page for port 80.
+		uhttpd) /etc/init.d/uhttpd stop; /etc/init.d/uhttpd disable ;;
+		esac
+		say installed "$name"
+	done
+}
+
+setup_voice() {
+	if [ ! -s $VOICE_CERT ]; then
+		mkdir -p "${VOICE_CERT%/*}"
+		(umask 077 && px5g selfsigned -days 7300 -newkey rsa:2048 -keyout $VOICE_KEY -out $VOICE_CERT.new -subj /CN=WiFiVC) 2>/dev/null ||
+			fail "cannot make a certificate"
+		mv $VOICE_CERT.new $VOICE_CERT
+	fi
+	# The service of the package does not start the server again after a crash.
+	if [ -x /etc/init.d/umurmur ]; then
+		/etc/init.d/umurmur stop
+		/etc/init.d/umurmur disable
+	fi
+	/etc/init.d/wifivc enable
+	voice_set
+}
+
+setup_prompt() {
+	uci set firewall.wifivc=redirect
+	uci set firewall.wifivc.name='WiFiVC join prompt'
+	uci set firewall.wifivc.src=lan
+	uci set firewall.wifivc.src_dip=$PORTAL_IP
+	uci set firewall.wifivc.src_dport=80
+	uci set firewall.wifivc.dest_port=$PORTAL_PORT
+	uci set firewall.wifivc.proto=tcp
+	uci set firewall.wifivc.target=DNAT
+	uci commit firewall
+	# A firmware update keeps these files.
+	for name in /usr/bin/wifivc /etc/init.d/wifivc /etc/hotplug.d/iface/90-wifivc /www-wifivc $KEEP $VOICE_CONF "${VOICE_CERT%/*}"; do
+		grep -qxF "$name" /etc/sysupgrade.conf 2>/dev/null || echo "$name" >>/etc/sysupgrade.conf
+	done
+	/etc/init.d/firewall reload >/dev/null 2>&1
+	/etc/init.d/wifivc enable
+	/etc/init.d/wifivc restart
+	prompt_set
+}
+
+case "${1:-}" in
+status | devices | wifi_get | wifi_set | wifi_keep | voice_get | voice_set | prompt_get | prompt_set | hub_set | \
+	setup_packages | setup_voice | setup_prompt)
+	"$1"
+	done_
+	;;
+voice_restart) voice_restart && done_ || fail "did not start" ;;
+# For the router itself.
+prompt_apply | undo_wait | wifi_undo | wifi_reload) "$1" ;;
+*) fail "unknown command" ;;
+esac

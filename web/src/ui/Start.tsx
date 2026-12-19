@@ -6,7 +6,7 @@ import { IconAlert, IconCheck, IconSettings, IconWave, Logo } from './Icons';
 import { PlatformSwitch, Step, StepConnect, useInVoice, StepGet } from './Steps';
 import { useT } from '../i18n/react';
 
-export const RELEASE_URL = 'http://slope.lan/release';
+const RELEASE_URL = 'http://slope.lan/release';
 
 export function HubStatus() {
   const s = useAppState();
@@ -28,7 +28,6 @@ export function HubStatus() {
 
 function PortalBox(props: { released: boolean }) {
   const { t } = useT();
-  const back = encodeURIComponent(window.location.origin);
   if (props.released) {
     return (
       <section className="portal-box ok" aria-live="polite">
@@ -39,7 +38,7 @@ function PortalBox(props: { released: boolean }) {
   }
   return (
     <section className="portal-box">
-      <a className="btn primary big" href={`${RELEASE_URL}?back=${back}`}>{t('portal.continue')}</a>
+      <a className="btn primary big" href={RELEASE_URL}>{t('portal.continue')}</a>
       <p>{t('portal.hint')}</p>
     </section>
   );

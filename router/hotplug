@@ -1,0 +1,3 @@
+#!/bin/sh
+# Internet came or went: the join prompt must not stand in its way.
+case "$ACTION" in ifup | ifdown) /usr/bin/wifivc prompt_apply ;; esac
