@@ -46,7 +46,17 @@ export const hubState = (over: Partial<HubState> = {}): HubState => ({
   ...over,
 });
 
-export const testEnv = (over: Partial<Env> = {}): Env => ({
+/** A sound frame as the hub sends it. */
+export const soundFrame = (bus: number, seq: number, samples: number[]): ArrayBuffer => {
+  const buf = new ArrayBuffer(5 + samples.length * 2);
+  const view = new DataView(buf);
+  view.setUint8(0, bus);
+  view.setUint32(1, seq, true);
+  samples.forEach((v, i) => view.setInt16(5 + i * 2, v, true));
+  return buf;
+};
+
+export const testEnv =(over: Partial<Env> = {}): Env => ({
   portal: false,
   released: false,
   platform: 'ios',

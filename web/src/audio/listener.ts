@@ -1,12 +1,11 @@
 import { BUS_VOICE } from '../api/model';
-import { emptySchedule, isStale, parseFrame, planFrame, type Schedule } from './schedule';
+import { emptySchedule, parseFrame, planFrame, type Schedule } from './schedule';
 
 type Ctor = typeof AudioContext;
 
 interface Lane {
   gain: GainNode;
   schedule: Schedule;
-  lastSeq: number | null;
   queuedS: number;
 }
 
@@ -35,7 +34,7 @@ export class Listener {
       const gain = ctx.createGain();
       gain.gain.value = bus === BUS_VOICE ? this.volumes.voice : this.volumes.music;
       gain.connect(ctx.destination);
-      this.lanes[bus] = { gain, schedule: emptySchedule(), lastSeq: null, queuedS: 0 };
+      this.lanes[bus] = { gain, schedule: emptySchedule(), queuedS: 0 };
     }
     return true;
   }
@@ -59,14 +58,13 @@ export class Listener {
     if (lane) lane.gain.gain.value = value;
   }
 
+  /** Frames come in the right order, because a WebSocket keeps it. */
   push(data: ArrayBuffer): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const frame = parseFrame(data);
     const lane = frame && this.lanes[frame.bus];
     if (!frame || !lane) return;
-    if (lane.lastSeq !== null && isStale(lane.lastSeq, frame.seq)) return;
-    lane.lastSeq = frame.seq;
     const plan = planFrame(lane.schedule, ctx.currentTime, frame.samples.length / frame.rate);
     lane.schedule = plan.schedule;
     if (plan.startAt === null) return;

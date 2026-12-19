@@ -38,7 +38,6 @@ export function planFrame(s: Schedule, now: number, frameS: number): Plan {
 
 export interface Frame {
   bus: typeof BUS_VOICE | typeof BUS_MUSIC;
-  seq: number;
   rate: number;
   samples: Float32Array;
 }
@@ -52,8 +51,5 @@ export function parseFrame(buf: ArrayBuffer): Frame | null {
   const count = (buf.byteLength - 5) >> 1;
   const samples = new Float32Array(count);
   for (let i = 0; i < count; i++) samples[i] = view.getInt16(5 + i * 2, true) / 32768;
-  return { bus, seq: view.getUint32(1, true), rate: bus === BUS_VOICE ? VOICE_RATE : MUSIC_RATE, samples };
+  return { bus, rate: bus === BUS_VOICE ? VOICE_RATE : MUSIC_RATE, samples };
 }
-
-/** True when `seq` is the same as or older than `last`, counting around the 32 bit wrap. */
-export const isStale = (last: number, seq: number): boolean => ((seq - last) | 0) <= 0;

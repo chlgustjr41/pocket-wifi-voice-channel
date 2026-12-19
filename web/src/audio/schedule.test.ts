@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { emptySchedule, isStale, JITTER_S, MAX_QUEUE_S, parseFrame, planFrame } from './schedule';
+import { soundFrame } from '../test/fixtures';
+import { emptySchedule, JITTER_S, MAX_QUEUE_S, parseFrame, planFrame } from './schedule';
 
 const FRAME = 0.02;
 
@@ -41,32 +42,15 @@ describe('planFrame', () => {
 });
 
 describe('frames', () => {
-  const frame = (bus: number, seq: number, samples: number[]) => {
-    const buf = new ArrayBuffer(5 + samples.length * 2);
-    const view = new DataView(buf);
-    view.setUint8(0, bus);
-    view.setUint32(1, seq, true);
-    samples.forEach((v, i) => view.setInt16(5 + i * 2, v, true));
-    return buf;
-  };
-
-  it('parses bus, sequence, rate and samples', () => {
-    const parsed = parseFrame(frame(2, 77, [0, 16384, -32768]));
-    expect(parsed).toMatchObject({ bus: 2, seq: 77, rate: 32_000 });
+  it('parses bus, rate and samples', () => {
+    const parsed = parseFrame(soundFrame(2, 77, [0, 16384, -32768]));
+    expect(parsed).toMatchObject({ bus: 2, rate: 32_000 });
     expect(Array.from(parsed?.samples ?? [])).toEqual([0, 0.5, -1]);
-    expect(parseFrame(frame(1, 1, [1, 2]))?.rate).toBe(16_000);
+    expect(parseFrame(soundFrame(1, 1, [1, 2]))?.rate).toBe(16_000);
   });
 
   it('rejects unknown buses and short frames', () => {
-    expect(parseFrame(frame(9, 1, [1, 2]))).toBeNull();
+    expect(parseFrame(soundFrame(9, 1, [1, 2]))).toBeNull();
     expect(parseFrame(new ArrayBuffer(3))).toBeNull();
-  });
-
-  it('knows stale sequence numbers, also around the wrap', () => {
-    expect(isStale(5, 5)).toBe(true);
-    expect(isStale(5, 4)).toBe(true);
-    expect(isStale(5, 6)).toBe(false);
-    expect(isStale(0xffffffff, 0)).toBe(false);
-    expect(isStale(0, 0xffffffff)).toBe(true);
   });
 });
