@@ -28,18 +28,19 @@ export function HubStatus() {
 
 function PortalBox(props: { released: boolean }) {
   const { t } = useT();
+  const ios = useController().env.platform === 'ios';
   if (props.released) {
     return (
       <section className="portal-box ok" aria-live="polite">
         <h2><IconCheck /> {t('portal.releasedTitle')}</h2>
-        <p>{t('portal.releasedBody')}</p>
+        <p>{t(ios ? 'portal.releasedBody' : 'portal.releasedBodyOther')}</p>
       </section>
     );
   }
   return (
     <section className="portal-box">
       <a className="btn primary big" href={RELEASE_URL}>{t('portal.continue')}</a>
-      <p>{t('portal.hint')}</p>
+      <p>{t(ios ? 'portal.hint' : 'portal.hintOther')}</p>
     </section>
   );
 }

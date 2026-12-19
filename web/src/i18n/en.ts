@@ -79,8 +79,10 @@ export const en = {
 
   'portal.continue': 'Continue',
   'portal.hint': 'Tap Continue so your phone keeps this Wi-Fi. Then tap Done, open Safari and go to slope.lan',
+  'portal.hintOther': 'Tap Continue so your phone keeps this Wi-Fi. Then open your browser and go to slope.lan',
   'portal.releasedTitle': 'You are connected',
   'portal.releasedBody': 'Tap Done, then open slope.lan in Safari.',
+  'portal.releasedBodyOther': 'Close this page, then open slope.lan in your browser.',
 
   'tab.nav': 'Sections',
   'tab.view': 'View',

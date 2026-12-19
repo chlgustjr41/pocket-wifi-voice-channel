@@ -79,9 +79,13 @@ describe('start screen', () => {
     expect(screen.getByText(/search for “Mumble”/)).toBeInTheDocument();
   });
 
-  it('portal mode after release shows the success text instead of Continue', async () => {
-    await mount({ portal: true, released: true });
+  it.each([
+    ['ios', 'Tap Done, then open slope.lan in Safari.'],
+    ['android', 'Close this page, then open slope.lan in your browser.'],
+  ] as const)('portal mode after release tells %s riders where to go', async (platform, body) => {
+    await mount({ portal: true, released: true, platform });
     expect(screen.getByText('You are connected')).toBeInTheDocument();
+    expect(screen.getByText(body)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Continue' })).not.toBeInTheDocument();
   });
 });

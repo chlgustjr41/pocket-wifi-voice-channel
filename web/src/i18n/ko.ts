@@ -81,8 +81,10 @@ export const ko: Record<keyof typeof en, string> = {
 
   'portal.continue': '계속',
   'portal.hint': '휴대폰이 이 Wi-Fi를 유지하도록 계속을 눌러 주세요. 그다음 완료를 누르고 Safari에서 slope.lan으로 가세요.',
+  'portal.hintOther': '휴대폰이 이 Wi-Fi를 유지하도록 계속을 눌러 주세요. 그다음 브라우저를 열고 slope.lan으로 가세요.',
   'portal.releasedTitle': '연결되었어요',
   'portal.releasedBody': '완료를 누른 뒤 Safari에서 slope.lan을 열어 주세요.',
+  'portal.releasedBodyOther': '이 페이지를 닫은 뒤 브라우저에서 slope.lan을 열어 주세요.',
 
   'tab.nav': '메뉴',
   'tab.view': '화면',
