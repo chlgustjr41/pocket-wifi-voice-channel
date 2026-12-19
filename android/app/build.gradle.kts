@@ -14,6 +14,11 @@ val signing = rootProject.file("keystore.properties").takeIf { it.exists() }?.le
     Properties().apply { file.inputStream().use(::load) }
 }
 
+// The kinds of processors that can run the app. Phones have arm64-v8a, the emulator
+// of a PC has x86_64. To try a release on the emulator: gradlew assembleRelease -Pabis=x86_64
+val releaseAbis: List<String> = providers.gradleProperty("abis").getOrElse("arm64-v8a").split(",")
+val debugAbis = listOf("arm64-v8a", "x86_64")
+
 android {
     namespace = "dev.wifivc.app"
     compileSdk = 36
@@ -45,7 +50,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            ndk { abiFilters += debugAbis }
+        }
         release {
+            // Other phones refuse to install it, which is better than a crash at the start.
+            ndk { abiFilters += releaseAbis }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -203,7 +213,7 @@ abstract class GenerateBindings @Inject constructor(private val exec: ExecOperat
             commandLine(
                 cargo.get(), "run", "-q", "-p", "wifivc-bindgen", "--",
                 "generate", "--language", "kotlin", "--no-format", "--out-dir", output.get().asFile.path,
-                libraries.file("arm64-v8a/libwifivc.so").get().asFile.path,
+                libraries.get().asFileTree.matching { include("*/libwifivc.so") }.first().path,
             )
         }
     }
@@ -226,8 +236,7 @@ androidComponents {
                 repository.dir("engine").asFileTree.matching { exclude("target/**", "**/tests/**", "**/examples/**") },
                 buildPage.map { it.output },
             )
-            // The emulator of a PC needs x86_64.
-            abis = if (variant.buildType == "release") listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
+            abis = if (variant.buildType == "release") releaseAbis else debugAbis
             minSdk = variant.minSdk.apiLevel
             sdk = sdkComponents.sdkDirectory
             ndk = sdkComponents.ndkDirectory
