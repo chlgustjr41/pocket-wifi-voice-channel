@@ -140,10 +140,11 @@ private fun Banner(ui: RideUi, onClick: (() -> Unit)?) {
                 Text(stringResource(word), style = Type.banner, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                Small(R.drawable.ic_host, ui.hostName ?: stringResource(R.string.no_host), Modifier.widthIn(max = 130.dp))
+                val hostWidth = if (ui.audio.earwear == null) Modifier.weight(1f, fill = false) else Modifier.widthIn(max = 130.dp)
+                Small(R.drawable.ic_host, ui.hostName ?: stringResource(R.string.no_host), hostWidth)
                 ui.signalDbm?.let { Small(R.drawable.ic_signal, it.toString(), description = stringResource(R.string.signal_spoken, it)) }
                 ui.battery?.let { Small(R.drawable.ic_battery, stringResource(R.string.percent, it), description = stringResource(R.string.battery_spoken, it)) }
-                Small(ui.audioMode.icon, ui.audio.earwear.orEmpty(), Modifier.weight(1f), description = ui.audio.earwear ?: stringResource(R.string.sound_phone))
+                Small(ui.audioMode.icon, ui.audio.earwear.orEmpty(), if (ui.audio.earwear == null) Modifier else Modifier.weight(1f), description = ui.audio.earwear ?: stringResource(R.string.sound_phone))
             }
         }
     }
