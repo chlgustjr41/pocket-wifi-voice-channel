@@ -5,12 +5,14 @@ import android.media.AudioTrack
 import android.os.Process
 import dev.wifivc.engine.Engine
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal const val SAMPLE_RATE = 48_000
 internal const val BYTES_PER_10_MS = SAMPLE_RATE / 100 * 2
 
 /** Carries sound from the engine to the ears. Rests while nobody sends any. */
-class SpeakerPump(private val engine: Engine, private val path: SoundPath) {
+class SpeakerPump(private val engine: Engine, private val path: SoundPath, private val others: OtherApps) {
     @Volatile
     private var running = true
 
@@ -20,12 +22,15 @@ class SpeakerPump(private val engine: Engine, private val path: SoundPath) {
         try {
             while (running) {
                 if (!engine.waitForSound(REST_MS)) continue
+                others.lower()
                 track.play()
                 playUntilQuiet(track)
                 track.pause()
                 track.flush()
+                others.restore()
             }
         } finally {
+            others.restore()
             track.release()
         }
     }
@@ -63,10 +68,14 @@ class SpeakerPump(private val engine: Engine, private val path: SoundPath) {
         return track
     }
 
-    /** Returns when the thread has ended, so that the next pump can open the same device. */
-    fun stop() {
+    fun end() {
         running = false
-        worker.join(STOP_MS)
+    }
+
+    /** Returns when the thread has ended, so that the next pump can open the same device. */
+    suspend fun stop() {
+        end()
+        withContext(Dispatchers.IO) { worker.join(STOP_MS) }
     }
 
     private companion object {

@@ -1,6 +1,5 @@
 package dev.wifivc.app.ui.settings
 
-import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -28,10 +27,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifivc.app.R
+import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.settings.Alerts
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.Language
@@ -74,8 +73,6 @@ fun SettingsScreen(go: (Place) -> Unit, onBack: () -> Unit, model: SettingsViewM
     val level by remember(metering) { if (metering) model.level else emptyFlow() }.collectAsStateWithLifecycle(METER_MIN_DB)
     ui?.let { SettingsContent(it, level.takeIf { metering }, micAllowed, remember { context.versionName() }, model::change, allowMic, go, onBack) }
 }
-
-private fun Context.mayRecord() = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
 private fun Context.versionName(): String {
     val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -55,7 +55,7 @@ class AudioRouter @Inject constructor(@ApplicationContext context: Context) {
     private val _view = MutableStateFlow(AudioView())
     private var mode = AudioMode.Earwear
     private var micWanted = false
-    private var active = false
+    private var users = 0
 
     val view: StateFlow<AudioView> = _view
 
@@ -73,18 +73,16 @@ class AudioRouter @Inject constructor(@ApplicationContext context: Context) {
         if (new == AudioManager.MODE_NORMAL) apply()
     }
 
-    /** All calls come from the main thread. */
+    /** Every start needs its own [stop]. All calls come from the main thread. */
     fun start() {
-        if (active) return
-        active = true
+        if (users++ > 0) return
         audio.registerAudioDeviceCallback(devices, main)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audio.addOnModeChangedListener(main::post, modes)
         apply()
     }
 
     fun stop() {
-        if (!active) return
-        active = false
+        if (--users > 0) return
         main.removeCallbacks(backToMusic)
         audio.unregisterAudioDeviceCallback(devices)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audio.removeOnModeChangedListener(modes)
@@ -102,7 +100,7 @@ class AudioRouter @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private fun apply() {
-        if (!active) return
+        if (users == 0) return
         val headset = headset()
         val listenOnly = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in LISTEN_ONLY }
         val call = when (mode) {

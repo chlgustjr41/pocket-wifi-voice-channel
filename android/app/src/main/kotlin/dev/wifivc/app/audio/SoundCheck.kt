@@ -29,7 +29,7 @@ class SoundCheck @Inject constructor(private val room: VoiceRoom, private val ro
                 }
             } finally {
                 room.engine.setMetering(false)
-                pump?.stop()
+                pump?.end()
             }
         }
     }.flowOn(Dispatchers.Main)

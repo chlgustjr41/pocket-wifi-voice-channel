@@ -145,9 +145,9 @@ internal fun RouterContent(ui: RouterUi, actions: RouterActions, onBack: () -> U
 @Composable
 private fun Overview(ui: RouterUi, actions: RouterActions, open: (RouterPage) -> Unit) {
     when (val link = ui.link) {
-        RouterLink.SignedOut -> SignInCard(ui.pages.address, problem = null, actions.signIn)
+        is RouterLink.SignedOut -> SignInCard(ui.pages.address, link.problem, actions.signIn)
         RouterLink.Connecting -> Notice(stringResource(R.string.router_connecting), LocalPalette.current.card, R.drawable.ic_reload)
-        is RouterLink.Failed -> FailedCard(ui, link.problem, actions)
+        is RouterLink.Failed -> FailedCard(link.problem, actions)
         is RouterLink.Open -> {
             StatusCard(link.status)
             Pages(link.status, open)
@@ -181,22 +181,20 @@ private fun SignInCard(known: String, problem: Problem?, signIn: (String, String
 }
 
 @Composable
-private fun FailedCard(ui: RouterUi, problem: Problem, actions: RouterActions) {
+private fun FailedCard(problem: Problem, actions: RouterActions) {
     val palette = LocalPalette.current
-    when (problem) {
-        Problem.RouterPassword -> SignInCard(ui.pages.address, problem, actions.signIn)
-        is Problem.RouterKey -> Card(title = stringResource(R.string.router_key_title), paint = palette.warn) {
+    if (problem is Problem.RouterKey) {
+        Card(title = stringResource(R.string.router_key_title), paint = palette.warn) {
             Text(stringResource(R.string.router_key_why))
             Text(problem.seen, style = Type.hint)
             GloveButton(stringResource(R.string.router_key_trust), R.drawable.ic_check, { actions.trust(problem.seen) }, Modifier.fillMaxWidth(), paint = palette.danger)
             Text(stringResource(R.string.router_key_hint), style = Type.hint)
         }
-        else -> {
-            Notice(problem.text(), palette.warn, R.drawable.ic_alert)
-            Hint(stringResource(R.string.router_tries_again))
-            GloveButton(stringResource(R.string.router_sign_out), R.drawable.ic_leave, actions.signOut, Modifier.fillMaxWidth())
-        }
+    } else {
+        Notice(problem.text(), palette.warn, R.drawable.ic_alert)
+        Hint(stringResource(R.string.router_tries_again))
     }
+    GloveButton(stringResource(R.string.router_sign_out), R.drawable.ic_leave, actions.signOut, Modifier.fillMaxWidth())
 }
 
 @Composable

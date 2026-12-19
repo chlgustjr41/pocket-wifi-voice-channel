@@ -47,6 +47,8 @@ class RoomNotification(private val context: Context) {
 
     fun show(state: RoomState, texts: Context) = manager.notify(ID, build(state, texts))
 
+    fun remove() = manager.cancel(ID)
+
     private fun RoomState.title(): Int = when (link) {
         Link.Connected -> when (signal) {
             SignalLevel.WEAK, SignalLevel.EDGE -> R.string.status_weak

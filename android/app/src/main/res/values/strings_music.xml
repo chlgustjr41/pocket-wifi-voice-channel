@@ -22,7 +22,7 @@
     <string name="music_repeat_one">Repeat: one song</string>
     <string name="music_capture">Play another app</string>
     <string name="music_capture_stop">Stop playing another app</string>
-    <string name="music_capture_hint">Some apps do not allow this. Then nobody hears them.</string>
+    <string name="music_capture_hint">Android asks for the microphone and for a recording. Both are needed to pass the sound on. Some apps do not allow this. Then nobody hears them.</string>
     <string name="music_for_you">Music for you</string>
     <string name="music_my_volume">Your music volume</string>
     <string name="music_ears_hint">This changes only what you hear.</string>

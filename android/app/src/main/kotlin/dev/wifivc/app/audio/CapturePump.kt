@@ -10,26 +10,36 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.util.Log
 import androidx.annotation.RequiresApi
 import dev.wifivc.engine.Engine
-import dev.wifivc.engine.RoomException
 import kotlin.concurrent.thread
 
-/** Sends what another app plays to the DJ. Never our own voices. */
+/** Sends what another app plays to the DJ. Never our own voices. Needs the microphone permission. */
 @RequiresApi(Build.VERSION_CODES.Q)
-@SuppressLint("MissingPermission") // Android grants it together with the recording.
+@SuppressLint("MissingPermission") // The screen asks for it first.
 class CapturePump(private val engine: Engine, private val projection: MediaProjection, private val onEnd: () -> Unit) : AutoCloseable {
     @Volatile
     private var running = true
 
     private val callback = object : MediaProjection.Callback() {
-        /** The rider ended it in the status bar. */
+        /** The host ended it in the status bar. */
         override fun onStop() = onEnd()
     }
 
     private val worker = thread(name = "capture") {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         projection.registerCallback(callback, Handler(Looper.getMainLooper()))
+        try {
+            carry()
+        } catch (e: Exception) {
+            // Android has refused, or the host mode has ended and there is nobody to send to.
+            Log.w("Capture", "ended", e)
+        }
+        if (running) onEnd()
+    }
+
+    private fun carry() {
         val others = AudioPlaybackCaptureConfiguration.Builder(projection)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
             .addMatchingUsage(AudioAttributes.USAGE_GAME)
@@ -47,14 +57,11 @@ class CapturePump(private val engine: Engine, private val projection: MediaProje
             .setBufferSizeInBytes(BUFFER_MS * BYTES_PER_10_MS / 10)
             .build()
         try {
-            engine.setCapture(true)
             record.startRecording()
+            engine.setCapture(true)
             val sound = ByteArray(2 * BYTES_PER_10_MS)
             while (running && record.read(sound, 0, sound.size) == sound.size) engine.pushCapture(sound)
             engine.setCapture(false)
-        } catch (_: RoomException) {
-            // The host mode has ended, so there is nobody to send to.
-            onEnd()
         } finally {
             record.release()
         }

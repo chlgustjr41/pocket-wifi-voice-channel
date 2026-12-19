@@ -22,7 +22,7 @@
     <string name="music_repeat_one">반복: 한 곡</string>
     <string name="music_capture">다른 앱 소리 틀기</string>
     <string name="music_capture_stop">다른 앱 소리 멈추기</string>
-    <string name="music_capture_hint">어떤 앱은 이걸 막아요. 그러면 아무도 들을 수 없어요.</string>
+    <string name="music_capture_hint">Android가 마이크와 녹화를 물어봐요. 소리를 전하려면 둘 다 필요해요. 어떤 앱은 이걸 막아요. 그러면 아무도 들을 수 없어요.</string>
     <string name="music_for_you">나를 위한 음악</string>
     <string name="music_my_volume">내 음악 볼륨</string>
     <string name="music_ears_hint">내 귀에 들리는 소리만 바뀌어요.</string>

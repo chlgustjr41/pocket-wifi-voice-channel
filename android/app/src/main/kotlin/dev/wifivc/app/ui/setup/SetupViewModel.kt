@@ -2,16 +2,16 @@ package dev.wifivc.app.ui.setup
 
 import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.wifivc.app.audio.CheckPhase
 import dev.wifivc.app.audio.SoundCheck
+import dev.wifivc.app.core.may
+import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.settings.Language
 import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.SettingsStore
@@ -87,12 +87,10 @@ class SetupViewModel @Inject constructor(
     }
 
     private fun readPermissions() = Permissions(
-        microphone = granted(Manifest.permission.RECORD_AUDIO),
-        notifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) granted(Manifest.permission.POST_NOTIFICATIONS) else null,
+        microphone = context.mayRecord(),
+        notifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) context.may(Manifest.permission.POST_NOTIFICATIONS) else null,
         battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
     )
-
-    private fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     /** After Android has answered, or when the rider comes back from the settings of the phone. */
     fun refresh() {
@@ -131,7 +129,8 @@ class SetupViewModel @Inject constructor(
                 NAME_STEP -> settings.change { it.copy(riderName = cleanName(now.name)) }
                 SERVER_STEP -> saveServer(now)
             }
-            form.update { it?.copy(step = (it.step + 1).coerceAtMost(SETUP_STEPS)) }
+            // From the step that was left, so a second tap on the button does not skip one.
+            form.update { it?.copy(step = (now.step + 1).coerceAtMost(SETUP_STEPS)) }
         }
     }
 

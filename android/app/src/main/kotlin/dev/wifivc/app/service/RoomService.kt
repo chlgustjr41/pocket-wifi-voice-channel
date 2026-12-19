@@ -1,11 +1,9 @@
 package dev.wifivc.app.service
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
@@ -21,10 +19,12 @@ import dev.wifivc.app.audio.AudioRouter
 import dev.wifivc.app.audio.CapturePump
 import dev.wifivc.app.audio.CuePlayer
 import dev.wifivc.app.audio.MicPump
+import dev.wifivc.app.audio.OtherApps
 import dev.wifivc.app.audio.SoundPath
 import dev.wifivc.app.audio.SpeakerPump
 import dev.wifivc.app.audio.Speech
 import dev.wifivc.app.core.inLanguage
+import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.core.result
 import dev.wifivc.app.core.textLocale
 import dev.wifivc.app.host.HostControl
@@ -61,6 +61,7 @@ class RoomService : LifecycleService() {
     @Inject lateinit var secrets: SecretStore
     @Inject lateinit var wifi: WifiLink
     @Inject lateinit var router: AudioRouter
+    @Inject lateinit var others: OtherApps
     @Inject lateinit var cues: CuePlayer
     @Inject lateinit var speech: Speech
     @Inject lateinit var host: HostControl
@@ -68,9 +69,13 @@ class RoomService : LifecycleService() {
 
     private val notification by lazy { RoomNotification(this) }
     private val wakeLock by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wifivc:room") }
-    private val wifiLock by lazy {
-        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF
-        getSystemService(WifiManager::class.java).createWifiLock(mode, "wifivc:room")
+
+    /** The second kind works only with the screen on. Since Android 14 the first one is the same. */
+    private val wifiLocks by lazy {
+        @Suppress("DEPRECATION")
+        val always = WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        val modes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) listOf(always, WifiManager.WIFI_MODE_FULL_LOW_LATENCY) else listOf(always)
+        modes.map { getSystemService(WifiManager::class.java).createWifiLock(it, "wifivc:room") }
     }
     private var texts: Context = this
     private var speaker: SpeakerPump? = null
@@ -78,6 +83,7 @@ class RoomService : LifecycleService() {
     private var capture: AutoCloseable? = null
     private var changedRiders = emptySet<String>()
     private var running = false
+    private var leaving: Job? = null
     private val mayRecord = MutableStateFlow(false)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -105,11 +111,13 @@ class RoomService : LifecycleService() {
 
     @SuppressLint("WakelockTimeout") // The rider decides how long the trip is.
     private fun join() {
+        leaving?.cancel()
+        leaving = null
         useMicrophone()
         if (!running) {
             running = true
             wakeLock.acquire()
-            wifiLock.acquire()
+            wifiLocks.forEach { it.acquire() }
             wifi.start()
             router.start()
             keys.open()
@@ -140,7 +148,8 @@ class RoomService : LifecycleService() {
             combine(settings.settings, dj.distinctUntilChanged(), ::Pair).collect { (all, name) -> setVolumes(all, name) }
         }
         lifecycleScope.launch {
-            wifi.state.filterNotNull().distinctUntilChanged().collect { room.engine.networkAvailable() }
+            // Also when the same address comes back after a break.
+            wifi.state.filterNotNull().collect { room.engine.networkAvailable() }
         }
         lifecycleScope.launch {
             combine(settings.settings.map { it.audioMode }, room.state.map { it.micWanted }, ::Pair)
@@ -150,7 +159,7 @@ class RoomService : LifecycleService() {
         lifecycleScope.launch {
             router.view.map { it.path }.distinctUntilChanged().collect { path ->
                 speaker?.stop()
-                speaker = SpeakerPump(room.engine, path)
+                speaker = SpeakerPump(room.engine, path, others)
             }
         }
         lifecycleScope.launch {
@@ -175,7 +184,7 @@ class RoomService : LifecycleService() {
         host.watch(lifecycleScope)
     }
 
-    private fun setMicrophone(path: SoundPath?) {
+    private suspend fun setMicrophone(path: SoundPath?) {
         microphone?.stop()
         microphone = path?.let { MicPump(room.engine, it) }
     }
@@ -207,7 +216,7 @@ class RoomService : LifecycleService() {
 
     /** The rider can allow the microphone at any time, also after joining. */
     private fun useMicrophone() {
-        mayRecord.value = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        mayRecord.value = mayRecord()
         showInStatusBar(capturing = capture != null)
     }
 
@@ -229,16 +238,16 @@ class RoomService : LifecycleService() {
         showInStatusBar(capturing = true)
         val projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, consent) ?: return
         capture?.close()
+        others.onAir = true
         capture = CapturePump(room.engine, projection, onEnd = { lifecycleScope.launch { stopCapture() } })
     }
 
     private fun stopCapture() {
         capture?.close() ?: return
         capture = null
+        others.onAir = false
         if (running) showInStatusBar(capturing = false)
     }
-
-    private var leaving: Job? = null
 
     private fun leave() {
         if (!running || leaving != null) return
@@ -253,17 +262,19 @@ class RoomService : LifecycleService() {
     override fun onDestroy() {
         if (running) {
             running = false
-            capture?.close()
-            microphone?.stop()
-            speaker?.stop()
+            stopCapture()
+            microphone?.end()
+            speaker?.end()
             keys.close()
             router.stop()
             speech.stop()
             wifi.stop()
-            wifiLock.release()
+            wifiLocks.forEach { it.release() }
             wakeLock.release()
         }
         super.onDestroy()
+        // Android removes it too, but a last change of the state could have shown it again.
+        notification.remove()
     }
 
     companion object {

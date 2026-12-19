@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifivc.app.R
+import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.AppIcon
@@ -45,6 +46,7 @@ import dev.wifivc.app.ui.components.Notice
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.Stepper
 import dev.wifivc.app.ui.components.ToggleButton
+import dev.wifivc.app.ui.ride.rememberMicrophoneQuestion
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
@@ -73,6 +75,8 @@ fun MusicScreen(go: (Place) -> Unit, onBack: () -> Unit, model: MusicViewModel =
     val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
         answer.data?.takeIf { answer.resultCode == Activity.RESULT_OK }?.let(model::startCapture)
     }
+    val record = { projection.launch(context.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()) }
+    val askMicrophone = rememberMicrophoneQuestion { if (context.mayRecord()) record() }
     val actions = MusicActions(
         player = model::player,
         skipVote = model::skipVote,
@@ -81,7 +85,7 @@ fun MusicScreen(go: (Place) -> Unit, onBack: () -> Unit, model: MusicViewModel =
         move = model::move,
         remove = model::remove,
         clear = model::clear,
-        startCapture = { projection.launch(context.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()) },
+        startCapture = { if (context.mayRecord()) record() else askMicrophone() },
         stopCapture = model::stopCapture,
         setMusicOn = model::setMusicOn,
         setMusicLevel = model::setMusicLevel,

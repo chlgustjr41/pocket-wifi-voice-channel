@@ -1,21 +1,20 @@
 package dev.wifivc.app.ui.ride
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.wifivc.app.audio.AudioRouter
 import dev.wifivc.app.core.Messages
+import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.core.orTell
 import dev.wifivc.app.core.result
 import dev.wifivc.app.network.WifiLink
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.service.RoomService
 import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.engine.Link
 import dev.wifivc.engine.PlayerAction
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -36,7 +35,7 @@ class RideViewModel @Inject constructor(
     router: AudioRouter,
     wifi: WifiLink,
 ) : ViewModel() {
-    private val mayRecord = MutableStateFlow(checkMicrophone())
+    private val mayRecord = MutableStateFlow(context.mayRecord())
 
     private val phone = combine(
         flow {
@@ -56,8 +55,8 @@ class RideViewModel @Inject constructor(
 
     /** After Android has asked the rider, or when the rider comes back from the settings. */
     fun microphoneAnswered() {
-        mayRecord.value = checkMicrophone()
-        if (mayRecord.value) RoomService.microphoneAllowed(context)
+        mayRecord.value = context.mayRecord()
+        if (mayRecord.value && room.state.value.link != Link.Offline) RoomService.microphoneAllowed(context)
     }
 
     fun talk(down: Boolean) = room.engine.talkKey(down)
@@ -74,8 +73,6 @@ class RideViewModel @Inject constructor(
     fun setMusic(on: Boolean) {
         viewModelScope.launch { settings.change { it.copy(musicOn = on) } }
     }
-
-    private fun checkMicrophone() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private companion object {
         const val REFRESH_MS = 2_000L

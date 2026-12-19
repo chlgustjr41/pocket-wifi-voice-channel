@@ -87,7 +87,7 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
 
     @Test
     fun `signing in needs a password`() {
-        show(RouterLink.SignedOut)
+        show(RouterLink.SignedOut())
         rule.onAllNodes(hasText(text(R.string.router_sign_in)) and hasClickAction()).assertCountEquals(0)
         rule.onNode(hasSetTextAction() and hasText(text(R.string.router_admin_password), substring = true)).performScrollTo().performTextInput("secret")
         rule.press(text(R.string.router_sign_in))
@@ -96,7 +96,7 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
 
     @Test
     fun `a wrong password can be typed again`() {
-        show(RouterLink.Failed(Problem.RouterPassword))
+        show(RouterLink.SignedOut(Problem.RouterPassword))
         rule.assertShows(text(R.string.problem_router_password))
         rule.assertShows(text(R.string.router_sign_in_why))
     }

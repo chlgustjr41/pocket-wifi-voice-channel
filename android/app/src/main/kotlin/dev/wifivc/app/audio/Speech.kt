@@ -20,7 +20,8 @@ class Speech @Inject constructor(@ApplicationContext private val context: Contex
     val available: StateFlow<Boolean?> = _available
 
     fun start(language: Locale) {
-        if (engine != null && language == this.language) return
+        // Without a voice, try again: the rider may have installed one by now.
+        if (engine != null && language == this.language && _available.value != false) return
         stop()
         this.language = language
         engine = TextToSpeech(context) { status -> if (status == TextToSpeech.SUCCESS) chooseVoice() else _available.value = false }

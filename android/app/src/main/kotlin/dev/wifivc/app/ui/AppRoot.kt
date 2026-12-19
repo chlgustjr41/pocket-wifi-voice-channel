@@ -17,6 +17,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +59,7 @@ fun AppRoot(app: AppViewModel = hiltViewModel()) {
     val now = ui ?: return
     val palette = now.settings.theme.palette()
     val navigator = rememberNavigator(if (now.settings.setupDone) Place.Ride else Place.Setup)
-    var locked by remember { mutableStateOf(false) }
+    var locked by rememberSaveable { mutableStateOf(false) }
 
     WindowRules(now, palette, navigator.place)
     InLanguage(now.settings.language) {

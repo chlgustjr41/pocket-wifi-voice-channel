@@ -32,8 +32,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 sealed interface RouterLink {
-    /** This phone does not know the password. */
-    data object SignedOut : RouterLink
+    /** This phone does not know the password. [problem] is why the last one did not work. */
+    data class SignedOut(val problem: Problem? = null) : RouterLink
     data object Connecting : RouterLink
     data class Failed(val problem: Problem) : RouterLink
     data class Open(val status: RouterStatus) : RouterLink
@@ -64,7 +64,7 @@ class RouterControl @Inject constructor(
     /** Typed, but not sent yet: the host has to look at the new key of the router first. */
     private class Waiting(val address: String, val password: String, val key: String)
     private var waiting: Waiting? = null
-    private val _link = MutableStateFlow<RouterLink>(RouterLink.SignedOut)
+    private val _link = MutableStateFlow<RouterLink>(RouterLink.SignedOut())
     private val _change = MutableStateFlow<WifiChange?>(null)
     private val _webPage = MutableStateFlow<WebPage?>(null)
 
@@ -78,9 +78,11 @@ class RouterControl @Inject constructor(
 
     /** Runs something on the router, after signing in with the saved password. */
     suspend fun <T> ask(work: suspend Router.() -> T): AppResult<T> {
-        val password = secrets.get(SecretStore.ROUTER)
-        if (password.isEmpty()) return AppResult.Failed(Problem.RouterPassword)
-        return lock.withLock { attempt { connection(password).work() } }
+        return lock.withLock {
+            // Read in here, so that nothing signs in again behind a sign-out.
+            val password = secrets.get(SecretStore.ROUTER)
+            if (password.isEmpty()) AppResult.Failed(Problem.RouterPassword) else attempt { connection(password).work() }
+        }
     }
 
     /** Keeps the password after it has worked once. */
@@ -99,8 +101,12 @@ class RouterControl @Inject constructor(
             }
             is AppResult.Failed -> {
                 val problem = opened.problem
-                if (problem is Problem.RouterKey) waiting = Waiting(address, password, problem.seen)
-                _link.value = RouterLink.Failed(problem)
+                if (problem is Problem.RouterKey) {
+                    waiting = Waiting(address, password, problem.seen)
+                    _link.value = RouterLink.Failed(problem)
+                } else {
+                    _link.value = RouterLink.SignedOut(problem)
+                }
             }
         }
     }
@@ -108,9 +114,9 @@ class RouterControl @Inject constructor(
     /** The key stays, so another router is noticed next time. */
     suspend fun signOut() {
         waiting = null
-        lock.withLock { close() }
         secrets.set(SecretStore.ROUTER, "")
-        _link.value = RouterLink.SignedOut
+        lock.withLock { close() }
+        _link.value = RouterLink.SignedOut()
     }
 
     /** The host has looked at the warning and says that the router with this key is theirs. */
@@ -122,12 +128,18 @@ class RouterControl @Inject constructor(
 
     /** Asks the router how it is, for the screen. */
     suspend fun refresh() {
-        if (_link.value !is RouterLink.Open) _link.value = RouterLink.Connecting
-        val answer = ask { status() }
-        _link.value = when {
-            answer is AppResult.Done -> RouterLink.Open(answer.value)
-            secrets.get(SecretStore.ROUTER).isEmpty() -> RouterLink.SignedOut
-            else -> RouterLink.Failed((answer as AppResult.Failed).problem)
+        // Without a password, the host is typing one or reads why the last one did not work.
+        if (secrets.get(SecretStore.ROUTER).isEmpty()) return
+        if (_link.value is RouterLink.SignedOut) _link.value = RouterLink.Connecting
+        when (val answer = ask { status() }) {
+            is AppResult.Done -> _link.value = RouterLink.Open(answer.value)
+            is AppResult.Failed -> if (answer.problem == Problem.RouterPassword) {
+                // Somebody has changed it on the router. Sending the old one again does not help.
+                secrets.set(SecretStore.ROUTER, "")
+                _link.value = RouterLink.SignedOut(answer.problem)
+            } else {
+                _link.value = RouterLink.Failed(answer.problem)
+            }
         }
     }
 
