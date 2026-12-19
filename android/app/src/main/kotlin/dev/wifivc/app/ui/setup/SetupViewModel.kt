@@ -138,8 +138,7 @@ class SetupViewModel @Inject constructor(
     private suspend fun saveServer(now: SetupForm) {
         val host = now.host.trim()
         val id = settings.now().serverId
-        // Another address may belong to another server, so its old certificate does not count.
-        settings.changeServer(id) { it.copy(host = host, fingerprint = it.fingerprint.takeIf { _ -> it.host == host }) }
+        settings.changeServer(id) { it.copy(host = host) }
         if (now.password.isNotEmpty()) {
             secrets.set(SecretStore.voice(id), now.password)
             hasPassword.value = true

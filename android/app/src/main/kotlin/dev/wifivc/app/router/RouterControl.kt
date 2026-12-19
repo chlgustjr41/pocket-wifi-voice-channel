@@ -59,6 +59,9 @@ class RouterControl @Inject constructor(
     private val lock = Mutex()
     private var router: Router? = null
     private var onScreen = false
+
+    /** Typed, but not sent yet: the host has to look at the new key of the router first. */
+    private var waitingPassword = ""
     private val _link = MutableStateFlow<RouterLink>(RouterLink.SignedOut)
     private val _change = MutableStateFlow<WifiChange?>(null)
 
@@ -87,21 +90,26 @@ class RouterControl @Inject constructor(
                 secrets.set(SecretStore.ROUTER, password)
                 refresh()
             }
-            is AppResult.Failed -> _link.value = RouterLink.Failed(opened.problem)
+            is AppResult.Failed -> {
+                if (opened.problem is Problem.RouterKey) waitingPassword = password
+                _link.value = RouterLink.Failed(opened.problem)
+            }
         }
     }
 
+    /** The key stays, so another router is noticed next time. */
     suspend fun signOut() {
         lock.withLock { close() }
         secrets.set(SecretStore.ROUTER, "")
-        settings.change { it.copy(router = it.router.copy(key = "")) }
         _link.value = RouterLink.SignedOut
     }
 
     /** The host has looked at the warning and says that the router with this key is theirs. */
     suspend fun trust(key: String) {
         settings.change { it.copy(router = it.router.copy(key = key)) }
-        refresh()
+        val password = waitingPassword
+        waitingPassword = ""
+        if (password.isEmpty()) refresh() else signIn(address(), password)
     }
 
     /** Asks the router how it is, for the screen. */

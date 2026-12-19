@@ -79,6 +79,10 @@ impl Phone {
     /// A rider who types the PIN when the app asks for it.
     async fn join_with_pin(port: u16, name: &str, host: &str) -> Self {
         let phone = Self::join(port, name).await;
+        phone.asked_for_pin(host).await;
+        // Whoever puts the question off can have it again.
+        phone.seen.notices.lock().clear();
+        phone.engine.ask_for_pin();
         let hub_id = phone.asked_for_pin(host).await;
         phone.engine.set_pin(hub_id, Some(PIN.into()));
         phone.until("the hub", is_member).await;

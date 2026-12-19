@@ -53,6 +53,8 @@ data class RouterPages(
     val prompt: PromptSettings? = null,
     val backups: List<RouterBackup> = emptyList(),
     val setup: SetupUi = SetupUi(),
+    /** The address of the router's own page. Only this phone can open it, and only while the screen is open. */
+    val webPage: String? = null,
 )
 
 data class RouterUi(val link: RouterLink, val change: WifiChange?, val pages: RouterPages)
@@ -141,6 +143,11 @@ class RouterViewModel @Inject constructor(
     fun changePrompt(prompt: PromptSettings) = work({ router.ask { setPrompt(prompt) } }) {
         pages.update { it.copy(prompt = prompt) }
         tell(R.string.router_prompt_saved)
+    }
+
+    fun openWebPage() {
+        pages.update { it.copy(webPage = null) }
+        work({ router.ask { webPage() } }) { address -> pages.update { it.copy(webPage = "$address/") } }
     }
 
     fun makeBackup() = work(::backUp) { tell(R.string.router_backup_saved) }

@@ -6,8 +6,10 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 use tokio::runtime::Handle;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 use wifivc_router::*;
 
 const ROUTER: &str = "wifivc-router-router-1";
@@ -156,6 +158,39 @@ async fn a_changed_key_stops_us_before_the_password() {
         None,
     );
     assert_eq!(nobody.await.err(), Some(RouterError::Unreachable));
+}
+
+/// What a browser gets from this address.
+async fn page(address: &str) -> std::io::Result<String> {
+    let mut browser = TcpStream::connect(address.strip_prefix("http://").unwrap()).await?;
+    browser
+        .write_all(b"GET / HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n")
+        .await?;
+    let mut answer = String::new();
+    browser.read_to_string(&mut answer).await?;
+    Ok(answer)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the router stand-in"]
+async fn the_web_page_comes_through_the_safe_connection() {
+    let router = open().await;
+    let old = router.web_page().await.unwrap();
+    assert!(page(&old).await.unwrap().starts_with("HTTP/1.0 200"));
+    let new = router.web_page().await.unwrap();
+    assert!(page(&new).await.unwrap().contains("<html"));
+    until("only one address works", 5, async || {
+        page(&old).await.is_err()
+    })
+    .await;
+
+    let mut waiting = TcpStream::connect(new.strip_prefix("http://").unwrap())
+        .await
+        .unwrap();
+    drop(router);
+    let ends = timeout(Duration::from_secs(5), waiting.read(&mut [0; 1])).await;
+    assert!(matches!(ends, Ok(Ok(0) | Err(_))), "nothing stays open");
+    assert!(page(&new).await.is_err());
 }
 
 #[tokio::test(flavor = "multi_thread")]

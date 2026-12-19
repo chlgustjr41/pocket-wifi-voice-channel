@@ -6,10 +6,15 @@ mod ssh;
 mod types;
 mod values;
 
+use std::net::Ipv4Addr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use parking_lot::Mutex;
+use tokio::io::copy_bidirectional;
+use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
+use tokio::task::JoinSet;
 
 use files::{CHECK, FILES, Installed, compare};
 use ssh::Ssh;
@@ -31,6 +36,8 @@ struct Connection {
 #[derive(uniffi::Object)]
 pub struct Router {
     connection: Arc<Connection>,
+    /// Ends together with this object.
+    web: Mutex<JoinSet<()>>,
     runtime: Handle,
 }
 
@@ -71,6 +78,13 @@ impl Connection {
         Ok(())
     }
 
+    async fn pass_on(self: Arc<Self>, mut browser: TcpStream) {
+        match self.ssh.web().await {
+            Ok(mut web) => drop(copy_bidirectional(&mut browser, &mut web).await),
+            Err(e) => tracing::warn!("router: web page: {e}"),
+        }
+    }
+
     async fn status(&self) -> Result<RouterStatus, RouterError> {
         let has_files = self.installed().await? == Installed::Same;
         let answer = if has_files {
@@ -102,6 +116,15 @@ impl Connection {
     }
 }
 
+/// Passes on everything that arrives at this port.
+async fn serve_web(port: TcpListener, connection: Arc<Connection>) {
+    let mut browsers = JoinSet::new();
+    while let Ok((browser, _)) = port.accept().await {
+        browsers.spawn(connection.clone().pass_on(browser));
+        while browsers.try_join_next().is_some() {}
+    }
+}
+
 impl Router {
     /// `known_key` is the key from the first visit. A changed key is an error
     /// before the password is sent.
@@ -124,6 +147,7 @@ impl Router {
         let connection = Arc::new(opening.await.map_err(stopped)??);
         Ok(Arc::new(Self {
             connection,
+            web: Mutex::default(),
             runtime,
         }))
     }
@@ -332,6 +356,29 @@ impl Router {
         .await?;
         tracing::info!("router: restored a backup");
         Ok(())
+    }
+
+    /// The address of the router's own web page for this phone only. Everything
+    /// goes through this connection, because the page itself is not encrypted.
+    pub async fn web_page(&self) -> Result<String, RouterError> {
+        let opening = async {
+            let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+            let address = port.local_addr()?;
+            Ok((port, format!("http://{address}")))
+        };
+        let (port, address) = self
+            .on_runtime(|_| async move {
+                opening
+                    .await
+                    .map_err(|e: std::io::Error| RouterError::Failed {
+                        reason: e.to_string(),
+                    })
+            })
+            .await?;
+        let mut web = JoinSet::new();
+        web.spawn_on(serve_web(port, self.connection.clone()), &self.runtime);
+        *self.web.lock() = web;
+        Ok(address)
     }
 
     pub async fn reboot(&self) -> Result<(), RouterError> {

@@ -62,7 +62,7 @@
     <string name="sound_now">지금</string>
     <string name="sound_you_hear">듣는 기기</string>
     <string name="sound_microphone">말하는 기기</string>
-    <string name="sound_phone">이 휴대폰</string>
+    <string name="sound_phone">휴대폰</string>
     <string name="sound_quality">음질</string>
     <string name="sound_quality_call">통화</string>
     <string name="sound_quality_music">음악</string>

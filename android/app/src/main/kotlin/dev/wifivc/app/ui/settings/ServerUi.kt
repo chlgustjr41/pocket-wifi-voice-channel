@@ -44,12 +44,7 @@ internal fun isValidHost(host: String): Boolean = host.isNotBlank() && host.none
 internal fun ServerDraft.errors(): ServerErrors =
     ServerErrors(host = !isValidHost(host), port = port.toIntOrNull()?.let { it !in 1..MAX_PORT } ?: true)
 
-/** A changed address may belong to another server, so the old certificate does not count any more. */
-internal fun ServerDraft.toServer(before: Server?): Server {
-    val address = host.trim()
-    val number = port.toInt()
-    val same = before != null && before.host == address && before.port == number
-    return Server(id, label.trim().takeUnless { isPreset }.orEmpty(), address, number, fingerprint.takeIf { same })
-}
+/** The certificate stays with a new address. So the app asks before it sends the saved password to another server. */
+internal fun ServerDraft.toServer() = Server(id, label.trim().takeUnless { isPreset }.orEmpty(), host.trim(), port.toInt(), fingerprint)
 
 private const val MAX_PORT = 65_535

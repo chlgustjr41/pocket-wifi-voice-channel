@@ -57,6 +57,7 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
         makeBackup = { calls += "makeBackup" },
         restore = { calls += "restore" },
         setUp = { calls += "setUp:${it.password}" },
+        openWebPage = { calls += "openWebPage" },
     )
 
     private val wifi = WifiSettings("Test Wifi", "test-password", false, 1u, null, false)
@@ -176,6 +177,14 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
         rule.press(text(R.string.router_prompt_every))
         rule.press(text(R.string.server_save))
         assertEquals(listOf("loadPrompt", "changePrompt:EVERY_JOIN"), calls)
+    }
+
+    @Test
+    fun `the router's own page waits for its address`() {
+        show()
+        rule.press(text(R.string.router_admin))
+        rule.assertShows(text(R.string.router_loading))
+        assertEquals(listOf("openWebPage"), calls)
     }
 
     @Test

@@ -108,7 +108,7 @@ internal fun SetupContent(ui: SetupUi, actions: SetupActions, go: (Place) -> Uni
             else -> Gloves(ui)
         }
         if (step < SETUP_STEPS) {
-            MainButton(stringResource(R.string.setup_next), R.drawable.ic_next, actions.next, enabled = ui.form.canGoOn)
+            MainButton(stringResource(R.string.setup_next), R.drawable.ic_forward, actions.next, enabled = ui.form.canGoOn)
         } else {
             MainButton(stringResource(R.string.setup_finish), R.drawable.ic_check, actions.finish)
         }

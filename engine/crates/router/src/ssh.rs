@@ -4,9 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use parking_lot::Mutex;
-use russh::ChannelMsg;
 use russh::client::{self, Handle};
 use russh::keys::{HashAlg, PublicKeyOrCertificate};
+use russh::{ChannelMsg, ChannelStream};
 use tokio::time::timeout;
 
 use crate::types::RouterError;
@@ -92,6 +92,17 @@ impl Ssh {
 
     pub fn is_closed(&self) -> bool {
         self.session.is_closed()
+    }
+
+    /// A connection to the web server of the router itself. It is as safe as the
+    /// rest of this session.
+    pub async fn web(&self) -> Result<ChannelStream<client::Msg>, RouterError> {
+        let channel = self
+            .session
+            .channel_open_direct_tcpip("127.0.0.1", 80, "127.0.0.1", 0)
+            .await
+            .map_err(failed)?;
+        Ok(channel.into_stream())
     }
 
     /// Runs one of our own commands. No text from outside can become a command,

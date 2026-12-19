@@ -26,10 +26,13 @@ The server checks the role on every request. The web page only hides what would 
 - **Text from others** is always shown as text, never as a page or a command. Names have strict rules.
 - **Identity of the host.** Each host phone has its own key. The app sends the PIN only to a host that has
   proved its key, or to one that the old host has named.
-- **Voice server.** The app remembers its certificate and warns when it changes.
+- **Voice server.** The app remembers its certificate. When it changes, also after a new address, the app warns
+  before it sends the password.
 - **Router.** The app remembers the key of the router and stops before it sends the password when the key
   has changed. It runs a fixed list of commands. Values never become part of a command. Nothing from the
   web page or from other riders can reach this part.
+- **The router's own page** comes to the host phone through the same safe connection. The app opens no other
+  page, and plain HTTP is off for every other address.
 - **Passwords on the phone** are encrypted with a key that stays in the key chip of the phone. They are not
   in backups, logs or the diagnostics file.
 - **Wi-Fi changes** go back by themselves when the host phone cannot come back within 90 seconds.
@@ -51,6 +54,10 @@ The server checks the role on every request. The web page only hides what would 
    it. Router backups hold them too, and stay inside the app.
 7. **The join prompt answers every web address with the group's page.** It does so only for plain `http://`
    pages, and only while the router has no internet. Pages with `https://` simply do not open.
+8. **The first visit counts.** The app cannot know the key of a router or the certificate of a voice server that
+   it has never seen. It remembers what it sees first. Do the first setup at home, with nobody else on the Wi-Fi.
+9. **"Open the channel page" gives the browser of the host phone the rights of the host.** The key for that is in
+   the part of the address that browsers do not send, and the page removes it at once. It ends when hosting ends.
 
 ## Before a trip
 

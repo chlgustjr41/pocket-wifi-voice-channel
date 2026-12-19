@@ -135,22 +135,13 @@ class SettingsLogicTest {
     }
 
     @Test
-    fun `saving keeps the certificate when the address is the same`() {
-        val before = Server("x", "Home", "192.168.8.1", 64738, "abcd")
-        assertEquals("abcd", draft(fingerprint = "abcd").toServer(before).fingerprint)
-    }
-
-    @Test
-    fun `saving drops the certificate when the host or the port changed`() {
-        val before = Server("x", "Home", "192.168.8.1", 64738, "abcd")
-        assertNull(draft(host = "192.168.8.2", fingerprint = "abcd").toServer(before).fingerprint)
-        assertNull(draft(port = "1234", fingerprint = "abcd").toServer(before).fingerprint)
-        assertNull(draft(fingerprint = "abcd").toServer(null).fingerprint)
+    fun `a new address keeps the certificate, so another server is noticed`() {
+        assertEquals("abcd", draft(host = "192.168.8.2", port = "1234", fingerprint = "abcd").toServer().fingerprint)
     }
 
     @Test
     fun `saving trims the words and the label`() {
-        val server = draft(host = " slope.lan ").toServer(null)
+        val server = draft(host = " slope.lan ").toServer()
         assertEquals("slope.lan", server.host)
         assertEquals("Home", server.label)
         assertEquals(64738, server.port)
@@ -160,6 +151,6 @@ class SettingsLogicTest {
     fun `a preset has no label of its own`() {
         val preset = ServerDraft(Server.SLOPE, "Slope", "192.168.8.1", "64738")
         assertTrue(preset.isPreset)
-        assertEquals("", preset.toServer(null).label)
+        assertEquals("", preset.toServer().label)
     }
 }

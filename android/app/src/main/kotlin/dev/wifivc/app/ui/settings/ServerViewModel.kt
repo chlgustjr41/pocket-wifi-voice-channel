@@ -83,8 +83,7 @@ class ServerViewModel @Inject constructor(
         tried.value = true
         if (now.errors().any) return
         viewModelScope.launch {
-            val before = settings.now()
-            val server = now.toServer(before.servers.firstOrNull { it.id == now.id })
+            val server = now.toServer()
             settings.change { all ->
                 val known = all.servers.any { it.id == server.id }
                 all.copy(servers = if (known) all.servers.map { if (it.id == server.id) server else it } else all.servers + server, serverId = server.id)

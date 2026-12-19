@@ -236,7 +236,7 @@ private fun StageRow(stage: SetupStage, setup: SetupUi) {
         in setup.done -> R.drawable.ic_check to R.string.router_stage_done
         setup.running -> R.drawable.ic_reload to R.string.router_stage_running
         setup.failed -> R.drawable.ic_alert to R.string.router_stage_failed
-        else -> R.drawable.ic_next to R.string.router_stage_waiting
+        else -> R.drawable.ic_forward to R.string.router_stage_waiting
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Sizes.gap), Alignment.CenterVertically) {
         AppIcon(icon)
