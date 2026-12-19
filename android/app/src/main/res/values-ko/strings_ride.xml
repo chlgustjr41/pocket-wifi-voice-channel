@@ -6,7 +6,7 @@
     <string name="status_silent">조용히</string>
     <string name="no_host">호스트 없음</string>
     <string name="signal_spoken">신호 %1$d dBm</string>
-    <string name="battery_spoken">배터리 %1$d퍼센트</string>
+    <string name="battery_spoken">배터리: %1$d%%</string>
 
     <!-- Riders -->
     <string name="nobody_here">아직 다른 사람이 없어요</string>

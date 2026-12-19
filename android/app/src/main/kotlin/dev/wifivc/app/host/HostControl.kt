@@ -31,6 +31,9 @@ sealed interface ScanState {
     data class Done(val result: ScanResult) : ScanState
 }
 
+/** Where riders find the page of the group. [url] is null when there is no host any more. */
+data class HubPage(val url: String?)
+
 /** Turns this phone into the host: the DJ and the web page for the group. */
 @Singleton
 class HostControl @Inject constructor(
@@ -43,23 +46,30 @@ class HostControl @Inject constructor(
 ) {
     private val _status = MutableStateFlow<HostStatus?>(null)
     private val _scan = MutableStateFlow<ScanState>(ScanState.Idle)
+    private val _page = MutableStateFlow<HubPage?>(null)
 
     /** Null while this phone is not the host. */
     val status: StateFlow<HostStatus?> = _status
     val scan: StateFlow<ScanState> = _scan
+
+    /** Null as long as this phone has never been the host. */
+    val page: StateFlow<HubPage?> = _page
 
     suspend fun start(): AppResult<Unit> {
         val address = wifi.state.value?.address ?: return AppResult.Failed(Problem.NoWifi)
         val all = settings.change { if (it.host.pin.isEmpty()) it.copy(host = it.host.copy(pin = newPin())) else it }
         val started = room.ask { startHost(engineSettings(all, address)) }
         _status.value = room.engine.hostStatus()
+        _status.value?.let { _page.value = HubPage(it.url) }
         if (started is AppResult.Done) scanMusic()
         return started
     }
 
     /** With [movedTo], the web page of another phone, everybody goes there. */
     suspend fun stop(movedTo: String?) {
+        if (_status.value == null) return
         room.ask { stopHost(movedTo) }
+        _page.value = HubPage(movedTo)
         _status.value = null
         _scan.value = ScanState.Idle
     }
@@ -69,6 +79,13 @@ class HostControl @Inject constructor(
         val address = wifi.state.value?.address ?: return
         val changed = engineSettings(settings.now(), address)
         result { room.engine.setHostSettings(changed) }
+    }
+
+    /** [on]: the router sends everybody who opens [SHORT_URL] to this phone. */
+    suspend fun useShortAddress(on: Boolean) {
+        if (settings.now().host.shortAddress == on) return
+        settings.change { it.copy(host = it.host.copy(shortAddress = on)) }
+        applySettings()
     }
 
     suspend fun scanMusic() {

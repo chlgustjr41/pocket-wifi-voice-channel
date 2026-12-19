@@ -2,6 +2,7 @@ package dev.wifivc.app.core
 
 import dev.wifivc.engine.RoomException
 import dev.wifivc.engine.model.ErrorCode
+import dev.wifivc.engine.router.Field
 
 /** The result of something that can go wrong. No layer throws at another one. */
 sealed interface AppResult<out T> {
@@ -15,6 +16,12 @@ sealed interface Problem {
     data object NoWifi : Problem
     data object NoAnswer : Problem
     data class Refused(val code: ErrorCode) : Problem
+    data object NoRouter : Problem
+    data object RouterPassword : Problem
+
+    /** [seen] is the key that the router shows now. */
+    data class RouterKey(val seen: String) : Problem
+    data class RouterValue(val field: Field) : Problem
 
     /** A technical reason, shown as it is. */
     data class Other(val reason: String) : Problem

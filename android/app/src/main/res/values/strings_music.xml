@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music -->
+    <string name="music_no_dj_why">Nobody plays music right now. The host has to turn on host mode first.</string>
+    <string name="music_idle">Nothing playing</string>
+    <string name="music_idle_hint">Add a song to the queue.</string>
+    <string name="music_state_playing">Playing</string>
+    <string name="music_state_paused">Paused</string>
+    <string name="music_state_capture">Playing another app</string>
+    <string name="music_added_by">Added by %1$s</string>
+    <string name="music_time">%1$s of %2$s</string>
+    <string name="music_progress">Song progress</string>
+    <string name="music_for_everybody">For everybody</string>
+    <string name="music_previous">Previous song</string>
+    <string name="music_back_15">15 s back</string>
+    <string name="music_forward_15">15 s forward</string>
+    <string name="music_group_volume">Music volume for everybody</string>
+    <string name="music_shuffle_on">Shuffle: on</string>
+    <string name="music_shuffle_off">Shuffle: off</string>
+    <string name="music_repeat_off">Repeat: off</string>
+    <string name="music_repeat_all">Repeat: all</string>
+    <string name="music_repeat_one">Repeat: one song</string>
+    <string name="music_capture">Play another app</string>
+    <string name="music_capture_stop">Stop playing another app</string>
+    <string name="music_capture_hint">Some apps do not allow this. Then nobody hears them.</string>
+    <string name="music_for_you">Music for you</string>
+    <string name="music_my_volume">Your music volume</string>
+    <string name="music_ears_hint">This changes only what you hear.</string>
+    <string name="music_skip">Vote to skip (%1$d of %2$d)</string>
+    <string name="music_skip_voted">Skip vote sent (%1$d of %2$d)</string>
+    <string name="music_add_songs">Add songs</string>
+    <string name="music_need_pin">Without the group PIN you can see what is playing, but you cannot add songs.</string>
+    <string name="music_queue">Up next</string>
+    <string name="music_queue_empty">The queue is empty.</string>
+    <string name="music_up">Up</string>
+    <string name="music_down">Down</string>
+    <string name="music_remove_short">Remove</string>
+    <string name="music_move_up">Move %1$s up</string>
+    <string name="music_move_down">Move %1$s down</string>
+    <string name="music_remove">Remove %1$s</string>
+    <string name="music_clear">Clear the queue</string>
+    <string name="music_clear_ask">Remove all songs from the queue?</string>
+
+    <!-- Songs -->
+    <string name="songs_search">Search songs</string>
+    <string name="songs_loading">Loading…</string>
+    <string name="songs_none">No songs found.</string>
+    <string name="songs_none_at_all">The host has no songs yet.</string>
+    <string name="songs_add">Add</string>
+    <string name="songs_added">Added</string>
+</resources>

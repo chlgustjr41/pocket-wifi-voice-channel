@@ -16,6 +16,7 @@ import dev.wifivc.app.ui.components.Hint
 import dev.wifivc.app.ui.components.MainButton
 import dev.wifivc.app.ui.components.Notice
 import dev.wifivc.app.ui.components.Screen
+import dev.wifivc.app.ui.components.shortPrint
 import dev.wifivc.app.ui.components.title
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.engine.LinkProblem
@@ -81,6 +82,3 @@ internal fun TroubleContent(ui: TroubleUi, onRetry: () -> Unit, onTrust: (String
         }
     }
 }
-
-/** Enough of a fingerprint to compare it by eye. */
-private fun String.shortPrint(): String = take(16).chunked(4).joinToString(" ")

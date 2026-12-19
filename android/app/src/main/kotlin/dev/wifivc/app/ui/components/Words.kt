@@ -9,6 +9,7 @@ import dev.wifivc.app.settings.AudioMode
 import dev.wifivc.app.settings.Server
 import dev.wifivc.engine.LinkProblem
 import dev.wifivc.engine.model.ErrorCode
+import dev.wifivc.engine.router.Field as RouterField
 
 // Words for things that several screens show.
 
@@ -18,8 +19,28 @@ fun Problem.text(): String = when (this) {
     Problem.NoWifi -> stringResource(R.string.problem_no_wifi)
     Problem.NoAnswer -> stringResource(R.string.problem_no_answer)
     is Problem.Refused -> code.text()
+    Problem.NoRouter -> stringResource(R.string.problem_no_router)
+    Problem.RouterPassword -> stringResource(R.string.problem_router_password)
+    is Problem.RouterKey -> stringResource(R.string.problem_router_key)
+    is Problem.RouterValue -> field.text()
     is Problem.Other -> stringResource(R.string.problem_other, reason)
 }
+
+@Composable
+private fun RouterField.text(): String = stringResource(
+    when (this) {
+        RouterField.WIFI_NAME -> R.string.value_wifi_name
+        RouterField.WIFI_PASSWORD -> R.string.value_wifi_password
+        RouterField.CHANNEL -> R.string.value_channel
+        RouterField.POWER -> R.string.value_power
+        RouterField.VOICE_PASSWORD -> R.string.value_voice_password
+        RouterField.ADMIN_PASSWORD -> R.string.value_admin_password
+        RouterField.MAX_USERS -> R.string.value_max_users
+        RouterField.MAX_BANDWIDTH -> R.string.value_max_bandwidth
+        RouterField.NOTE -> R.string.value_note
+        RouterField.HUB_ADDRESS -> R.string.value_hub_address
+    },
+)
 
 @Composable
 fun ErrorCode.text(): String = stringResource(
@@ -78,3 +99,6 @@ val AudioMode.icon: Int
         AudioMode.PhoneMic -> R.drawable.ic_phone
         AudioMode.Auto -> R.drawable.ic_repeat
     }
+
+/** Enough of a fingerprint to compare it by eye. */
+fun String.shortPrint(): String = take(16).chunked(4).joinToString(" ")

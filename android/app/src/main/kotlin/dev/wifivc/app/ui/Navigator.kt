@@ -27,26 +27,26 @@ enum class Place(val riding: Boolean = false) {
 
 /** The way back is always the screen before. */
 @Stable
-class Navigator(private val places: MutableState<ArrayList<Place>>) {
+class Navigator(private val places: MutableState<List<Place>>) {
     val place: Place get() = places.value.last()
     val canGoBack: Boolean get() = places.value.size > 1
 
     fun go(place: Place) {
-        if (place != this.place) places.value = ArrayList(places.value + place)
+        if (place != this.place) places.value += place
     }
 
     fun back() {
-        if (canGoBack) places.value = ArrayList(places.value.dropLast(1))
+        if (canGoBack) places.value = places.value.dropLast(1)
     }
 
     /** Home, from wherever it is. */
     fun ride() {
-        places.value = arrayListOf(Place.Ride)
+        places.value = listOf(Place.Ride)
     }
 }
 
 @Composable
 fun rememberNavigator(start: Place): Navigator {
-    val places = rememberSaveable { mutableStateOf(arrayListOf(start)) }
+    val places = rememberSaveable { mutableStateOf(listOf(start)) }
     return remember { Navigator(places) }
 }

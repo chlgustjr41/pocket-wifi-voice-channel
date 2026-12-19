@@ -18,7 +18,7 @@ import kotlin.concurrent.thread
 /** Sends what another app plays to the DJ. Never our own voices. */
 @RequiresApi(Build.VERSION_CODES.Q)
 @SuppressLint("MissingPermission") // Android grants it together with the recording.
-class CapturePump(private val engine: Engine, private val projection: MediaProjection, private val onEnd: () -> Unit) {
+class CapturePump(private val engine: Engine, private val projection: MediaProjection, private val onEnd: () -> Unit) : AutoCloseable {
     @Volatile
     private var running = true
 
@@ -60,7 +60,7 @@ class CapturePump(private val engine: Engine, private val projection: MediaProje
         }
     }
 
-    fun stop() {
+    override fun close() {
         running = false
         worker.join(STOP_MS)
         projection.unregisterCallback(callback)

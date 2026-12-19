@@ -95,6 +95,14 @@ data class HostChoice(
 )
 
 @Serializable
+data class RouterChoice(
+    /** Empty for the router of the Wi-Fi that the phone is on. */
+    val address: String = "",
+    /** The key that this phone has seen first. */
+    val key: String = "",
+)
+
+@Serializable
 data class AppSettings(
     val setupDone: Boolean = false,
     val riderName: String = "",
@@ -118,6 +126,7 @@ data class AppSettings(
     /** The same for riders, by name. Only those who differ from normal. */
     val riderLevels: Map<String, Int> = emptyMap(),
     val host: HostChoice = HostChoice(),
+    val router: RouterChoice = RouterChoice(),
 ) {
     val server: Server get() = servers.first { it.id == serverId }
 

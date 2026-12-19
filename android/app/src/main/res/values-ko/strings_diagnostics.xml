@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_title">진단</string>
+    <string name="diag_none">–</string>
+    <string name="diag_connection">연결</string>
+    <string name="diag_state">상태</string>
+    <string name="diag_server">서버</string>
+    <string name="diag_certificate">인증서</string>
+    <string name="diag_transport">보내는 방식</string>
+    <string name="diag_udp">UDP (빠름)</string>
+    <string name="diag_tcp">TCP (느림)</string>
+    <string name="diag_delay">지연</string>
+    <string name="diag_ms">%1$d ms</string>
+    <string name="diag_received">받은 패킷</string>
+    <string name="diag_late">늦은 패킷</string>
+    <string name="diag_lost">잃은 패킷</string>
+    <string name="diag_phone">이 휴대폰</string>
+    <string name="diag_wifi">Wi-Fi 주소</string>
+    <string name="diag_hub">허브</string>
+    <string name="diag_hub_host">호스트</string>
+    <string name="diag_role">내 역할</string>
+    <string name="diag_role_guest">손님</string>
+    <string name="diag_role_member">멤버</string>
+    <string name="diag_role_host">호스트</string>
+    <string name="diag_log">최근 기록</string>
+    <string name="diag_save">파일로 저장</string>
+    <string name="diag_saved">파일을 저장했어요.</string>
+</resources>

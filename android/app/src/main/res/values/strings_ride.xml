@@ -6,7 +6,7 @@
     <string name="status_silent">Silent</string>
     <string name="no_host">No host</string>
     <string name="signal_spoken">Signal %1$d dBm</string>
-    <string name="battery_spoken">Battery %1$d percent</string>
+    <string name="battery_spoken">Battery: %1$d%%</string>
 
     <!-- Riders -->
     <string name="nobody_here">Nobody else is here yet</string>

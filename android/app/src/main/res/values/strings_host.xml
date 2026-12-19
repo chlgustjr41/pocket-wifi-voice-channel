@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- What a host does -->
+    <string name="host_what_1">The host phone plays the music for the group.</string>
+    <string name="host_what_2">It also opens a channel page where others chat and choose songs.</string>
+    <string name="host_what_3">Keep this phone charged and the app running.</string>
+    <string name="host_not_ready">To become the host, first join the Wi-Fi and the voice channel.</string>
+
+    <!-- Group PIN -->
+    <string name="host_pin">Group PIN</string>
+    <string name="host_pin_hint">4 digits. Members type it to chat and choose music.</string>
+    <string name="host_pin_error">Use exactly 4 digits.</string>
+    <string name="host_new_pin">New PIN</string>
+    <string name="host_become">Become the host</string>
+    <string name="host_stop">Stop hosting</string>
+    <string name="host_stop_ask">Stop hosting? The music stops and the channel page closes.</string>
+
+    <!-- While hosting -->
+    <string name="host_on">You are the host</string>
+    <string name="host_dj">DJ</string>
+    <string name="host_dj_on">Connected</string>
+    <string name="host_dj_off">Not connected</string>
+    <string name="host_web_listeners">Listening on the web</string>
+    <string name="host_songs">Songs</string>
+    <string name="host_bitrate">Music quality in use</string>
+    <string name="host_limit">Voice server limit</string>
+    <string name="host_limit_none">No limit known</string>
+    <string name="host_missed">Missed frames</string>
+    <string name="host_load">Load</string>
+    <string name="host_kbit" tools:ignore="PluralsCandidate">%1$d kbit/s</string>
+    <string name="host_channel_page">Channel page</string>
+    <string name="host_qr">QR code of the channel page address</string>
+    <string name="host_qr_hint">Others scan this code with the camera.</string>
+    <string name="host_short">Or type %1$s</string>
+    <string name="host_open_page">Open the channel page</string>
+    <string name="host_no_browser">This phone has no browser.</string>
+
+    <!-- Music folders -->
+    <string name="host_folders">Music folders</string>
+    <string name="host_folders_none">No folder yet. Add the folder with your songs.</string>
+    <string name="host_add_folder">Add a folder</string>
+    <string name="host_remove_folder">Remove</string>
+    <string name="host_rescan">Search again</string>
+    <string name="host_scan_running">Searching for songs…</string>
+    <string name="host_scan_found">Songs found: %1$d</string>
+    <string name="host_scan_unreadable">Files that cannot be read: %1$d</string>
+
+    <!-- Host settings -->
+    <string name="host_settings">Host settings</string>
+    <string name="host_bitrate_label">Music quality</string>
+    <string name="host_duck">Lower the music while somebody talks</string>
+    <string name="host_duck_percent">Music level while somebody talks</string>
+    <string name="host_upload_max">Largest song upload</string>
+    <string name="host_upload_total">Storage for uploaded songs</string>
+    <string name="host_listeners_max">Listeners on the web page</string>
+    <string name="host_offer_app">Offer the Android app on the page</string>
+    <string name="host_mb">%1$d MB</string>
+    <string name="host_gb">%1$d GB</string>
+    <string name="host_clear">Delete all uploaded songs</string>
+    <string name="host_clear_ask">Delete all songs that others uploaded? This cannot be undone.</string>
+    <string name="host_router">Router</string>
+</resources>

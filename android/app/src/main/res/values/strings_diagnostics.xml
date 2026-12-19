@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_title">Diagnostics</string>
+    <string name="diag_none">–</string>
+    <string name="diag_connection">Connection</string>
+    <string name="diag_state">State</string>
+    <string name="diag_server">Server</string>
+    <string name="diag_certificate">Certificate</string>
+    <string name="diag_transport">Way of sending</string>
+    <string name="diag_udp">UDP (fast)</string>
+    <string name="diag_tcp">TCP (slower)</string>
+    <string name="diag_delay">Delay</string>
+    <string name="diag_ms">%1$d ms</string>
+    <string name="diag_received">Packets received</string>
+    <string name="diag_late">Packets late</string>
+    <string name="diag_lost">Packets lost</string>
+    <string name="diag_phone">This phone</string>
+    <string name="diag_wifi">Wi-Fi address</string>
+    <string name="diag_hub">Hub</string>
+    <string name="diag_hub_host">Host</string>
+    <string name="diag_role">Your role</string>
+    <string name="diag_role_guest">Guest</string>
+    <string name="diag_role_member">Member</string>
+    <string name="diag_role_host">Host</string>
+    <string name="diag_log">Last log lines</string>
+    <string name="diag_save">Save as a file</string>
+    <string name="diag_saved">The file is saved.</string>
+</resources>

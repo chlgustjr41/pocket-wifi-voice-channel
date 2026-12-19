@@ -1,0 +1,251 @@
+package dev.wifivc.app.router
+
+import android.os.SystemClock
+import dev.wifivc.app.core.AppResult
+import dev.wifivc.app.core.AppScope
+import dev.wifivc.app.core.Problem
+import dev.wifivc.app.host.HostControl
+import dev.wifivc.app.network.WifiLink
+import dev.wifivc.app.room.VoiceRoom
+import dev.wifivc.app.settings.SecretStore
+import dev.wifivc.app.settings.Server
+import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.engine.router.Router
+import dev.wifivc.engine.router.RouterException
+import dev.wifivc.engine.router.RouterStatus
+import dev.wifivc.engine.router.SetupStep
+import dev.wifivc.engine.router.VoiceSettings
+import dev.wifivc.engine.router.WifiSettings
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+sealed interface RouterLink {
+    /** This phone does not know the password. */
+    data object SignedOut : RouterLink
+    data object Connecting : RouterLink
+    data class Failed(val problem: Problem) : RouterLink
+    data class Open(val status: RouterStatus) : RouterLink
+}
+
+/** New Wi-Fi settings count only when this phone comes back through them. */
+sealed interface WifiChange {
+    /** [endsAt] in the time of [SystemClock.elapsedRealtime]. [isNewNetwork]: this phone has to learn a new name or password. */
+    data class Waiting(val endsAt: Long, val wifi: WifiSettings, val isNewNetwork: Boolean) : WifiChange
+    data object Kept : WifiChange
+    data object Undone : WifiChange
+}
+
+/** Talks to the Wi-Fi router. Only the host needs it. */
+@Singleton
+class RouterControl @Inject constructor(
+    private val room: VoiceRoom,
+    private val settings: SettingsStore,
+    private val secrets: SecretStore,
+    private val wifi: WifiLink,
+    private val host: HostControl,
+    @param:AppScope private val scope: CoroutineScope,
+) {
+    private val lock = Mutex()
+    private var router: Router? = null
+    private var onScreen = false
+    private val _link = MutableStateFlow<RouterLink>(RouterLink.SignedOut)
+    private val _change = MutableStateFlow<WifiChange?>(null)
+
+    val link: StateFlow<RouterLink> = _link
+    val change: StateFlow<WifiChange?> = _change
+
+    suspend fun address(): String = settings.now().router.address.ifEmpty { wifi.state.value?.router ?: DEFAULT_ADDRESS }
+
+    /** Runs something on the router, after signing in with the saved password. */
+    suspend fun <T> ask(work: suspend Router.() -> T): AppResult<T> {
+        val password = secrets.get(SecretStore.ROUTER)
+        if (password.isEmpty()) return AppResult.Failed(Problem.RouterPassword)
+        return lock.withLock { attempt { connection(password).work() } }
+    }
+
+    /** Keeps the password after it has worked once. */
+    suspend fun signIn(address: String, password: String) {
+        _link.value = RouterLink.Connecting
+        settings.change { it.copy(router = it.router.copy(address = address.trim())) }
+        val opened = lock.withLock {
+            close()
+            attempt { connection(password) }
+        }
+        when (opened) {
+            is AppResult.Done -> {
+                secrets.set(SecretStore.ROUTER, password)
+                refresh()
+            }
+            is AppResult.Failed -> _link.value = RouterLink.Failed(opened.problem)
+        }
+    }
+
+    suspend fun signOut() {
+        lock.withLock { close() }
+        secrets.set(SecretStore.ROUTER, "")
+        settings.change { it.copy(router = it.router.copy(key = "")) }
+        _link.value = RouterLink.SignedOut
+    }
+
+    /** The host has looked at the warning and says that the router with this key is theirs. */
+    suspend fun trust(key: String) {
+        settings.change { it.copy(router = it.router.copy(key = key)) }
+        refresh()
+    }
+
+    /** Asks the router how it is, for the screen. */
+    suspend fun refresh() {
+        if (_link.value !is RouterLink.Open) _link.value = RouterLink.Connecting
+        val answer = ask { status() }
+        _link.value = when {
+            answer is AppResult.Done -> RouterLink.Open(answer.value)
+            secrets.get(SecretStore.ROUTER).isEmpty() -> RouterLink.SignedOut
+            else -> RouterLink.Failed((answer as AppResult.Failed).problem)
+        }
+    }
+
+    /** Keeps the router screen fresh until it closes. */
+    suspend fun watch(): Nothing = wifi.use {
+        onScreen = true
+        try {
+            while (true) {
+                if (_change.value !is WifiChange.Waiting) refresh()
+                delay(REFRESH_MS)
+            }
+            @Suppress("UNREACHABLE_CODE") // The loop has no other end than a cancel.
+            error("never")
+        } finally {
+            onScreen = false
+            scope.launch { closeWhenUnused() }
+        }
+    }
+
+    suspend fun changeWifi(new: WifiSettings): AppResult<Unit> {
+        val answer = ask { wifi() to setWifi(new) }
+        if (answer is AppResult.Failed) return answer
+        val (old, undoS) = (answer as AppResult.Done).value
+        val endsAt = SystemClock.elapsedRealtime() + undoS.toLong() * 1000
+        _change.value = WifiChange.Waiting(endsAt, new, isNewNetwork = new.ssid != old.ssid || new.password != old.password)
+        lock.withLock { close() }
+        // Goes on when the rider leaves the screen, for example to join the new Wi-Fi.
+        scope.launch { wifi.use { _change.value = if (comeBack(endsAt)) WifiChange.Kept else WifiChange.Undone } }
+        return AppResult.Done(Unit)
+    }
+
+    /** True when this phone has reached the router through the new Wi-Fi in time. */
+    private suspend fun comeBack(endsAt: Long): Boolean {
+        delay(SETTLE_MS)
+        while (SystemClock.elapsedRealtime() < endsAt + AFTER_UNDO_MS) {
+            val kept = ask { keepWifi() }
+            if (kept is AppResult.Done) return kept.value
+            lock.withLock { close() }
+            delay(RETRY_MS)
+        }
+        return false
+    }
+
+    fun forgetChange() {
+        _change.value = null
+    }
+
+    suspend fun setVoice(voice: VoiceSettings): AppResult<Unit> = ask { setVoice(voice) }.alsoRemember(voice)
+
+    suspend fun setUpVoice(voice: VoiceSettings): AppResult<Unit> = ask { setUp(SetupStep.Voice(voice)) }.alsoRemember(voice)
+
+    /** This phone joins the voice server on the router, so it needs the new passwords too. */
+    private suspend fun AppResult<Unit>.alsoRemember(voice: VoiceSettings): AppResult<Unit> {
+        if (this is AppResult.Done) {
+            secrets.set(SecretStore.voice(Server.SLOPE), voice.password)
+            secrets.set(SecretStore.admin(Server.SLOPE), voice.adminPassword)
+            host.applySettings()
+        }
+        return this
+    }
+
+    /** Tells the router where the web page of the group is, whenever that changes. */
+    fun followHost() {
+        scope.launch {
+            host.page.filterNotNull().collectLatest { page ->
+                if (page.url == null) {
+                    tellPage(null)
+                } else {
+                    // A router that was off has forgotten it.
+                    wifi.state.map { it?.router }.distinctUntilChanged().collectLatest { if (it != null) tellPage(page.url) }
+                }
+            }
+        }
+    }
+
+    private suspend fun tellPage(url: String?) {
+        if (secrets.get(SecretStore.ROUTER).isEmpty()) return
+        repeat(TRIES) {
+            val told = wifi.use {
+                ask { status().hasPrompt.also { if (it) setHub(url) } }
+            }
+            closeWhenUnused()
+            if (told is AppResult.Done) {
+                if (url != null) host.useShortAddress(told.value)
+                return
+            }
+            // Only time helps against a router that does not answer.
+            if (told != AppResult.Failed(Problem.NoRouter)) return
+            delay(RETRY_PAGE_MS)
+        }
+    }
+
+    private suspend fun connection(password: String): Router {
+        router?.takeUnless { it.isClosed() }?.let { return it }
+        close()
+        val known = settings.now().router.key.ifEmpty { null }
+        val opened = room.engine.openRouter(address(), password, known)
+        if (known == null) settings.change { it.copy(router = it.router.copy(key = opened.key())) }
+        router = opened
+        return opened
+    }
+
+    private suspend fun closeWhenUnused() = lock.withLock { if (!onScreen) close() }
+
+    private fun close() {
+        router?.close()
+        router = null
+    }
+
+    private inline fun <T> attempt(work: () -> T): AppResult<T> = try {
+        AppResult.Done(work())
+    } catch (e: RouterException) {
+        AppResult.Failed(e.toProblem())
+    }
+
+    private fun RouterException.toProblem(): Problem = when (this) {
+        is RouterException.Unreachable -> Problem.NoRouter
+        is RouterException.WrongPassword -> Problem.RouterPassword
+        is RouterException.KeyChanged -> Problem.RouterKey(seen)
+        is RouterException.BadValue -> Problem.RouterValue(field)
+        is RouterException.Failed -> Problem.Other(reason)
+    }
+
+    private companion object {
+        const val DEFAULT_ADDRESS = "192.168.8.1"
+        const val REFRESH_MS = 4_000L
+        const val RETRY_MS = 2_000L
+
+        /** The router does not believe a phone that comes back earlier. */
+        const val SETTLE_MS = 16_000L
+
+        /** Time for this phone to find the old Wi-Fi again. */
+        const val AFTER_UNDO_MS = 90_000L
+        const val RETRY_PAGE_MS = 15_000L
+        const val TRIES = 20
+    }
+}

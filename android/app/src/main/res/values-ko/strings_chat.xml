@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chat -->
+    <string name="chat_empty">아직 메시지가 없어요.</string>
+    <string name="chat_older">이전 메시지 보기</string>
+    <string name="chat_loading">불러오는 중…</string>
+    <string name="chat_you">나</string>
+    <string name="chat_listening">%1$s님이 브라우저로 듣고 있어요</string>
+    <string name="chat_web">웹</string>
+    <string name="chat_private">비공개</string>
+    <string name="chat_input">메시지</string>
+    <string name="chat_left">남은 글자: %1$d</string>
+    <string name="chat_send">보내기</string>
+    <string name="chat_need_pin">채팅하려면 그룹 PIN이 필요해요. 호스트에게 물어보세요.</string>
+    <string name="chat_offline">연결되어 있지 않아서 지금은 쓸 수 없어요.</string>
+</resources>

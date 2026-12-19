@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music -->
+    <string name="music_no_dj_why">지금은 음악을 틀어 주는 사람이 없어요. 호스트가 먼저 호스트 모드를 켜야 해요.</string>
+    <string name="music_idle">재생 중인 곡이 없어요</string>
+    <string name="music_idle_hint">대기열에 곡을 추가해 보세요.</string>
+    <string name="music_state_playing">재생 중</string>
+    <string name="music_state_paused">일시정지</string>
+    <string name="music_state_capture">다른 앱 소리 재생 중</string>
+    <string name="music_added_by">%1$s 추가</string>
+    <string name="music_time">%2$s 중 %1$s</string>
+    <string name="music_progress">재생 위치</string>
+    <string name="music_for_everybody">모두에게</string>
+    <string name="music_previous">이전 곡</string>
+    <string name="music_back_15">15초 뒤로</string>
+    <string name="music_forward_15">15초 앞으로</string>
+    <string name="music_group_volume">모두의 음악 볼륨</string>
+    <string name="music_shuffle_on">셔플: 켜짐</string>
+    <string name="music_shuffle_off">셔플: 꺼짐</string>
+    <string name="music_repeat_off">반복: 끔</string>
+    <string name="music_repeat_all">반복: 전체</string>
+    <string name="music_repeat_one">반복: 한 곡</string>
+    <string name="music_capture">다른 앱 소리 틀기</string>
+    <string name="music_capture_stop">다른 앱 소리 멈추기</string>
+    <string name="music_capture_hint">어떤 앱은 이걸 막아요. 그러면 아무도 들을 수 없어요.</string>
+    <string name="music_for_you">나를 위한 음악</string>
+    <string name="music_my_volume">내 음악 볼륨</string>
+    <string name="music_ears_hint">내 귀에 들리는 소리만 바뀌어요.</string>
+    <string name="music_skip">건너뛰기 투표 (%2$d명 중 %1$d명)</string>
+    <string name="music_skip_voted">투표했어요 (%2$d명 중 %1$d명)</string>
+    <string name="music_add_songs">곡 추가</string>
+    <string name="music_need_pin">그룹 PIN이 없으면 재생 중인 곡만 볼 수 있고, 곡을 추가할 수는 없어요.</string>
+    <string name="music_queue">다음 곡</string>
+    <string name="music_queue_empty">대기열이 비어 있어요.</string>
+    <string name="music_up">위로</string>
+    <string name="music_down">아래로</string>
+    <string name="music_remove_short">빼기</string>
+    <string name="music_move_up">%1$s 위로 옮기기</string>
+    <string name="music_move_down">%1$s 아래로 옮기기</string>
+    <string name="music_remove">%1$s 빼기</string>
+    <string name="music_clear">대기열 비우기</string>
+    <string name="music_clear_ask">대기열의 모든 곡을 뺄까요?</string>
+
+    <!-- Songs -->
+    <string name="songs_search">곡 검색</string>
+    <string name="songs_loading">불러오는 중…</string>
+    <string name="songs_none">곡을 찾을 수 없어요.</string>
+    <string name="songs_none_at_all">호스트에게 아직 곡이 없어요.</string>
+    <string name="songs_add">추가</string>
+    <string name="songs_added">추가됨</string>
+</resources>

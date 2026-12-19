@@ -1,7 +1,6 @@
 package dev.wifivc.app.audio
 
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Process
 import dev.wifivc.engine.Engine
@@ -58,7 +57,6 @@ class SpeakerPump(private val engine: Engine, private val path: SoundPath) {
             .setAudioFormat(format)
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setSessionId(AudioManager.AUDIO_SESSION_ID_GENERATE)
             .setBufferSizeInBytes(maxOf(smallest, LARGEST_BUFFER_MS * BYTES_PER_10_MS / 10))
             .build()
         track.bufferSizeInFrames = FIRST_BUFFER_MS * SAMPLE_RATE / 1000

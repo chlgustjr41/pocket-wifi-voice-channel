@@ -9,7 +9,7 @@
     <string name="more">More</string>
     <string name="try_again">Try again</string>
     <string name="percent">%1$d%%</string>
-    <string name="unread">%1$d new messages</string>
+    <string name="unread">New messages: %1$d</string>
 
     <!-- Servers -->
     <string name="server_slope">Slope</string>
@@ -25,6 +25,7 @@
     <string name="problem_no_hub">There is no host right now.</string>
     <string name="problem_no_wifi">Join the Wi-Fi of the group first.</string>
     <string name="problem_no_answer">Cannot reach the host. Check the Wi-Fi and try again.</string>
+    <string name="problem_no_router">Cannot reach the router. Check the Wi-Fi and try again.</string>
     <string name="problem_other">That did not work: %1$s</string>
 
     <!-- What the hub can refuse. The web page uses the same words. -->
@@ -67,8 +68,9 @@
 
     <!-- Questions -->
     <string name="pin_title">Group PIN</string>
+    <string name="pin_enter">Enter the PIN</string>
     <string name="pin_ask">%1$s is the host. Ask for the 4 numbers of the group.</string>
-    <string name="pin_typed">%1$d of %2$d numbers typed</string>
+    <string name="pin_typed">Typed: %1$d of %2$d</string>
     <string name="pin_without">Without the PIN you can talk, but not chat or choose music.</string>
     <string name="other_host_title">New host</string>
     <string name="other_host_text">%1$s has become a host too. Only one host should play music for the group.</string>

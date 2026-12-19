@@ -89,6 +89,14 @@ impl RiderHub {
         }
     }
 
+    /// Asks again, for a rider who has put the question off.
+    pub fn ask_for_pin(&self, core: &Core) {
+        if let Some(hub_id) = self.id.lock().clone() {
+            let host_name = self.host_name.clone();
+            core.notify(Notice::PinNeeded { host_name, hub_id });
+        }
+    }
+
     /// `None` while the hub does not answer.
     pub fn state(&self) -> Option<HubState> {
         self.state.lock().clone()

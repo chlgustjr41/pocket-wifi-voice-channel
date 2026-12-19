@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_title">Set up WiFiVC</string>
+    <string name="setup_step">Step %1$d of %2$d</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_finish">Finish</string>
+    <string name="setup_welcome">Welcome</string>
+    <string name="setup_welcome_text">WiFiVC is a voice channel for your group, on your own Wi-Fi. It needs no internet.</string>
+    <string name="setup_language">Choose your language.</string>
+    <string name="setup_name_why">The others in the channel see this name.</string>
+    <string name="setup_permissions_text">The app asks for three things. You can skip each one and do it later.</string>
+    <string name="setup_mic">Microphone</string>
+    <string name="setup_notifications">Notifications</string>
+    <string name="setup_notifications_why">Android shows the channel in the status bar while the app runs in your pocket.</string>
+    <string name="setup_battery">Keep running in the pocket</string>
+    <string name="setup_battery_why">Without this, Android may stop the app when the screen is off.</string>
+    <string name="setup_allowed">Allowed</string>
+    <string name="setup_not_allowed">Not allowed yet</string>
+    <string name="setup_allow">Allow</string>
+    <string name="setup_server_text">The router of your group runs the voice server. The usual address is filled in already.</string>
+    <string name="setup_server_more">More server settings</string>
+    <string name="setup_check_text">Say something. After a moment you hear it back, just as the others will hear you.</string>
+    <string name="setup_check_start">Start the sound check</string>
+    <string name="setup_check_again">Check again</string>
+    <string name="setup_check_listening">Say something…</string>
+    <string name="setup_check_playing">This is how the others hear you</string>
+    <string name="setup_check_done">Did you hear yourself? If not, open Sound in the menu and choose another setting.</string>
+    <string name="setup_check_needs_mic">The sound check needs the microphone. Allow it in step 3.</string>
+    <string name="setup_gloves_1">With gloves, turn on the touch sensitivity setting of your phone, if it has one.</string>
+    <string name="setup_gloves_2">The app ignores very short touches and the edge of the screen. So water and sleeves do not press buttons.</string>
+    <string name="setup_key_title">Talk key</string>
+    <string name="setup_key_up">Hold the volume up key to talk. It works with the screen off too.</string>
+    <string name="setup_key_down">Hold the volume down key to talk. It works with the screen off too.</string>
+    <string name="setup_key_none">No talk key is set. Hold the big button on the screen to talk.</string>
+    <string name="setup_key_change">You can change this in the settings.</string>
+</resources>

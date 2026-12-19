@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The group Wi-Fi has no internet, so neither the hub nor the router page can have a trusted certificate. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+<!--
+  Only for the admin page of the router, which has no trusted certificate. Its address is a setting,
+  so it cannot be listed here. Nothing else in the app uses the web functions of Android.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        tools:ignore="InsecureBaseConfiguration"
+        cleartextTrafficPermitted="true" />
 </network-security-config>

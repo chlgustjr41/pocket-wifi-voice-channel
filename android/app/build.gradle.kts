@@ -72,6 +72,8 @@ android {
         warningsAsErrors = true
         // Newer versions need SDK 37. See gradle/libs.versions.toml.
         disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi")
+        // The app is one APK file with both languages inside, never a bundle.
+        disable += "AppBundleLocaleChanges"
         error += listOf("HardcodedText", "MissingTranslation", "ExtraTranslation")
     }
 }

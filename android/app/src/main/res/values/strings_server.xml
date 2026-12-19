@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_title">Voice server</string>
+    <string name="server_in_use">In use</string>
+    <string name="server_new">New server</string>
+    <string name="server_add">Add a server</string>
+    <string name="server_edit">Edit this server</string>
+    <string name="server_name">Name</string>
+    <string name="server_address">Address</string>
+    <string name="server_address_error">Enter the address without spaces.</string>
+    <string name="server_find">Find the server</string>
+    <string name="server_port">Port</string>
+    <string name="server_port_error">Use a number from 1 to 65535.</string>
+    <string name="server_password">Password</string>
+    <string name="server_admin_password">Admin password (optional)</string>
+    <string name="server_admin_hint">Only the host needs it, to remove people.</string>
+    <string name="server_password_saved">Saved. Type a new one to replace it.</string>
+    <string name="server_password_remove">Remove the saved password</string>
+    <string name="server_show">Show what I type</string>
+    <string name="server_hide">Hide what I type</string>
+    <string name="server_certificate">Known certificate</string>
+    <string name="server_certificate_none">No certificate known yet. It is remembered the first time you join.</string>
+    <string name="server_forget">Forget it</string>
+    <string name="server_save">Save</string>
+    <string name="server_saved">Saved</string>
+    <string name="server_join_again">You are connected. Saving joins again.</string>
+    <string name="server_delete">Delete this server</string>
+    <string name="server_delete_ask">Delete this server and its saved passwords?</string>
+</resources>

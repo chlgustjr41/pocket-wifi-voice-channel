@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="router_title">공유기</string>
+    <string name="router_connecting">공유기에 연결하고 있어요 …</string>
+    <string name="router_loading">공유기에 물어보고 있어요 …</string>
+    <string name="router_tries_again">앱이 자동으로 다시 시도해요.</string>
+    <string name="router_unknown">알 수 없음</string>
+    <string name="router_hours_minutes">%1$d시간 %2$d분</string>
+
+    <!-- Sign in -->
+    <string name="router_sign_in">공유기에 로그인</string>
+    <string name="router_sign_in_why">공유기 관리자 페이지의 비밀번호를 쓰세요. 호스트만 필요해요.</string>
+    <string name="router_admin_password">관리자 비밀번호</string>
+    <string name="router_password_hint">이 휴대폰에 암호화해서 보관해요.</string>
+    <string name="router_sign_out">로그아웃</string>
+    <string name="router_key_title">다른 공유기예요</string>
+    <string name="router_key_why">공유기의 키가 전과 달라요. 휴대폰이 다른 Wi-Fi에 있거나 공유기를 초기화했을 수 있어요. 누군가 공유기인 척하는 것일 수도 있어요.</string>
+    <string name="router_key_trust">제 공유기가 맞아요</string>
+    <string name="router_key_hint">비밀번호는 보내지 않았어요.</string>
+    <string name="problem_router_password">공유기가 이 비밀번호를 받지 않아요.</string>
+    <string name="problem_router_key">전과 다른 공유기예요.</string>
+
+    <!-- Overview -->
+    <string name="router_not_set_up">이 공유기는 아직 WiFiVC를 쓸 준비가 안 됐어요. 처음 설정은 몇 분 걸려요.</string>
+    <string name="router_runs">작동 중</string>
+    <string name="router_stopped">멈춤</string>
+    <string name="router_on">켜짐</string>
+    <string name="router_off">꺼짐</string>
+    <string name="router_internet">인터넷</string>
+    <string name="router_internet_yes">연결됨</string>
+    <string name="router_internet_no">없음</string>
+    <string name="router_page">채널 페이지</string>
+    <string name="router_load">부하</string>
+    <string name="router_memory">남은 메모리</string>
+    <string name="router_storage">남은 저장 공간</string>
+    <string name="router_uptime">켜진 시간</string>
+    <string name="router_firmware">펌웨어</string>
+    <string name="router_admin">전체 관리자 페이지</string>
+    <string name="router_reboot">다시 시작</string>
+    <string name="router_reboot_ask">공유기를 다시 시작할까요? 모두 2분쯤 연결이 끊겨요.</string>
+    <string name="router_restarts">공유기가 다시 시작해요. 2분쯤 걸려요.</string>
+
+    <!-- Wi-Fi -->
+    <string name="router_wifi">Wi-Fi 설정</string>
+    <string name="router_wifi_name">Wi-Fi 이름</string>
+    <string name="router_wifi_password">Wi-Fi 비밀번호</string>
+    <string name="router_wifi_password_hint">영문자, 숫자, 기호 8~63자.</string>
+    <string name="router_channel">채널</string>
+    <string name="router_channel_hint">붐비는 곳에서 Wi-Fi가 나쁘면 다른 채널을 써 보세요.</string>
+    <string name="router_power">신호 세기</string>
+    <string name="router_power_max">최대</string>
+    <string name="router_hidden">Wi-Fi 이름 숨기기</string>
+    <string name="router_hidden_hint">참여하려면 이름을 직접 입력해야 해요.</string>
+    <string name="router_slow">아주 오래된 기기 지원</string>
+    <string name="router_slow_hint">모두의 Wi-Fi가 느려져요.</string>
+    <string name="router_wifi_change">Wi-Fi 바꾸기</string>
+    <string name="router_wifi_ask">지금 Wi-Fi를 바꿀까요? 모두 잠깐 연결이 끊겨요. 이 휴대폰이 90초 안에 돌아오지 못하면 전 설정으로 자동으로 돌아가요.</string>
+    <string name="router_wifi_waiting">새 Wi-Fi를 시험하고 있어요</string>
+    <string name="router_wifi_left">이 휴대폰으로 연결하지 않으면 전 설정으로 돌아가요. 남은 시간: %1$d초</string>
+    <string name="router_wifi_join">이제 이 휴대폰으로 “%1$s”에 연결하세요.</string>
+    <string name="router_wifi_save_here">새 Wi-Fi 저장하기</string>
+    <string name="router_wifi_kept">새 Wi-Fi 설정이 잘 작동해서 그대로 써요.</string>
+    <string name="router_wifi_undone">이 휴대폰이 제때 돌아오지 못했어요. 전 Wi-Fi 설정을 다시 써요.</string>
+
+    <!-- Devices -->
+    <string name="router_devices">연결된 기기</string>
+    <string name="router_devices_none">기기가 없어요.</string>
+    <string name="router_device_rider">채널 페이지를 열고 있어요</string>
+    <string name="router_signal">공유기에서 본 신호</string>
+
+    <!-- Voice server -->
+    <string name="router_voice">음성 서버</string>
+    <string name="router_voice_stopped">음성 서버가 작동하지 않아요. 다시 시작해 보세요.</string>
+    <string name="router_voice_password">그룹 음성 비밀번호</string>
+    <string name="router_voice_password_hint">영문자나 숫자 4~64자. 라이더는 채널 페이지에서 받아요.</string>
+    <string name="router_users">최대 인원</string>
+    <string name="router_bandwidth">한 사람당 한도</string>
+    <string name="router_voice_hint">바꾼 뒤에는 모두 다시 참여해야 해요.</string>
+    <string name="router_voice_restart">음성 서버 다시 시작</string>
+    <string name="router_voice_saved">음성 서버가 새 설정을 써요.</string>
+    <string name="router_voice_restarted">음성 서버를 다시 시작했어요.</string>
+
+    <!-- Join prompt -->
+    <string name="router_prompt">참여 안내 창</string>
+    <string name="router_prompt_what">휴대폰이 Wi-Fi에 연결되면 채널 페이지를 자동으로 보여 줄 수 있어요. 공유기에 인터넷이 없을 때만 작동해요.</string>
+    <string name="router_prompt_once">한 번 보여 주기</string>
+    <string name="router_prompt_once_hint">“계속하기”를 누르면 휴대폰이 보통 Wi-Fi로 여겨요. 이 Wi-Fi에서는 모바일 데이터를 안 쓸 수 있어요.</string>
+    <string name="router_prompt_every">연결할 때마다 보여 주기</string>
+    <string name="router_prompt_every_hint">다른 앱은 모바일 데이터를 계속 써요. iPhone은 경고하거나 Wi-Fi를 떠날 수 있어요.</string>
+    <string name="router_prompt_off">끄기</string>
+    <string name="router_prompt_off_hint">직접 slope.lan을 열어야 해요.</string>
+    <string name="router_prompt_saved">참여 안내 창을 바꿨어요.</string>
+    <string name="router_note">그룹에게 남길 말</string>
+    <string name="router_note_hint">호스트가 없을 때 공유기 페이지에 보여요.</string>
+
+    <!-- Backup -->
+    <string name="router_backup">백업</string>
+    <string name="router_backup_what">백업에는 비밀번호를 포함한 공유기의 모든 설정이 들어 있어요. 이 휴대폰의 이 앱 안에만 있어요.</string>
+    <string name="router_backup_now">지금 백업하기</string>
+    <string name="router_backup_none">아직 백업이 없어요.</string>
+    <string name="router_backup_saved">백업을 이 휴대폰에 저장했어요.</string>
+    <string name="router_restore">복원</string>
+    <string name="router_restore_ask">%1$s의 설정으로 되돌릴까요? 공유기가 다시 시작하고 그 뒤의 설정은 사라져요.</string>
+
+    <!-- First setup -->
+    <string name="router_setup">공유기 설정하기</string>
+    <string name="router_setup_what">공유기에 인터넷이 있는 집에서 하세요. 언제든지 다시 해도 돼요.</string>
+    <string name="router_setup_cable">공유기에 인터넷이 없어요. 공유기의 WAN 포트를 집 공유기에 케이블로 연결하세요.</string>
+    <string name="router_setup_start">설정 시작</string>
+    <string name="router_setup_done">공유기 준비가 끝났어요.</string>
+    <string name="router_setup_wifi">Wi-Fi 이름 정하기</string>
+    <string name="router_stage_backup">전 설정 저장</string>
+    <string name="router_stage_backup_what">공유기의 모든 설정을 이 휴대폰에 복사해요.</string>
+    <string name="router_stage_files">WiFiVC 파일 추가</string>
+    <string name="router_stage_files_what">작은 스크립트 네 개를 공유기에 넣어요.</string>
+    <string name="router_stage_packages">음성 서버 설치</string>
+    <string name="router_stage_packages_what">없는 패키지를 인터넷에서 받아요.</string>
+    <string name="router_stage_voice">음성 서버 시작</string>
+    <string name="router_stage_voice_what">설정을 저장하고 켤 때마다 시작하게 해요.</string>
+    <string name="router_stage_prompt">참여 안내 창 켜기</string>
+    <string name="router_stage_prompt_what">방화벽 규칙 하나와 slope.lan 주소를 추가해요.</string>
+    <string name="router_stage_done">완료</string>
+    <string name="router_stage_running">하는 중 …</string>
+    <string name="router_stage_failed">실패</string>
+    <string name="router_stage_waiting">대기 중</string>
+
+    <!-- Refused values -->
+    <string name="value_wifi_name">Wi-Fi 이름은 1~32자이고 앞뒤에 빈칸이 없어야 해요. 한글은 한 글자를 세 글자로 세요.</string>
+    <string name="value_wifi_password">Wi-Fi 비밀번호는 영문자, 숫자, 기호 8~63자여야 해요.</string>
+    <string name="value_channel">없는 채널이에요.</string>
+    <string name="value_power">쓸 수 없는 신호 세기예요.</string>
+    <string name="value_voice_password">음성 비밀번호는 영문자, 숫자, 기호 4~64자여야 해요. 큰따옴표, 역슬래시, 세미콜론은 쓸 수 없어요.</string>
+    <string name="value_admin_password">관리자 비밀번호는 음성 비밀번호와 달라야 해요.</string>
+    <string name="value_max_users">쓸 수 없는 인원이에요.</string>
+    <string name="value_max_bandwidth">쓸 수 없는 한도예요.</string>
+    <string name="value_note">남길 말은 200자까지예요.</string>
+    <string name="value_hub_address">채널 페이지 주소가 이 Wi-Fi에 없어요.</string>
+</resources>

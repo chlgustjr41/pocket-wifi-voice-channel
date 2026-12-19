@@ -14,6 +14,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The addresses of this phone and of the router on the current Wi-Fi. */
 data class WifiState(val address: String, val router: String?)
@@ -28,7 +30,7 @@ class WifiLink @Inject constructor(@ApplicationContext private val context: Cont
     private val wifi = context.getSystemService(WifiManager::class.java)
     private val battery = context.getSystemService(BatteryManager::class.java)
     private val _state = MutableStateFlow<WifiState?>(null)
-    private var watching = false
+    private var users = 0
 
     /** Null without Wi-Fi. */
     val state: StateFlow<WifiState?> = _state
@@ -54,10 +56,10 @@ class WifiLink @Inject constructor(@ApplicationContext private val context: Cont
         }
     }
 
+    /** Every start needs its own [stop]. */
     @Synchronized
     fun start() {
-        if (watching) return
-        watching = true
+        if (users++ > 0) return
         val anyWifi = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -67,11 +69,21 @@ class WifiLink @Inject constructor(@ApplicationContext private val context: Cont
 
     @Synchronized
     fun stop() {
-        if (!watching) return
-        watching = false
+        if (--users > 0) return
         networks.unregisterNetworkCallback(callback)
         networks.bindProcessToNetwork(null)
         _state.value = null
+    }
+
+    /** Does [work] on the Wi-Fi. Without one it goes on after a moment, and [state] is null. */
+    suspend fun <T> use(work: suspend () -> T): T {
+        start()
+        try {
+            withTimeoutOrNull(FIND_MS) { state.first { it != null } }
+            return work()
+        } finally {
+            stop()
+        }
     }
 
     /** The signal of the Wi-Fi in dBm. */
@@ -87,5 +99,9 @@ class WifiLink @Inject constructor(@ApplicationContext private val context: Cont
         val address = linkAddresses.map { it.address }.filterIsInstance<Inet4Address>().firstOrNull() ?: return null
         val router = routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway
         return WifiState(address.hostAddress.orEmpty(), router?.hostAddress)
+    }
+
+    private companion object {
+        const val FIND_MS = 5_000L
     }
 }

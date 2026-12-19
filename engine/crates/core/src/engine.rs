@@ -287,6 +287,13 @@ impl Engine {
         }
     }
 
+    /// Sends `PinNeeded` again when the rider wants to type the PIN after all.
+    pub fn ask_for_pin(&self) {
+        if let Some(hub) = self.core.rider() {
+            hub.ask_for_pin(&self.core);
+        }
+    }
+
     /// Goes to a hub that the rider has chosen or typed. Returns false when the
     /// address is not one of a local network.
     pub fn use_hub(&self, url: String) -> bool {

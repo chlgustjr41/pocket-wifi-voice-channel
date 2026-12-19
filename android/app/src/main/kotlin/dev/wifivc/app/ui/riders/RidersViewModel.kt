@@ -1,0 +1,48 @@
+package dev.wifivc.app.ui.riders
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.wifivc.app.core.Messages
+import dev.wifivc.app.core.orTell
+import dev.wifivc.app.core.result
+import dev.wifivc.app.room.VoiceRoom
+import dev.wifivc.app.settings.SettingsStore
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+class RidersViewModel @Inject constructor(
+    private val room: VoiceRoom,
+    private val settings: SettingsStore,
+    private val messages: Messages,
+) : ViewModel() {
+    val ui: StateFlow<RidersUi?> = combine(room.state, settings.settings, ::ridersUi)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
+
+    fun join(channelId: UInt) = room.engine.joinChannel(channelId)
+
+    fun setLevel(name: String, level: Int) {
+        viewModelScope.launch { settings.change { it.copy(riderLevels = withRiderLevel(it.riderLevels, name, level)) } }
+    }
+
+    fun setMusicOn(on: Boolean) {
+        viewModelScope.launch { settings.change { it.copy(musicOn = on) } }
+    }
+
+    fun setMusicLevel(level: Int) {
+        viewModelScope.launch { settings.change { it.copy(musicLevel = level) } }
+    }
+
+    fun remove(memberId: String) {
+        result { room.engine.kick(memberId) }.orTell(messages)
+    }
+
+    private companion object {
+        const val KEEP_MS = 5_000L
+    }
+}

@@ -9,7 +9,7 @@
     <string name="more">늘리기</string>
     <string name="try_again">다시 시도</string>
     <string name="percent">%1$d%%</string>
-    <string name="unread">새 메시지 %1$d개</string>
+    <string name="unread">새 메시지: %1$d</string>
 
     <!-- Servers -->
     <string name="server_slope">슬로프</string>
@@ -25,6 +25,7 @@
     <string name="problem_no_hub">지금은 호스트가 없어요.</string>
     <string name="problem_no_wifi">먼저 그룹 Wi-Fi에 연결해 주세요.</string>
     <string name="problem_no_answer">호스트에 연결할 수 없어요. Wi-Fi를 확인하고 다시 시도해 주세요.</string>
+    <string name="problem_no_router">공유기에 연결할 수 없어요. Wi-Fi를 확인하고 다시 시도해 주세요.</string>
     <string name="problem_other">처리하지 못했어요: %1$s</string>
 
     <!-- What the hub can refuse. The web page uses the same words. -->
@@ -67,8 +68,9 @@
 
     <!-- Questions -->
     <string name="pin_title">그룹 PIN</string>
+    <string name="pin_enter">PIN 입력하기</string>
     <string name="pin_ask">%1$s님이 호스트예요. 그룹 번호 4자리를 물어보세요.</string>
-    <string name="pin_typed">숫자 %2$d개 중 %1$d개 입력됨</string>
+    <string name="pin_typed">%2$d개 중 %1$d개 입력됨</string>
     <string name="pin_without">PIN이 없어도 대화는 할 수 있지만 채팅과 음악 선택은 할 수 없어요.</string>
     <string name="other_host_title">새 호스트</string>
     <string name="other_host_text">%1$s님도 호스트가 됐어요. 그룹 음악은 호스트 한 명만 틀어야 해요.</string>

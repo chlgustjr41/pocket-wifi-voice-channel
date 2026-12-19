@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared by several screens -->
+    <string name="cancel">취소</string>
+    <string name="level_value">%1$d / %2$d</string>
+</resources>

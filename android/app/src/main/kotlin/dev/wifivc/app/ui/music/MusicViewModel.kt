@@ -1,0 +1,96 @@
+package dev.wifivc.app.ui.music
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.SystemClock
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.wifivc.app.core.AppResult
+import dev.wifivc.app.core.Messages
+import dev.wifivc.app.core.orTell
+import dev.wifivc.app.core.result
+import dev.wifivc.app.room.VoiceRoom
+import dev.wifivc.app.service.RoomService
+import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.engine.PlayerAction
+import javax.inject.Inject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+class MusicViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val room: VoiceRoom,
+    private val settings: SettingsStore,
+    private val messages: Messages,
+) : ViewModel() {
+    private val clock = ProgressClock(SystemClock::elapsedRealtime)
+
+    /** The song for which this rider has voted to skip. */
+    private val votedFor = MutableStateFlow<ULong?>(null)
+
+    /** Counts the progress on. Nobody collects it while the screen is away. */
+    private val ticks = flow {
+        while (true) {
+            emit(Unit)
+            delay(TICK_MS)
+        }
+    }
+
+    val ui: StateFlow<MusicUi?> = combine(room.state, settings.settings, votedFor, ticks) { state, all, voted, _ ->
+        val song = state.player?.item?.id
+        musicUi(state, all, clock.positionMs(state.player), voted != null && voted == song, Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
+
+    fun player(action: PlayerAction) {
+        result { room.engine.player(action) }.orTell(messages)
+    }
+
+    fun skipVote() {
+        val song = room.state.value.player?.item?.id ?: return
+        viewModelScope.launch {
+            if (room.ask { voteSkip() }.orTell(messages) is AppResult.Done) votedFor.value = song
+        }
+    }
+
+    fun move(id: ULong, to: UInt) {
+        result { room.engine.moveInQueue(id, to) }.orTell(messages)
+    }
+
+    fun remove(id: ULong) {
+        viewModelScope.launch { room.ask { removeFromQueue(id) }.orTell(messages) }
+    }
+
+    fun clear() {
+        result { room.engine.clearQueue() }.orTell(messages)
+    }
+
+    fun askForPin() = room.engine.askForPin()
+
+    /** [consent] is what Android gave us after the host agreed to the recording. */
+    fun startCapture(consent: Intent) = RoomService.startCapture(context, consent)
+
+    fun stopCapture() = RoomService.stopCapture(context)
+
+    fun setMusicOn(on: Boolean) {
+        viewModelScope.launch { settings.change { it.copy(musicOn = on) } }
+    }
+
+    fun setMusicLevel(level: Int) {
+        viewModelScope.launch { settings.change { it.copy(musicLevel = level) } }
+    }
+
+    private companion object {
+        const val TICK_MS = 500L
+        const val KEEP_MS = 5_000L
+    }
+}

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="router_title">Router</string>
+    <string name="router_connecting">Connecting to the router …</string>
+    <string name="router_loading">Asking the router …</string>
+    <string name="router_tries_again">The app tries again by itself.</string>
+    <string name="router_unknown">Unknown</string>
+    <string name="router_hours_minutes">%1$d h %2$d min</string>
+
+    <!-- Sign in -->
+    <string name="router_sign_in">Sign in to the router</string>
+    <string name="router_sign_in_why">Use the password of the router\'s admin page. Only the host needs this.</string>
+    <string name="router_admin_password">Admin password</string>
+    <string name="router_password_hint">Stays encrypted on this phone.</string>
+    <string name="router_sign_out">Sign out</string>
+    <string name="router_key_title">This is a different router</string>
+    <string name="router_key_why">The router does not have the same key as before. Perhaps this phone is on another Wi-Fi, or the router was reset. It can also be somebody who pretends to be your router.</string>
+    <string name="router_key_trust">It is my router</string>
+    <string name="router_key_hint">Your password has not been sent.</string>
+    <string name="problem_router_password">The router does not accept this password.</string>
+    <string name="problem_router_key">This is a different router than before.</string>
+
+    <!-- Overview -->
+    <string name="router_not_set_up">This router is not ready for WiFiVC yet. The first setup takes a few minutes.</string>
+    <string name="router_runs">Runs</string>
+    <string name="router_stopped">Stopped</string>
+    <string name="router_on">On</string>
+    <string name="router_off">Off</string>
+    <string name="router_internet">Internet</string>
+    <string name="router_internet_yes">Connected</string>
+    <string name="router_internet_no">None</string>
+    <string name="router_page">Channel page</string>
+    <string name="router_load">Load</string>
+    <string name="router_memory">Free memory</string>
+    <string name="router_storage">Free storage</string>
+    <string name="router_uptime">Running for</string>
+    <string name="router_firmware">Firmware</string>
+    <string name="router_admin">Full admin page</string>
+    <string name="router_reboot">Restart</string>
+    <string name="router_reboot_ask">Restart the router? Everybody loses the connection for about 2 minutes.</string>
+    <string name="router_restarts">The router starts again. This takes about 2 minutes.</string>
+
+    <!-- Wi-Fi -->
+    <string name="router_wifi">Wi-Fi settings</string>
+    <string name="router_wifi_name">Wi-Fi name</string>
+    <string name="router_wifi_password">Wi-Fi password</string>
+    <string name="router_wifi_password_hint">8 to 63 English letters, numbers or signs.</string>
+    <string name="router_channel">Channel</string>
+    <string name="router_channel_hint">If the Wi-Fi is bad in a busy place, try another channel.</string>
+    <string name="router_power">Strength of the signal</string>
+    <string name="router_power_max">Maximum</string>
+    <string name="router_hidden">Hide the Wi-Fi name</string>
+    <string name="router_hidden_hint">People must type the name to join.</string>
+    <string name="router_slow">Support very old devices</string>
+    <string name="router_slow_hint">Makes the Wi-Fi slower for everybody.</string>
+    <string name="router_wifi_change">Change the Wi-Fi</string>
+    <string name="router_wifi_ask">Change the Wi-Fi now? Everybody loses the connection for a moment. If this phone does not come back within 90 seconds, the old settings return by themselves.</string>
+    <string name="router_wifi_waiting">Trying the new Wi-Fi</string>
+    <string name="router_wifi_left">Join it with this phone, or the old settings return. Seconds left: %1$d</string>
+    <string name="router_wifi_join">Now join “%1$s” with this phone.</string>
+    <string name="router_wifi_save_here">Save the new Wi-Fi here</string>
+    <string name="router_wifi_kept">The new Wi-Fi settings work and stay.</string>
+    <string name="router_wifi_undone">This phone did not come back in time. The old Wi-Fi settings are in use again.</string>
+
+    <!-- Devices -->
+    <string name="router_devices">Connected devices</string>
+    <string name="router_devices_none">No devices.</string>
+    <string name="router_device_rider">Has the channel page open</string>
+    <string name="router_signal">Signal at the router</string>
+
+    <!-- Voice server -->
+    <string name="router_voice">Voice server</string>
+    <string name="router_voice_stopped">The voice server does not run. Try to restart it.</string>
+    <string name="router_voice_password">Voice password of the group</string>
+    <string name="router_voice_password_hint">4 to 64 English letters or numbers. The channel page gives it to the riders.</string>
+    <string name="router_users">Most people at once</string>
+    <string name="router_bandwidth">Limit per person</string>
+    <string name="router_voice_hint">Everybody has to join again after a change.</string>
+    <string name="router_voice_restart">Restart the voice server</string>
+    <string name="router_voice_saved">The voice server uses the new settings.</string>
+    <string name="router_voice_restarted">The voice server has started again.</string>
+
+    <!-- Join prompt -->
+    <string name="router_prompt">Join prompt</string>
+    <string name="router_prompt_what">When a phone joins the Wi-Fi, it can show the channel page by itself. This works only while the router has no internet.</string>
+    <string name="router_prompt_once">Show once</string>
+    <string name="router_prompt_once_hint">After “Continue” the phone treats the Wi-Fi as normal. It may stop using mobile data on this Wi-Fi.</string>
+    <string name="router_prompt_every">Show at every join</string>
+    <string name="router_prompt_every_hint">Other apps keep their mobile data. iPhones may complain or leave the Wi-Fi.</string>
+    <string name="router_prompt_off">Off</string>
+    <string name="router_prompt_off_hint">People open slope.lan by themselves.</string>
+    <string name="router_prompt_saved">The join prompt is changed.</string>
+    <string name="router_note">Note for the group</string>
+    <string name="router_note_hint">Shown on the router\'s page while there is no host.</string>
+
+    <!-- Backup -->
+    <string name="router_backup">Backup</string>
+    <string name="router_backup_what">A backup has all settings of the router, also its passwords. It stays in this app on this phone.</string>
+    <string name="router_backup_now">Make a backup now</string>
+    <string name="router_backup_none">No backup yet.</string>
+    <string name="router_backup_saved">The backup is saved on this phone.</string>
+    <string name="router_restore">Restore</string>
+    <string name="router_restore_ask">Bring back the settings from %1$s? The router starts again, and newer settings are lost.</string>
+
+    <!-- First setup -->
+    <string name="router_setup">Set up the router</string>
+    <string name="router_setup_what">Do this at home, where the router has internet. You can run it again at any time.</string>
+    <string name="router_setup_cable">The router has no internet. Connect its WAN port to your home router with a cable.</string>
+    <string name="router_setup_start">Start the setup</string>
+    <string name="router_setup_done">The router is ready.</string>
+    <string name="router_setup_wifi">Choose the Wi-Fi name</string>
+    <string name="router_stage_backup">Save the old settings</string>
+    <string name="router_stage_backup_what">Copies all settings of the router to this phone.</string>
+    <string name="router_stage_files">Add the WiFiVC files</string>
+    <string name="router_stage_files_what">Puts four small scripts on the router.</string>
+    <string name="router_stage_packages">Install the voice server</string>
+    <string name="router_stage_packages_what">Loads the missing packages from the internet.</string>
+    <string name="router_stage_voice">Start the voice server</string>
+    <string name="router_stage_voice_what">Writes its settings and starts it at every power on.</string>
+    <string name="router_stage_prompt">Turn on the join prompt</string>
+    <string name="router_stage_prompt_what">Adds one firewall rule and the address slope.lan.</string>
+    <string name="router_stage_done">Done</string>
+    <string name="router_stage_running">Working …</string>
+    <string name="router_stage_failed">Did not work</string>
+    <string name="router_stage_waiting">Waiting</string>
+
+    <!-- Refused values -->
+    <string name="value_wifi_name">The Wi-Fi name must have 1 to 32 letters, without a space at the start or end. Korean letters count three times.</string>
+    <string name="value_wifi_password">The Wi-Fi password must have 8 to 63 English letters, numbers or signs.</string>
+    <string name="value_channel">This channel does not exist.</string>
+    <string name="value_power">This signal strength is not possible.</string>
+    <string name="value_voice_password">The voice password must have 4 to 64 English letters, numbers or signs, but no quotation mark, backslash or semicolon.</string>
+    <string name="value_admin_password">The admin password must be different from the voice password.</string>
+    <string name="value_max_users">This number of people is not possible.</string>
+    <string name="value_max_bandwidth">This limit per person is not possible.</string>
+    <string name="value_note">The note can have 200 letters at most.</string>
+    <string name="value_hub_address">The address of the channel page is not on this Wi-Fi.</string>
+</resources>

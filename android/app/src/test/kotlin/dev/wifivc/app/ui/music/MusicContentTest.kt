@@ -1,0 +1,205 @@
+package dev.wifivc.app.ui.music
+
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.wifivc.app.InBothLanguages
+import dev.wifivc.app.PHONE
+import dev.wifivc.app.R
+import dev.wifivc.app.assertMissing
+import dev.wifivc.app.assertShows
+import dev.wifivc.app.settings.Language
+import dev.wifivc.app.press
+import dev.wifivc.app.showApp
+import dev.wifivc.app.tap
+import dev.wifivc.engine.PlayerAction
+import dev.wifivc.engine.model.PlayerStatus
+import dev.wifivc.engine.model.Repeat
+import dev.wifivc.engine.model.Role
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(qualifiers = PHONE)
+internal class MusicContentTest(language: Language) : InBothLanguages(language) {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val player = mutableListOf<PlayerAction>()
+    private val calls = mutableListOf<String>()
+
+    private val actions = MusicActions(
+        player = { player += it },
+        skipVote = { calls += "skip" },
+        addSongs = { calls += "add" },
+        askForPin = { calls += "pin" },
+        move = { id, to -> calls += "move:$id:$to" },
+        remove = { calls += "remove:$it" },
+        clear = { calls += "clear" },
+        startCapture = { calls += "capture" },
+        stopCapture = { calls += "stopCapture" },
+        setMusicOn = { calls += "on:$it" },
+        setMusicLevel = { calls += "level:$it" },
+    )
+
+    private fun ui(
+        available: Boolean = true,
+        isHost: Boolean = false,
+        role: Role? = Role.MEMBER,
+        status: PlayerStatus = PlayerStatus.PLAYING,
+        now: NowPlaying? = NowPlaying("Wind", "Band", "Joon", 180_000),
+        volume: Int = 50,
+        voted: Boolean = false,
+        queue: List<MusicRow> = emptyList(),
+        musicOn: Boolean = true,
+    ) = MusicUi(available, isHost, role, status, now, 65_000, volume, false, Repeat.OFF, 1, 3, voted, queue, musicOn, 5, canCapture = true)
+
+    private fun show(ui: MusicUi) = rule.showApp(language = language) { MusicContent(ui, actions, {}) }
+
+    @Test
+    fun `without a host or a DJ it says why there is no music`() {
+        show(ui(available = false))
+        rule.assertShows(text(R.string.no_dj))
+        rule.assertShows(text(R.string.music_no_dj_why))
+        rule.assertMissing(text(R.string.music_add_songs))
+    }
+
+    @Test
+    fun `the song, who added it and the time are shown`() {
+        show(ui())
+        rule.assertShows("Wind")
+        rule.assertShows(text(R.string.music_added_by, "Joon"))
+        rule.assertShows(text(R.string.music_time, "1:05", "3:00"))
+        rule.assertShows(text(R.string.music_state_playing))
+    }
+
+    @Test
+    fun `the host pauses a playing song for everybody`() {
+        show(ui(isHost = true, role = Role.HOST))
+        rule.press(text(R.string.action_pause))
+        assertEquals(listOf<PlayerAction>(PlayerAction.Pause), player)
+    }
+
+    @Test
+    fun `the host plays a paused song`() {
+        show(ui(isHost = true, role = Role.HOST, status = PlayerStatus.PAUSED))
+        rule.press(text(R.string.action_play))
+        assertEquals(listOf<PlayerAction>(PlayerAction.Play), player)
+    }
+
+    @Test
+    fun `seeking and the volume go in steps`() {
+        show(ui(isHost = true, role = Role.HOST))
+        rule.press(text(R.string.music_forward_15))
+        rule.press(text(R.string.more))
+        assertEquals(PlayerAction.Seek(80_000UL), player[0])
+        assertTrue(player[1] is PlayerAction.Volume)
+    }
+
+    @Test
+    fun `a member who is not the host votes to skip`() {
+        show(ui())
+        rule.press(text(R.string.music_skip, 1, 3))
+        assertEquals(listOf("skip"), calls)
+    }
+
+    @Test
+    fun `a rider who has voted sees it`() {
+        show(ui(voted = true))
+        rule.assertShows(text(R.string.music_skip_voted, 1, 3))
+    }
+
+    @Test
+    fun `the host has no skip vote`() {
+        show(ui(isHost = true, role = Role.HOST))
+        rule.assertMissing(text(R.string.music_skip, 1, 3))
+    }
+
+    @Test
+    fun `a guest is told about the group PIN`() {
+        show(ui(role = Role.GUEST))
+        rule.assertShows(text(R.string.music_need_pin))
+        rule.assertMissing(text(R.string.music_add_songs))
+        rule.press(text(R.string.pin_enter))
+        assertEquals(listOf("pin"), calls)
+    }
+
+    @Test
+    fun `a member opens the song list`() {
+        show(ui())
+        rule.press(text(R.string.music_add_songs))
+        assertEquals(listOf("add"), calls)
+    }
+
+    @Test
+    fun `the queue is shown and only the host can change it`() {
+        val queue = listOf(MusicRow(7UL, "Snow", "Band", "Ari", mine = false), MusicRow(8UL, "Rain", null, "Mina", mine = false))
+        show(ui(queue = queue))
+        rule.assertShows("Snow")
+        rule.assertShows("Rain")
+        rule.assertMissing(text(R.string.music_clear))
+    }
+
+    @Test
+    fun `a member removes only the songs that they have added`() {
+        show(ui(queue = listOf(MusicRow(7UL, "Snow", null, "Ari", mine = false), MusicRow(8UL, "Rain", null, "Mina", mine = true))))
+        rule.onNodeWithContentDescription(text(R.string.music_remove, "Snow")).assertDoesNotExist()
+        rule.onNodeWithContentDescription(text(R.string.music_remove, "Rain")).performScrollTo().tap()
+        assertEquals(listOf("remove:8"), calls)
+    }
+
+    private val queue = listOf(MusicRow(7UL, "Snow", "Band", "Ari", mine = false), MusicRow(8UL, "Rain", null, "Mina", mine = false))
+
+    @Test
+    fun `the host clears the queue only after the question`() {
+        show(ui(isHost = true, role = Role.HOST, queue = queue))
+        rule.press(text(R.string.music_clear))
+        rule.assertShows(text(R.string.music_clear_ask))
+        assertEquals(emptyList<String>(), calls)
+        rule.press(text(R.string.music_clear))
+        assertEquals(listOf("clear"), calls)
+    }
+
+    @Test
+    fun `the host can say no to clearing`() {
+        show(ui(isHost = true, role = Role.HOST, queue = queue))
+        rule.press(text(R.string.music_clear))
+        rule.press(text(R.string.cancel))
+        rule.assertMissing(text(R.string.music_clear_ask))
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun `the host removes and moves a row`() {
+        show(ui(isHost = true, role = Role.HOST, queue = queue))
+        rule.press(text(R.string.music_remove, "Rain"))
+        rule.press(text(R.string.music_move_up, "Rain"))
+        rule.press(text(R.string.music_move_down, "Snow"))
+        assertEquals(listOf("remove:8", "move:8:0", "move:7:1"), calls)
+    }
+
+    @Test
+    fun `an empty queue says so`() {
+        show(ui())
+        rule.assertShows(text(R.string.music_queue_empty))
+    }
+
+    @Test
+    fun `my ears can be switched off`() {
+        show(ui(musicOn = true))
+        rule.press(text(R.string.music_on))
+        assertEquals(listOf("on:false"), calls)
+    }
+
+    @Test
+    fun `nothing playing is told`() {
+        show(ui(status = PlayerStatus.IDLE, now = null))
+        rule.assertShows(text(R.string.music_idle))
+    }
+}

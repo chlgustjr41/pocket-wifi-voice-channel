@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_title">WiFiVC 설정</string>
+    <string name="setup_step">%2$d단계 중 %1$d단계</string>
+    <string name="setup_next">다음</string>
+    <string name="setup_finish">마치기</string>
+    <string name="setup_welcome">환영해요</string>
+    <string name="setup_welcome_text">WiFiVC는 우리 그룹만 쓰는 음성 채널이에요. 인터넷 없이 우리 Wi-Fi에서 써요.</string>
+    <string name="setup_language">언어를 골라 주세요.</string>
+    <string name="setup_name_why">채널의 다른 사람들에게 이 이름이 보여요.</string>
+    <string name="setup_permissions_text">앱이 세 가지를 부탁해요. 건너뛰고 나중에 해도 돼요.</string>
+    <string name="setup_mic">마이크</string>
+    <string name="setup_notifications">알림</string>
+    <string name="setup_notifications_why">앱이 주머니 속에서 돌아가는 동안 Android가 상태 표시줄에 채널을 보여 줘요.</string>
+    <string name="setup_battery">주머니 속에서도 계속 실행</string>
+    <string name="setup_battery_why">이걸 안 하면 화면이 꺼졌을 때 Android가 앱을 멈출 수 있어요.</string>
+    <string name="setup_allowed">허용됨</string>
+    <string name="setup_not_allowed">아직 허용 안 됨</string>
+    <string name="setup_allow">허용하기</string>
+    <string name="setup_server_text">우리 그룹의 공유기가 음성 서버를 돌려요. 보통 쓰는 주소는 이미 들어 있어요.</string>
+    <string name="setup_server_more">서버 설정 더 보기</string>
+    <string name="setup_check_text">아무 말이나 해 보세요. 잠시 뒤 다른 사람들이 듣게 될 소리 그대로 들려 드려요.</string>
+    <string name="setup_check_start">소리 확인 시작</string>
+    <string name="setup_check_again">다시 확인</string>
+    <string name="setup_check_listening">말해 보세요…</string>
+    <string name="setup_check_playing">다른 사람에게는 이렇게 들려요</string>
+    <string name="setup_check_done">내 목소리가 들렸나요? 안 들렸다면 메뉴의 소리에서 다른 설정을 골라 보세요.</string>
+    <string name="setup_check_needs_mic">소리 확인에는 마이크가 필요해요. 3단계에서 허용해 주세요.</string>
+    <string name="setup_gloves_1">장갑을 끼고 쓸 때는 휴대폰에 터치 감도 설정이 있다면 켜 주세요.</string>
+    <string name="setup_gloves_2">앱은 아주 짧은 터치와 화면 가장자리 터치를 무시해요. 그래서 물방울이나 소매가 버튼을 누르지 않아요.</string>
+    <string name="setup_key_title">말하기 키</string>
+    <string name="setup_key_up">볼륨 높이기 키를 누르고 있는 동안 말해요. 화면이 꺼져 있어도 돼요.</string>
+    <string name="setup_key_down">볼륨 낮추기 키를 누르고 있는 동안 말해요. 화면이 꺼져 있어도 돼요.</string>
+    <string name="setup_key_none">말하기 키가 없어요. 화면의 큰 버튼을 누르고 있는 동안 말해요.</string>
+    <string name="setup_key_change">설정에서 바꿀 수 있어요.</string>
+</resources>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Me -->
+    <string name="settings_me">나</string>
+    <string name="settings_name">라이더 이름</string>
+    <string name="settings_name_hint">글자, 숫자, 공백, -, _를 20자까지 쓸 수 있어요.</string>
+    <string name="settings_name_empty">이름을 입력해 주세요.</string>
+    <string name="settings_name_long">20자 이하로 입력해 주세요.</string>
+    <string name="settings_name_chars">글자, 숫자, 공백, -, _만 쓸 수 있어요.</string>
+    <string name="settings_name_save">이름 저장</string>
+    <string name="settings_language">언어</string>
+    <string name="settings_automatic">자동</string>
+    <string name="settings_english">English</string>
+    <string name="settings_korean">한국어</string>
+    <string name="settings_theme">테마</string>
+    <string name="settings_snow">스노우</string>
+    <string name="settings_snow_hint">눈 위의 밝은 햇빛용이에요.</string>
+    <string name="settings_night">나이트</string>
+    <string name="settings_night_hint">밤, 안개, 실내용이에요.</string>
+
+    <!-- Talking -->
+    <string name="settings_talking">말하기</string>
+    <string name="settings_mode_hold_hint">큰 버튼을 누르는 동안 말해요.</string>
+    <string name="settings_mode_tap_hint">한 번 누르면 시작하고 다시 누르면 멈춰요.</string>
+    <string name="settings_mode_voice_hint">말하면 마이크가 열려요. 바람 소리에도 열릴 수 있어요.</string>
+    <string name="settings_tap_limit">이 시간이 지나면 저절로 멈춤</string>
+    <string name="settings_sensitivity">민감도</string>
+    <string name="settings_meter_needs_mic">소리 크기 표시는 마이크가 필요해요.</string>
+    <string name="settings_meter">마이크 소리 크기 %1$d dB. %2$d dB부터 마이크가 열려요.</string>
+    <string name="settings_level_open">소리 크기: %1$d dB. 마이크가 열렸어요.</string>
+    <string name="settings_level_closed">소리 크기: %1$d dB. 마이크가 닫혀 있어요.</string>
+    <string name="settings_threshold">마이크가 열리는 크기</string>
+    <string name="settings_preset_normal">보통</string>
+    <string name="settings_preset_wind">바람</string>
+    <string name="settings_hold">마지막 말 뒤에 마이크가 열려 있는 시간</string>
+    <string name="settings_key">말하기 키</string>
+    <string name="settings_key_none">말하기 키 없음</string>
+    <string name="settings_key_up">볼륨 높이기 키</string>
+    <string name="settings_key_down">볼륨 낮추기 키</string>
+    <string name="settings_key_hint">볼륨 키는 화면이 꺼져 있어도 돼요.</string>
+    <string name="settings_earwear_button">이어웨어 버튼으로 말하기</string>
+    <string name="settings_quality">음성 음질</string>
+
+    <!-- Alerts -->
+    <string name="settings_alerts">알림</string>
+    <string name="settings_alert_speech">알림을 소리 내어 말하기</string>
+    <string name="settings_no_voice">이 언어의 음성이 휴대폰에 없어요. 대신 신호음을 써요.</string>
+    <string name="settings_alert_signal">내 신호가 약할 때</string>
+    <string name="settings_alert_connection">연결이 끊기거나 돌아왔을 때</string>
+    <string name="settings_alert_riders">라이더가 범위 밖일 때</string>
+    <string name="settings_weak">신호가 약하다고 보는 기준</string>
+    <string name="settings_edge">신호가 매우 약하다고 보는 기준</string>
+
+    <!-- Screen and touch -->
+    <string name="settings_screen">화면과 터치</string>
+    <string name="settings_keep_on">달리는 동안 화면 켜 두기</string>
+    <string name="settings_over_lock">잠금 화면 위에 보여 주기</string>
+    <string name="settings_bright">스노우에서 화면 밝게</string>
+    <string name="settings_auto_lock">아무도 안 만지면 잠그는 시간</string>
+    <string name="settings_never">안 함</string>
+    <string name="settings_shortest">인정하는 가장 짧은 터치</string>
+    <string name="settings_edge_ignored">무시하는 화면 가장자리</string>
+    <string name="settings_seconds">%1$d초</string>
+    <string name="settings_ms">%1$d ms</string>
+    <string name="settings_dp">%1$d dp</string>
+    <string name="settings_db">%1$d dB</string>
+    <string name="settings_kbit">%1$d kbit/s</string>
+
+    <!-- Links and about -->
+    <string name="settings_server">음성 서버</string>
+    <string name="settings_diagnostics">진단</string>
+    <string name="settings_setup">설정 다시 하기</string>
+    <string name="settings_about">정보</string>
+    <string name="settings_version">버전</string>
+    <string name="settings_license">자유 소프트웨어, GPL v3.</string>
+</resources>

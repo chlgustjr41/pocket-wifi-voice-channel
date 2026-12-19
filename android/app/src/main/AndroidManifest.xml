@@ -37,6 +37,7 @@
         android:name=".WiFiVcApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_backup"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales"

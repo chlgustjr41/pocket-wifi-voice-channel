@@ -1,6 +1,7 @@
 package dev.wifivc.app.service
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -74,7 +75,8 @@ class RoomService : LifecycleService() {
     private var texts: Context = this
     private var speaker: SpeakerPump? = null
     private var microphone: MicPump? = null
-    private var capture: CapturePump? = null
+    private var capture: AutoCloseable? = null
+    private var changedRiders = emptySet<String>()
     private var running = false
     private val mayRecord = MutableStateFlow(false)
 
@@ -101,6 +103,7 @@ class RoomService : LifecycleService() {
         result { room.engine.player(action) }
     }
 
+    @SuppressLint("WakelockTimeout") // The rider decides how long the trip is.
     private fun join() {
         useMicrophone()
         if (!running) {
@@ -189,6 +192,9 @@ class RoomService : LifecycleService() {
     }
 
     private fun setVolumes(all: AppSettings, dj: String?) {
+        // Somebody who is back to normal is no longer in the list.
+        (changedRiders - all.riderLevels.keys).forEach { room.engine.setVolume(it, levelToGain(AppSettings.NORMAL_LEVEL)) }
+        changedRiders = all.riderLevels.keys
         all.riderLevels.forEach { (name, level) -> room.engine.setVolume(name, levelToGain(level)) }
         if (dj != null) room.engine.setVolume(dj, if (all.musicOn) levelToGain(all.musicLevel) else 0f)
     }
@@ -222,12 +228,12 @@ class RoomService : LifecycleService() {
         val consent = IntentCompat.getParcelableExtra(intent, CONSENT, Intent::class.java) ?: return
         showInStatusBar(capturing = true)
         val projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, consent) ?: return
-        capture?.stop()
+        capture?.close()
         capture = CapturePump(room.engine, projection, onEnd = { lifecycleScope.launch { stopCapture() } })
     }
 
     private fun stopCapture() {
-        capture?.stop() ?: return
+        capture?.close() ?: return
         capture = null
         if (running) showInStatusBar(capturing = false)
     }
@@ -247,7 +253,7 @@ class RoomService : LifecycleService() {
     override fun onDestroy() {
         if (running) {
             running = false
-            capture?.stop()
+            capture?.close()
             microphone?.stop()
             speaker?.stop()
             keys.close()

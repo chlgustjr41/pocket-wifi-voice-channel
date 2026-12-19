@@ -215,6 +215,8 @@ private fun Member.state(): RiderState = when {
     atRisk -> RiderState(R.drawable.ic_signal_off, R.string.rider_at_risk)
     deafened -> RiderState(R.drawable.ic_deafened, R.string.status_silent)
     muted -> RiderState(R.drawable.ic_mic_off, R.string.rider_muted)
+    kind == MemberKind.DJ -> RiderState(R.drawable.ic_music, R.string.rider_dj, isNews = false)
+    kind == MemberKind.WEB -> RiderState(R.drawable.ic_globe, R.string.rider_web, isNews = false)
     kind == MemberKind.APP -> RiderState(R.drawable.ic_battery, R.string.rider_here, isNews = false)
     else -> RiderState(R.drawable.ic_phone, R.string.rider_mumble)
 }

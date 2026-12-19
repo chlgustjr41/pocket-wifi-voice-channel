@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chat -->
+    <string name="chat_empty">No messages yet.</string>
+    <string name="chat_older">Show older messages</string>
+    <string name="chat_loading">Loading…</string>
+    <string name="chat_you">You</string>
+    <string name="chat_listening">%1$s listens in the browser</string>
+    <string name="chat_web">Web</string>
+    <string name="chat_private">Private</string>
+    <string name="chat_input">Message</string>
+    <string name="chat_left">Characters left: %1$d</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_need_pin">To chat you need the group PIN. Ask the host for it.</string>
+    <string name="chat_offline">You are not connected, so you cannot write now.</string>
+</resources>
