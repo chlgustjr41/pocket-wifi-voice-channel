@@ -51,8 +51,8 @@ class WifiLink @Inject constructor(@ApplicationContext private val context: Cont
         override fun onLost(network: Network) {
             if (network != current) return
             current = null
+            // The app stays bound to the lost Wi-Fi. Otherwise it would look for the group over mobile data.
             _state.value = null
-            networks.bindProcessToNetwork(null)
         }
     }
 
@@ -75,11 +75,16 @@ class WifiLink @Inject constructor(@ApplicationContext private val context: Cont
         _state.value = null
     }
 
+    /** Android tells about the Wi-Fi a little after [start]. Without one this goes on after [withinMs]. */
+    suspend fun find(withinMs: Long) {
+        withTimeoutOrNull(withinMs) { state.first { it != null } }
+    }
+
     /** Does [work] on the Wi-Fi. Without one it goes on after a moment, and [state] is null. */
     suspend fun <T> use(work: suspend () -> T): T {
         start()
         try {
-            withTimeoutOrNull(FIND_MS) { state.first { it != null } }
+            find(FIND_MS)
             return work()
         } finally {
             stop()

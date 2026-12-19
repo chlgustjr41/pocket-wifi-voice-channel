@@ -83,6 +83,7 @@ class RoomService : LifecycleService() {
     private var capture: AutoCloseable? = null
     private var changedRiders = emptySet<String>()
     private var running = false
+    private var joining: Job? = null
     private var leaving: Job? = null
     private val mayRecord = MutableStateFlow(false)
 
@@ -123,10 +124,13 @@ class RoomService : LifecycleService() {
             keys.open()
             watch()
         }
-        lifecycleScope.launch { connect() }
+        joining?.cancel()
+        joining = lifecycleScope.launch { connect() }
     }
 
     private suspend fun connect() {
+        // Before that, Android would send the first try over mobile data.
+        wifi.find(FIND_WIFI_MS)
         val all = settings.now()
         val server = all.server
         val profile = ServerProfile(
@@ -249,6 +253,7 @@ class RoomService : LifecycleService() {
 
     private fun leave() {
         if (!running || leaving != null) return
+        joining?.cancel()
         leaving = lifecycleScope.launch {
             stopCapture()
             host.stop(movedTo = null)
@@ -287,6 +292,7 @@ class RoomService : LifecycleService() {
         private const val CAPTURE = "capture"
         private const val STOP_CAPTURE = "stopCapture"
         private const val CONSENT = "consent"
+        private const val FIND_WIFI_MS = 1_000L
         private const val REPORT_EVERY_MS = 2_000L
         private const val SIGNAL_MARGIN_DB = 4
 
