@@ -219,6 +219,7 @@ impl Core {
             short_url: state.and_then(|s| s.hub.short_url.clone()),
             is_mine,
             role: state.map(|s| s.you.role),
+            my_id: state.map(|s| s.you.id.clone()),
         })
     }
 

@@ -1,0 +1,59 @@
+# Security
+
+WiFiVC runs on a small Wi-Fi that has no internet. The people on it are friends. This page says what
+protects the group, what does not, and why.
+
+## Who may do what
+
+| Who | How we know | May |
+|---|---|---|
+| Anybody in Wi-Fi range | - | See the name of the Wi-Fi |
+| Guest | Has the Wi-Fi password | See the web page, the member list and the song |
+| Member | Has the group PIN | Chat, add songs, vote, upload, listen, get the voice password |
+| Voice user | Has the voice password | Talk and listen |
+| Host | Is the app on the host phone | Control the music, remove people, change settings |
+| Router | The host has typed the admin password | Change the Wi-Fi, the voice server and the join prompt |
+
+The server checks the role on every request. The web page only hides what would be refused anyway.
+
+## What protects the group
+
+- **PIN.** 4 digits. 5 wrong PINs from one device block that device for 60 seconds.
+- **Sessions.** 128 random bits. A new PIN ends all member sessions.
+- **Limits.** Chat, votes, uploads, searches and downloads have a limit for each device.
+- **Uploads.** Only real audio files, checked by their content. They have a size limit and a total limit.
+  Files get a name from their content, so a file name can never choose a place on the disk.
+- **Text from others** is always shown as text, never as a page or a command. Names have strict rules.
+- **Identity of the host.** Each host phone has its own key. The app sends the PIN only to a host that has
+  proved its key, or to one that the old host has named.
+- **Voice server.** The app remembers its certificate and warns when it changes.
+- **Router.** The app remembers the key of the router and stops before it sends the password when the key
+  has changed. It runs a fixed list of commands. Values never become part of a command. Nothing from the
+  web page or from other riders can reach this part.
+- **Passwords on the phone** are encrypted with a key that stays in the key chip of the phone. They are not
+  in backups, logs or the diagnostics file.
+- **Wi-Fi changes** go back by themselves when the host phone cannot come back within 90 seconds.
+
+## What we accept, and why
+
+1. **The web page uses plain HTTP.** A device without internet cannot get a certificate that browsers trust.
+   So somebody who has the Wi-Fi password could read the PIN or the voice password on the air.
+   Use a good Wi-Fi password, and do not use these passwords anywhere else.
+2. **Names are not proof.** A web visitor can use the same name as somebody in the voice app. The list shows
+   which one uses the web page. Somebody with the voice password can take the name of a person who is away.
+3. **Handing over as the host gives the PIN away.** When you choose "Let them be the host", your app moves to
+   that phone with the PIN. Do it only with somebody you know.
+4. **Group PINs are in a private file of the app**, not in the key chip. Other apps cannot read it.
+5. **The voice server on the router is old.** OpenWrt 22.03 has uMurmur 0.2.20. It can crash when several
+   connections die at the same moment. The router starts it again after 1 second, and the app joins again by
+   itself.
+6. **The voice server file on the router holds the passwords as text.** Only the admin of the router can read
+   it. Router backups hold them too, and stay inside the app.
+7. **The join prompt answers every web address with the group's page.** It does so only for plain `http://`
+   pages, and only while the router has no internet. Pages with `https://` simply do not open.
+
+## Before a trip
+
+- Choose a Wi-Fi password with 12 letters or more.
+- Choose a new PIN when the group changes.
+- Change the admin password of the router from its first value.

@@ -80,6 +80,8 @@ pub struct HubView {
     pub is_mine: bool,
     /// `None` while the hub cannot be reached.
     pub role: Option<Role>,
+    /// Compare with `QueueItem::added_by_id` to find your own songs.
+    pub my_id: Option<String>,
 }
 
 /// Everything the screens show. Sent whole after each change.
