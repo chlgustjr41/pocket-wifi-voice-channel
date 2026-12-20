@@ -1,4 +1,4 @@
-import type { ChatMessage, ErrorCode, HubState, Member, QueueItem, Role, ServerEvent, You } from '../api/model';
+import type { ChatMessage, ErrorCode, HubState, Member, OtherApp, QueueItem, Role, ServerEvent, You } from '../api/model';
 import { hubState } from './fixtures';
 
 class FakeSocket {
@@ -137,6 +137,9 @@ export class FakeHub {
       this.push({ type: 'player', player });
       return new Response(null, { status: 204 });
     }
+    if (path.startsWith('/api/player/') && isMember) {
+      return this.state.hub.ridersControl ? new Response(null, { status: 204 }) : fail('forbidden', 403);
+    }
     return fail('notFound', 404);
   }
 
@@ -151,4 +154,16 @@ export class FakeHub {
     this.state = { ...this.state, player, queue: [item] };
   }
 
+  /** A music app on the host phone takes over from the queue. */
+  playApp(app: Partial<OtherApp> = {}): void {
+    const song = (id: string, title: string) => ({ id, title, artist: 'Aurora' });
+    const playing: OtherApp = {
+      name: 'Test Music', canSeek: true, playlist: [song('1', 'Powder Day'), song('2', 'Last Lift')], current: '1', ...app,
+    };
+    this.nowPlaying();
+    if (!playing.name) this.state = { ...this.state, player: { ...this.state.player, item: null } };
+    this.state = { ...this.state, app: playing };
+    this.push({ type: 'app', app: playing });
+    this.push({ type: 'player', player: this.state.player });
+  }
 }

@@ -138,6 +138,59 @@ describe('whole app against the fake hub', () => {
     expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: /^Music/ })).toHaveAttribute('aria-current', 'page');
   });
 
+  async function joinAndOpenMusic() {
+    const user = userEvent.setup();
+    await mount();
+    await user.type(screen.getByLabelText('Rider name'), 'Mina');
+    await user.type(screen.getByLabelText('Group PIN'), '1234');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    await user.click(await screen.findByRole('button', { name: 'Open channel view' }));
+    await user.click(await screen.findByRole('button', { name: /^Music/ }));
+    return user;
+  }
+  const commands = () => hub.requests.filter((r) => r.path.startsWith('/api/player/')).map((r) => [r.path, r.body]);
+
+  it('riders see the playlist of the music app and control it', async () => {
+    hub.state = { ...hub.state, hub: { ...hub.state.hub, ridersControl: true } };
+    hub.playApp();
+    const user = await joinAndOpenMusic();
+    const playlist = within(await screen.findByRole('region', { name: 'Playlist' }));
+    expect(playlist.getByText('Powder Day').closest('li')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getAllByText(/Playing · Test Music/)[0]).toBeInTheDocument();
+
+    await user.click(playlist.getByRole('button', { name: 'Play Last Lift' }));
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    await user.click(screen.getByRole('button', { name: 'Next song' }));
+    expect(commands()).toEqual([['/api/player/jump', { song: '2' }], ['/api/player/pause', {}], ['/api/player/next', {}]]);
+
+    // The queue waits, so nothing here belongs to it. The volume is for the host.
+    for (const name of ['Up next', 'Library', 'Upload a song']) expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
+    for (const name of ['Shuffle', /Vote to skip/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole('slider', { name: /Volume/ })).not.toBeInTheDocument();
+
+    await act(async () => {
+      hub.push({ type: 'app', app: null });
+    });
+    expect(screen.getByRole('region', { name: 'Up next' })).toBeInTheDocument();
+  });
+
+  it('riders who may not control the app can only vote', async () => {
+    hub.playApp();
+    await joinAndOpenMusic();
+    expect(await screen.findByText('Last Lift')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Vote to skip/ })).toBeInTheDocument();
+    for (const name of ['Play Last Lift', 'Pause', 'Next song']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+  });
+
+  it('an app that only gives its sound has no buttons', async () => {
+    hub.state = { ...hub.state, hub: { ...hub.state.hub, ridersControl: true } };
+    hub.playApp({ name: null, playlist: [], current: null });
+    await joinAndOpenMusic();
+    expect((await screen.findAllByText('Playing from the host’s phone')).length).toBeGreaterThan(0);
+    for (const name of ['Pause', 'Next song']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Playlist' })).not.toBeInTheDocument();
+  });
+
   it('guests see the PIN prompt in chat and music', async () => {
     const user = userEvent.setup();
     await mount();

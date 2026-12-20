@@ -4,6 +4,7 @@ import type {
   ErrorCode,
   HubState,
   LibraryPage,
+  PlayerAction,
   PlayerCommand,
   QueueItem,
   SessionResponse,
@@ -123,7 +124,7 @@ export class Api {
     return this.none('POST', '/api/queue/move', { id, to });
   }
 
-  player(action: 'play' | 'pause' | 'next' | 'prev' | 'seek' | 'volume' | 'mode', cmd: PlayerCommand = {}): Promise<void> {
+  player(action: PlayerAction, cmd: PlayerCommand = {}): Promise<void> {
     return this.none('POST', `/api/player/${action}`, cmd);
   }
 

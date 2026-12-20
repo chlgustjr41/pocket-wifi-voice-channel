@@ -1,6 +1,7 @@
 package dev.wifivc.app.ui.ride
 
 import dev.wifivc.app.audio.AudioView
+import dev.wifivc.app.audio.hasButtons
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.AudioMode
 import dev.wifivc.app.settings.Server
@@ -32,6 +33,9 @@ sealed interface Zone {
 /** The bar with the music between the riders and the talk zone. */
 sealed interface MusicBar {
     data object NoDj : MusicBar
+
+    /** For the host: an app plays that cannot be controlled from here. */
+    data object OtherSound : MusicBar
 
     /** For the host: play and pause for everybody. */
     data class Host(val title: String?, val playing: Boolean) : MusicBar
@@ -99,6 +103,7 @@ private fun zone(room: RoomState, settings: AppSettings, mayRecord: Boolean): Zo
 private fun music(room: RoomState, settings: AppSettings): MusicBar {
     val song = room.player?.item?.track?.title
     return when {
+        room.hub?.isMine == true && !room.app.hasButtons -> MusicBar.OtherSound
         room.hub?.isMine == true -> MusicBar.Host(song, room.player?.status == PlayerStatus.PLAYING)
         room.members.any { it.kind == MemberKind.DJ } -> MusicBar.Rider(song, settings.musicOn)
         else -> MusicBar.NoDj

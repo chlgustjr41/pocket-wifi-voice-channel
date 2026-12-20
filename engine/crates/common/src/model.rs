@@ -1,6 +1,8 @@
-//! The hub API: every type that crosses the network.
+//! The hub API: every type that crosses the network, and what the parts of the
+//! engine share about the music.
 //!
-//! `web/src/api/model.ts` mirrors this file by hand. Change both together.
+//! `web/src/api/model.ts` mirrors the network types by hand. Change both
+//! together.
 
 use serde::{Deserialize, Serialize};
 
@@ -93,8 +95,6 @@ pub enum PlayerStatus {
     Idle,
     Playing,
     Paused,
-    /// Sends the sound of another app on the host phone.
-    Capturing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -121,6 +121,44 @@ pub struct Player {
     pub repeat: Repeat,
     pub skip_votes: u32,
     pub skip_votes_needed: u32,
+}
+
+/// One song in the playlist of another app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(rename_all = "camelCase")]
+pub struct AppSong {
+    /// Only the other app knows what it means.
+    pub id: String,
+    pub title: String,
+    pub artist: Option<String>,
+}
+
+/// Another app on the host phone that plays instead of the queue.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(rename_all = "camelCase")]
+pub struct OtherApp {
+    /// `None` when only its sound is known. Then nobody can control it.
+    pub name: Option<String>,
+    pub can_seek: bool,
+    /// What the app tells about its playlist, which may be nothing. Each of
+    /// these songs can be chosen.
+    pub playlist: Vec<AppSong>,
+    /// The song in `playlist` that plays now.
+    pub current: Option<String>,
+}
+
+/// What another app plays, as Android tells it. Stays on the host phone.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct AppPlayer {
+    pub app: OtherApp,
+    pub playing: bool,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub duration_ms: u64,
+    pub position_ms: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,6 +200,8 @@ pub struct HubInfo {
     pub online: bool,
     pub app_download: bool,
     pub max_upload_mb: u32,
+    /// Members may use the player like the host, except for the volume.
+    pub riders_control: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,6 +221,8 @@ pub struct HubState {
     pub members: Vec<Member>,
     pub player: Player,
     pub queue: Vec<QueueItem>,
+    /// `None` while the queue plays.
+    pub app: Option<OtherApp>,
 }
 
 // Requests and answers.
@@ -256,16 +298,108 @@ pub struct MoveInQueue {
     pub to: u32,
 }
 
+/// What people can do with the music. `POST /api/player/{action}` carries it as
+/// a name and a `PlayerCommand`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum PlayerAction {
+    Play,
+    Pause,
+    Next,
+    Previous,
+    Seek {
+        position_ms: u64,
+    },
+    /// Plays this song from the playlist of another app.
+    Jump {
+        song: String,
+    },
+    /// 0 to 100.
+    Volume {
+        percent: u8,
+    },
+    Shuffle {
+        on: bool,
+    },
+    Repeat {
+        mode: Repeat,
+    },
+}
+
+/// The values that some actions need.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerCommand {
     /// For `seek`.
     pub position_ms: Option<u64>,
-    /// For `volume`, 0 to 100.
+    /// For `jump`.
+    pub song: Option<String>,
+    /// For `volume`.
     pub volume: Option<u8>,
-    /// For `mode`.
+    /// For `shuffle`.
     pub shuffle: Option<bool>,
+    /// For `repeat`.
     pub repeat: Option<Repeat>,
+}
+
+impl PlayerAction {
+    pub fn parse(name: &str, command: PlayerCommand) -> Result<Self, ErrorCode> {
+        let missing = ErrorCode::BadRequest;
+        Ok(match name {
+            "play" => Self::Play,
+            "pause" => Self::Pause,
+            "next" => Self::Next,
+            "prev" => Self::Previous,
+            "seek" => Self::Seek {
+                position_ms: command.position_ms.ok_or(missing)?,
+            },
+            "jump" => Self::Jump {
+                song: command.song.ok_or(missing)?,
+            },
+            "volume" => Self::Volume {
+                percent: command.volume.ok_or(missing)?,
+            },
+            "shuffle" => Self::Shuffle {
+                on: command.shuffle.ok_or(missing)?,
+            },
+            "repeat" => Self::Repeat {
+                mode: command.repeat.ok_or(missing)?,
+            },
+            _ => return Err(ErrorCode::NotFound),
+        })
+    }
+
+    /// The other direction of `parse`.
+    pub fn into_request(self) -> (&'static str, PlayerCommand) {
+        let mut command = PlayerCommand::default();
+        let name = match self {
+            Self::Play => "play",
+            Self::Pause => "pause",
+            Self::Next => "next",
+            Self::Previous => "prev",
+            Self::Seek { position_ms } => {
+                command.position_ms = Some(position_ms);
+                "seek"
+            }
+            Self::Jump { song } => {
+                command.song = Some(song);
+                "jump"
+            }
+            Self::Volume { percent } => {
+                command.volume = Some(percent);
+                "volume"
+            }
+            Self::Shuffle { on } => {
+                command.shuffle = Some(on);
+                "shuffle"
+            }
+            Self::Repeat { mode } => {
+                command.repeat = Some(mode);
+                "repeat"
+            }
+        };
+        (name, command)
+    }
 }
 
 /// The public key of the host phone and its signature. See `proof`.
@@ -354,6 +488,9 @@ pub enum ServerEvent {
     Player {
         player: Player,
     },
+    App {
+        app: Option<OtherApp>,
+    },
     Range {
         name: String,
         change: RangeChange,
@@ -393,3 +530,29 @@ pub const MUSIC_RATE: u32 = 32_000;
 
 /// WebSocket close code for a bad or missing token.
 pub const CLOSE_UNAUTHORIZED: u16 = 4401;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn player_actions_survive_the_way_to_the_hub() {
+        for action in [
+            PlayerAction::Play,
+            PlayerAction::Pause,
+            PlayerAction::Next,
+            PlayerAction::Previous,
+            PlayerAction::Seek { position_ms: 5 },
+            PlayerAction::Jump { song: "7".into() },
+            PlayerAction::Volume { percent: 40 },
+            PlayerAction::Shuffle { on: true },
+            PlayerAction::Repeat { mode: Repeat::One },
+        ] {
+            let (name, command) = action.clone().into_request();
+            assert_eq!(PlayerAction::parse(name, command), Ok(action));
+        }
+        let parse = |name| PlayerAction::parse(name, PlayerCommand::default());
+        assert_eq!(parse("jump"), Err(ErrorCode::BadRequest));
+        assert_eq!(parse("explode"), Err(ErrorCode::NotFound));
+    }
+}

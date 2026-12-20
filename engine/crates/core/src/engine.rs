@@ -10,7 +10,7 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::runtime::Runtime;
-use wifivc_common::model::{ChatPage, LibraryPage, Role, Telemetry};
+use wifivc_common::model::{AppPlayer, ChatPage, LibraryPage, PlayerAction, Role, Telemetry};
 use wifivc_common::store;
 use wifivc_hub::Failure;
 use wifivc_hub::marker;
@@ -355,6 +355,21 @@ impl Engine {
         .await
     }
 
+    /// Riders may do this only when the host lets them. The volume is for the host.
+    pub async fn player(&self, action: PlayerAction) -> Result<(), RoomError> {
+        let core = self.core.clone();
+        self.run(async move {
+            if let Some(host) = core.host() {
+                return Ok(host.hub().player(&host.hub().host(), action)?);
+            }
+            let hub = core.rider().ok_or(RoomError::NoHub)?;
+            let (name, command) = action.into_request();
+            let path = format!("/api/player/{name}");
+            hub.none(Method::POST, &path, Some(&command)).await
+        })
+        .await
+    }
+
     /// The host skips with `PlayerAction::Next` instead.
     pub async fn vote_skip(&self) -> Result<(), RoomError> {
         let core = self.core.clone();
@@ -449,22 +464,6 @@ impl Engine {
         })
     }
 
-    pub fn player(&self, action: PlayerAction) -> Result<(), RoomError> {
-        let host = self.host()?;
-        let dj = host.dj();
-        match action {
-            PlayerAction::Play => dj.play(),
-            PlayerAction::Pause => dj.pause(),
-            PlayerAction::Next => dj.next(),
-            PlayerAction::Previous => dj.previous(),
-            PlayerAction::Seek { position_ms } => dj.seek(position_ms),
-            PlayerAction::Volume { percent } => dj.set_volume(percent),
-            PlayerAction::Shuffle { on } => dj.set_mode(Some(on), None),
-            PlayerAction::Repeat { mode } => dj.set_mode(None, Some(mode)),
-        }
-        Ok(())
-    }
-
     pub fn move_in_queue(&self, id: u64, to: u32) -> Result<(), RoomError> {
         self.host()?.dj().move_to(id, to as usize);
         Ok(())
@@ -484,7 +483,7 @@ impl Engine {
     /// Sends the sound of `push_capture` instead of the queue.
     pub fn set_capture(&self, on: bool) -> Result<(), RoomError> {
         let host = self.host()?;
-        host.set_capture(on);
+        host.dj().set_capture(on);
         host.apply_dj_gain(&self.core);
         Ok(())
     }
@@ -493,6 +492,13 @@ impl Engine {
     pub fn push_capture(&self, pcm: Vec<u8>) {
         if let Some(host) = self.core.host() {
             host.push_capture(&from_bytes(&pcm));
+        }
+    }
+
+    /// What the captured app plays, or `None` when Android does not tell.
+    pub fn set_app(&self, player: Option<AppPlayer>) {
+        if let Some(host) = self.core.host() {
+            host.dj().set_app(player.unwrap_or_default());
         }
     }
 

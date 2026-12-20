@@ -3,6 +3,7 @@ package dev.wifivc.app.ui.music
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.engine.RoomState
 import dev.wifivc.engine.model.MemberKind
+import dev.wifivc.engine.model.OtherApp
 import dev.wifivc.engine.model.Player
 import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.QueueItem
@@ -36,18 +37,25 @@ data class MusicUi(
     /** For these ears only. */
     val musicOn: Boolean,
     val musicLevel: Int,
+    /** May press play, pause and so on for everybody. */
+    val mayControl: Boolean,
+    /** The app on the host phone that plays instead of the queue. */
+    val app: OtherApp?,
     val canCapture: Boolean,
+    /** Only for the host: Android tells us what the other app plays. */
+    val appAllowed: Boolean,
 ) {
     /** A member knows the group PIN. */
     val isMember: Boolean get() = role == Role.MEMBER || role == Role.HOST
 }
 
-internal fun musicUi(room: RoomState, settings: AppSettings, positionMs: Long, voted: Boolean, canCapture: Boolean): MusicUi {
+internal fun musicUi(room: RoomState, settings: AppSettings, positionMs: Long, voted: Boolean, canCapture: Boolean, appAllowed: Boolean): MusicUi {
     val player = room.player
+    val hub = room.hub
     return MusicUi(
-        available = room.hub != null || room.members.any { it.kind == MemberKind.DJ },
-        isHost = room.hub?.isMine == true,
-        role = room.hub?.role,
+        available = hub != null || room.members.any { it.kind == MemberKind.DJ },
+        isHost = hub?.isMine == true,
+        role = hub?.role,
         status = player?.status ?: PlayerStatus.IDLE,
         now = player?.item?.toNow(),
         positionMs = positionMs,
@@ -57,10 +65,13 @@ internal fun musicUi(room: RoomState, settings: AppSettings, positionMs: Long, v
         votes = player?.skipVotes?.toInt() ?: 0,
         votesNeeded = player?.skipVotesNeeded?.toInt() ?: 0,
         voted = voted,
-        queue = room.queue.map { MusicRow(it.id, it.track.title, it.track.artist, it.addedBy, mine = it.addedById == room.hub?.myId) },
+        queue = room.queue.map { MusicRow(it.id, it.track.title, it.track.artist, it.addedBy, mine = it.addedById == hub?.myId) },
         musicOn = settings.musicOn,
         musicLevel = settings.musicLevel,
+        mayControl = hub != null && (hub.isMine || (hub.ridersControl && hub.role == Role.MEMBER)),
+        app = room.app,
         canCapture = canCapture,
+        appAllowed = appAllowed,
     )
 }
 

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.wifivc.app.R
+import dev.wifivc.app.audio.canCapture
 import dev.wifivc.app.core.AppResult
 import dev.wifivc.app.core.Message
 import dev.wifivc.app.core.Messages
@@ -38,6 +39,8 @@ data class HostUi(
     val choice: HostChoice,
     val folders: List<Folder>,
     val scan: ScanState,
+    /** This phone can play the sound of other apps. */
+    val canCapture: Boolean,
 )
 
 @HiltViewModel
@@ -56,6 +59,7 @@ class HostViewModel @Inject constructor(
             choice = all.host,
             folders = all.host.folders.map { Folder(it, folderName(it)) },
             scan = scan,
+            canCapture = canCapture,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 

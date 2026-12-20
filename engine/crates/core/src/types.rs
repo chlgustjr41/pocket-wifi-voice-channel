@@ -1,7 +1,8 @@
 //! The types that cross into Kotlin.
 
 use wifivc_common::model::{
-    Channel, ChatMessage, ErrorCode, Member, Player, QueueItem, RangeChange, Role,
+    Channel, ChatMessage, ErrorCode, Member, OtherApp, Player, PlayerAction, QueueItem,
+    RangeChange, Role,
 };
 
 use crate::signal::SignalLevel;
@@ -82,6 +83,8 @@ pub struct HubView {
     pub role: Option<Role>,
     /// Compare with `QueueItem::added_by_id` to find your own songs.
     pub my_id: Option<String>,
+    /// Members may use the player, except for the volume.
+    pub riders_control: bool,
 }
 
 /// Everything the screens show. Sent whole after each change.
@@ -102,6 +105,8 @@ pub struct RoomState {
     pub hub: Option<HubView>,
     pub player: Option<Player>,
     pub queue: Vec<QueueItem>,
+    /// The app on the host phone that plays instead of the queue.
+    pub app: Option<OtherApp>,
     pub signal: SignalLevel,
 }
 
@@ -197,6 +202,8 @@ pub struct HostSettings {
     pub app_file: Option<String>,
     pub limits: HubLimits,
     pub music: MusicSettings,
+    /// Members may use the player, except for the volume.
+    pub riders_control: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -237,18 +244,6 @@ pub struct ConnectionStats {
     pub lost: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum PlayerAction {
-    Play,
-    Pause,
-    Next,
-    Previous,
-    Seek { position_ms: u64 },
-    Volume { percent: u8 },
-    Shuffle { on: bool },
-    Repeat { mode: wifivc_common::model::Repeat },
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
 pub enum RoomError {
     #[error("no hub is connected")]
@@ -270,4 +265,6 @@ pub trait Listener: Send + Sync {
     /// Opens a song by its content address. Returns a file descriptor that now
     /// belongs to the engine, or -1.
     fn open_song(&self, location: String) -> i32;
+    /// Somebody wants the app that is captured to do this.
+    fn ask_app(&self, action: PlayerAction);
 }

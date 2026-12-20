@@ -26,7 +26,12 @@ The Wi-Fi on the slope has no internet, so install the voice app before you go.
 4. Tap **Connect in Mumble**. If nothing happens, type the values from the page into Mumble: **Favourite Servers**, then **+**.
 5. Accept the certificate when Mumble asks.
 
-Keep the page in Safari to see who is online, to chat and to choose songs. You talk in Mumble.
+Keep the page in Safari to see who is online, to chat and to control the music. You talk in Mumble.
+
+### Music
+
+Open **Music** on the page. You see the song and the playlist of the host. If the host allows it, you can pause,
+go to the next song and choose a song. This changes the music for everybody. If not, you can vote to skip.
 
 ## Android
 

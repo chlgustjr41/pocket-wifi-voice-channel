@@ -83,6 +83,12 @@ export const initialState = (prefs: Prefs): AppState => ({
   joinError: null,
 });
 
+/** The host always may. Members only when the host lets them. */
+export function mayControl(s: AppState): boolean {
+  const role = s.session?.role;
+  return role === 'host' || (role === 'member' && s.hub?.hub.ridersControl === true);
+}
+
 export function addToast(s: AppState, tone: Toast['tone'], key: Key, params?: Toast['params']): AppState {
   const toast: Toast = { id: s.toastSeq + 1, tone, key, params };
   return { ...s, toasts: [...s.toasts.slice(-2), toast], toastSeq: toast.id };
@@ -133,6 +139,8 @@ export function applyServerEvent(s: AppState, ev: ServerEvent, now: number): App
       return s.hub ? { ...s, hub: { ...s.hub, queue: ev.queue } } : s;
     case 'player':
       return s.hub ? { ...s, hub: { ...s.hub, player: ev.player }, playerAt: now } : s;
+    case 'app':
+      return s.hub ? { ...s, hub: { ...s.hub, app: ev.app } } : s;
     case 'range':
       return addToast(s, ev.change === 'back' ? 'info' : 'warn', rangeKey[ev.change], { name: ev.name });
     case 'hubMoved':

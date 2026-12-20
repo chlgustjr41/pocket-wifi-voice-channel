@@ -89,6 +89,8 @@ data class HostChoice(
     val maxUploadMb: Int = 30,
     val maxUploadsTotalMb: Int = 2048,
     val maxListeners: Int = 3,
+    /** Members may use the player like the host, except for the volume. */
+    val ridersControl: Boolean = true,
     val offerApp: Boolean = true,
     /** The router sends everybody who opens slope.lan to this phone. */
     val shortAddress: Boolean = false,

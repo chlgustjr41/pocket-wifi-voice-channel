@@ -22,6 +22,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-19: Rust for the voice engine, music engine, hub, router control and test bot. Kotlin with Compose for the screens. TypeScript with React for the web page. This replaces Humla and the JVM hub of the spec.
 - 2026-12-19: Jacob approved: Rust, Android SDK 36 and its command-line tools, Docker, and port 64738 in the Windows firewall.
 - 2026-12-19: The landing page shows how to install and connect first. The voice password shows only after the PIN.
+- 2026-12-19: The music app of the host phone is a second music source next to the folders (Jacob's request). Riders with the PIN may control the music, for both sources. The spec gives this only to the host. The host can turn it off, and the volume for everybody stays with the host. New player actions in the hub: `jump`, `shuffle`, `repeat`. New event: `app`.
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
@@ -52,6 +53,11 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 8. **Short UDP outages.** The first 30-minute test had one hole of 6.9 s. UDP had stopped for a moment, and the engine needed 8 s to notice. The cause of the outage is not known (emulator or Docker). Now the engine asks twice a second and changes to TCP after 8 missing answers in a row. That takes about 1.4 s. A weak link that only loses single packets stays on UDP.
 9. **A stopped host.** Open browsers kept the old hub and its music alive. Now they are let go and find the new hub by themselves.
 10. **Setup with another server.** A server chosen under "More server settings" was lost in step 4 of the setup, and saving a server forgot its certificate. Both screens now start with what is saved.
+11. **Music from another app.** The app takes the sound and, when the host gives the access to notifications, also the song, the playlist and the buttons.
+    - YouTube Music 6.49 lets others record its sound. It shows its playlist, and it plays a chosen song although it does not announce that it can. Tested with files on the phone. Songs downloaded with Premium are not tested.
+    - Spotify blocks the recording by its own choice ([source](https://github.com/timschneeb/RootlessJamesDSP)). We do not work around this. Other music apps are not tested.
+    - Android has no smaller permission than the access to notifications. Our service leaves as soon as Android connects it, and Android 15 then shows all kinds of notifications as off. The access to the player stays.
+    - We record no picture. Android 16 lets such a recording go on with a locked screen, by its source code. This is not tested on the S24 Ultra.
 
 ## Test results
 
@@ -61,12 +67,14 @@ All voices, songs and settings in these tests are generated test data.
 
 | Test | Result |
 |---|---|
-| Rust unit tests | 101 pass |
-| Live voice tests (9) and room tests (9) against the test servers | pass |
-| Live router tests on the stand-in (6) | pass |
-| App tests (353) and Android lint | pass |
-| Web page tests (65) | pass; page is 91.4 KB compressed |
+| Rust unit tests | 108 pass |
+| Live voice tests (9) and room tests (10) against the test servers | pass. One song test failed once in 8 runs, see below |
+| Live router tests on the stand-in (6) | pass. In the last run, with the same router code, 5 passed and Docker was closed during the sixth |
+| App tests (382) and Android lint | pass |
+| Web page tests (70) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
+
+The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 7 runs passed.
 
 ### Voice and music tests of the spec
 
@@ -82,6 +90,8 @@ All voices, songs and settings in these tests are generated test data.
 | A-8, A-9 marker and chat | engine | pass |
 | A-10 30 minutes, voice, music, 2 web listeners | emulator, release build, screen off | pass, run on the final version: no hole, 0 of 117,774 packets lost at a rider and 8 of 115,966 at the host, memory 50 MB and flat, 24% of one core |
 | A-11 capture | emulator | melody complete, no holes. Voices and spoken notes of the app are not in it |
+| A-11 with YouTube Music | emulator | 12 s of a test song complete, no holes |
+| A-11 with a fake music app | emulator | 30 s, no holes, 0 packets lost. In another recording the channel changes to the right song after `jump`, `next`, `previous` and is silent during `pause`, all pressed by a rider on the web page |
 | A-12 weak link | hub on the PC | see below |
 | UDP dies while somebody talks | engine, both servers | at most 1.5 s missing, then voice goes on over TCP |
 | Voice server loses packets | engine, 40 s of talk each | 10% lost: 0.1 s silent in total. 25%: 0.4 s. 40%: 2.5 s, longest hole 0.2 s |
@@ -103,8 +113,12 @@ More checks on the emulator with the release build:
 | Hold to talk, touch to talk | pass, packets counted |
 | Just talk | a quiet room sends nothing (emulator). Speech opens the mic and the first word is whole (engine) |
 | Buttons in the notification | pause, play, next song, mic off and on work |
+| Playlist of YouTube Music (debug build) | title, artist, position and 3 songs show in the app. Pause, next, previous and choosing a song work from the app |
+| Access to notifications is given later | the ride screen shows the song when the host comes back to the app |
 | Download of the app from the page | needs the PIN; the file is the same as the installed one |
 | Host stops and starts while a browser listens | the sound comes back by itself |
+
+Still to check for the new music part: a longer run with the screen off, the new cards in Korean on a screen, and the web page as a guest and with the riders' control turned off in a real browser. The automated tests cover the last two.
 
 ### Router
 
@@ -145,7 +159,8 @@ A box is checked when the whole line is proven. "Engine" means the live tests of
 - [x] The DJ plays local files; a plain Mumble client hears it. A-3, A-10. The client is our test bot, which speaks the plain Mumble protocol.
 - [x] Queue, shuffle, repeat, seek, volume, notification controls. `queue.rs` and `player.rs` tests; notification on the emulator.
 - [x] Ducking meets A-4.
-- [x] Capture from another app, without the app's own sound. A-11 on the emulator. Real music apps: M-11.
+- [x] Capture from another app, without the app's own sound. A-11 on the emulator. With YouTube Music on the emulator. The host's own music app: M-11.
+- [x] Song, playlist and buttons of the music app, also for riders. Engine: `riders_hear_and_control_the_music_app_of_the_host`. Hub: `members_control_the_other_app_only_when_they_may`. Open: the real phone (M-11).
 - [x] Votes, requests and uploads with the limits of section 10. Hub: `uploads_are_checked_and_can_be_queued`, `one_device_is_one_person_with_one_vote`, `many_uploads_share_one_limit`.
 - [x] Per-rider music off and music volume. `a rider with a DJ switches music for their own ears`, `volume_and_mute_change_only_the_speaker`.
 
@@ -210,7 +225,7 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 | M-7 Web page | Open the page on the PC and on a second phone. Type the PIN. Chat, add a song, upload a song, touch **Listen**. | Both see the riders and who is talking. Chat arrives in the app and on the page. | |
 | M-9 Korean | Change the language to Korean. Read every screen of the app, the web page and `docs/USER_GUIDE.ko.md`. | Every text sounds natural. Write down each one that does not. | |
 | M-10 Plain Mumble | Join with Mumble on a PC, and with Mumble on an iPhone. | It hears voices and music, and sees the link to the page in the chat. It can mute the DJ. | |
-| M-11 Another music app | **Menu**, **Music**, **Play another app**. Play a song in that app. | The others hear the song. They do not hear their own voices again. | |
+| M-11 Another music app | Section 4 of the host guide, with your own music app and a downloaded playlist. Flight mode on, Wi-Fi on. Then use the buttons on the web page. Then lock the phone for 2 minutes. | The others hear the song, also with the locked phone. They do not hear their own voices again. The page shows the playlist and its buttons work. | |
 | M-12 Battery | Charge to 100%. 1 hour as host with music, then 1 hour as rider. Screen off. | Host: less than 15% in the hour. Rider: less than 8%. | |
 
 ### Outside, with the router
@@ -238,4 +253,5 @@ R-1 to R-4 and R-7 to R-9 run again on the real router when it is here. Before t
 7. Default of the join prompt: at every join, once, or off. The first setup now uses "once".
 8. May a fixed uMurmur build be installed if the crash shows on the real router?
 9. Wording of the license note next to the app download. Now: "Free software under GPL v3. Ask the host for the source code."
-10. May the setup install the small router packages `uhttpd`, `px5g-mbedtls` and `iwinfo` if they are missing?
+10. Which music app do you use for the offline playlist? Spotify stays silent.
+11. May the setup install the small router packages `uhttpd`, `px5g-mbedtls` and `iwinfo` if they are missing?

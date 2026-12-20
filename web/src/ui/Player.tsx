@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Player } from '../api/model';
 import { formatDuration } from '../lib/format';
 import { useT } from '../i18n/react';
+import { mayControl } from '../app/state';
 import { useAppState, useController, useNow } from './hooks';
 import { IconNext, IconPause, IconPlay, IconPrev, IconRepeat, IconShuffle, IconWave } from './Icons';
 
@@ -45,17 +46,18 @@ export function NowPlaying(props: { compact?: boolean }) {
   const position = usePosition(player ?? EMPTY, s.playerAt);
   if (!player) return null;
   const item = player.item;
+  const app = s.hub?.app;
   const duration = item?.track.durationMs ?? 0;
-  const capturing = player.status === 'capturing';
-  const ready = s.session?.role === 'host' ? 'player.pressPlay' : 'player.readyHint';
-  const title = capturing ? t('player.capturing') : item ? item.track.title : t('player.idle');
-  const sub = capturing ? t('player.capturingHint') : item ? (item.track.artist ?? t('player.unknownArtist')) : t(s.hub?.queue.length ? ready : 'player.idleHint');
+  const ready = mayControl(s) ? 'player.pressPlay' : 'player.readyHint';
+  const title = item ? item.track.title : t(app ? 'app.sound' : 'player.idle');
+  const sub = item ? (item.track.artist ?? t('player.unknownArtist')) : t(app ? 'app.soundHint' : s.hub?.queue.length ? ready : 'player.idleHint');
   return (
     <div className={props.compact ? 'now compact' : 'now'}>
       <div className="now-text">
         <span className="now-state">
-          {capturing ? <IconWave size={16} /> : player.status === 'playing' ? <IconPlay size={16} /> : <IconPause size={16} />}
+          {app && !app.name ? <IconWave size={16} /> : player.status === 'playing' ? <IconPlay size={16} /> : <IconPause size={16} />}
           {t(`player.status.${player.status}`)}
+          {app?.name && ` · ${app.name}`}
         </span>
         <strong className="now-title">{title}</strong>
         <span className="muted now-sub">{sub}</span>
@@ -83,7 +85,8 @@ export function SkipVote() {
   const player = s.hub?.player;
   const itemId = player?.item?.id;
   useEffect(() => setVoted(false), [itemId]);
-  if (!player?.item || !s.session || s.session.role === 'guest') return null;
+  // Who may press "next" does not need to ask the others.
+  if (!player?.item || !s.session || s.session.role === 'guest' || mayControl(s)) return null;
   return (
     <button
       type="button"
@@ -99,47 +102,67 @@ export function SkipVote() {
   );
 }
 
-export function HostControls() {
+/** Previous, play or pause, next. Nothing for people who may not use them. */
+function Transport(props: { children?: ReactNode }) {
+  const c = useController();
+  const s = useAppState();
+  const { t } = useT();
+  if (!s.hub || !mayControl(s) || (s.hub.app && !s.hub.app.name)) return null;
+  const playing = s.hub.player.status === 'playing';
+  return (
+    <div className="transport">
+      <button type="button" className="btn icon" onClick={() => void c.command('prev')} aria-label={t('control.prev')}><IconPrev /></button>
+      <button type="button" className="btn primary icon big" onClick={() => void c.command(playing ? 'pause' : 'play')} aria-label={playing ? t('control.pause') : t('control.play')}>
+        {playing ? <IconPause /> : <IconPlay />}
+      </button>
+      <button type="button" className="btn icon" onClick={() => void c.command('next')} aria-label={t('control.next')}><IconNext /></button>
+      {props.children}
+    </div>
+  );
+}
+
+export function Controls() {
   const c = useController();
   const s = useAppState();
   const { t } = useT();
   const player = s.hub?.player;
   const position = usePosition(player ?? EMPTY, s.playerAt);
-  if (!player || s.session?.role !== 'host') return null;
-  const playing = player.status === 'playing';
+  if (!s.hub || !player || !mayControl(s)) return null;
+  const app = s.hub.app;
   const nextRepeat = player.repeat === 'off' ? 'all' : player.repeat === 'all' ? 'one' : 'off';
   const duration = player.item?.track.durationMs ?? 0;
   return (
     <div className="stack controls">
-      <div className="transport">
-        <button type="button" className="btn icon" onClick={() => void c.command('prev')} aria-label={t('host.prev')}><IconPrev /></button>
-        <button type="button" className="btn primary icon big" onClick={() => void c.command(playing ? 'pause' : 'play')} aria-label={playing ? t('host.pause') : t('host.play')}>
-          {playing ? <IconPause /> : <IconPlay />}
-        </button>
-        <button type="button" className="btn icon" onClick={() => void c.command('next')} aria-label={t('host.next')}><IconNext /></button>
-        <button type="button" className="btn icon" aria-pressed={player.shuffle} onClick={() => void c.command('mode', { shuffle: !player.shuffle, repeat: player.repeat })} aria-label={t('host.shuffle')}>
-          <IconShuffle />
-        </button>
-        <button type="button" className="btn icon" aria-pressed={player.repeat !== 'off'} onClick={() => void c.command('mode', { shuffle: player.shuffle, repeat: nextRepeat })} aria-label={t(`host.repeat.${player.repeat}`)}>
-          <IconRepeat /><span className="repeat-tag">{t(`host.repeatShort.${player.repeat}`)}</span>
-        </button>
-      </div>
-      {duration > 0 && (
+      <Transport>
+        {!app && (
+          <>
+            <button type="button" className="btn icon" aria-pressed={player.shuffle} onClick={() => void c.command('shuffle', { shuffle: !player.shuffle })} aria-label={t('control.shuffle')}>
+              <IconShuffle />
+            </button>
+            <button type="button" className="btn icon" aria-pressed={player.repeat !== 'off'} onClick={() => void c.command('repeat', { repeat: nextRepeat })} aria-label={t(`control.repeat.${player.repeat}`)}>
+              <IconRepeat /><span className="repeat-tag">{t(`control.repeatShort.${player.repeat}`)}</span>
+            </button>
+          </>
+        )}
+      </Transport>
+      {duration > 0 && (!app || app.canSeek) && (
         <RangeControl
-          label={t('host.seek')}
+          label={t('control.seek')}
           value={Math.round(position)}
           max={duration}
           display={formatDuration(position)}
           onCommit={(v) => void c.command('seek', { positionMs: v })}
         />
       )}
-      <RangeControl
-        label={t('host.volume')}
-        value={player.volume}
-        max={100}
-        display={`${player.volume}%`}
-        onCommit={(v) => void c.command('volume', { volume: v })}
-      />
+      {s.session?.role === 'host' && (
+        <RangeControl
+          label={t('control.volume')}
+          value={player.volume}
+          max={100}
+          display={`${player.volume}%`}
+          onCommit={(v) => void c.command('volume', { volume: v })}
+        />
+      )}
     </div>
   );
 }
@@ -157,7 +180,7 @@ export function PlayerBar(props: { compact?: boolean; onOpen?: () => void }) {
       ) : (
         body
       )}
-      {!props.compact && <SkipVote />}
+      {!props.compact && <><Transport /><SkipVote /></>}
     </div>
   );
 }

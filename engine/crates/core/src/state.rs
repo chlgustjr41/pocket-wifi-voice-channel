@@ -174,7 +174,7 @@ impl Core {
         // While another app's music is captured, the host hears it directly.
         let captured = self
             .host()
-            .is_some_and(|h| h.is_capturing() && h.dj_session() == Some(session));
+            .is_some_and(|h| h.dj().is_capturing() && h.dj_session() == Some(session));
         let gain = self.gains.lock().get(name).copied().unwrap_or(1.0);
         self.voice
             .set_gain(session, if captured { 0.0 } else { gain });
@@ -220,6 +220,7 @@ impl Core {
             is_mine,
             role: state.map(|s| s.you.role),
             my_id: state.map(|s| s.you.id.clone()),
+            riders_control: state.is_some_and(|s| s.hub.riders_control),
         })
     }
 
@@ -249,7 +250,8 @@ impl Core {
             deafened,
             hub: self.hub_view(hub.as_ref()),
             player: hub.as_ref().map(|h| h.player.clone()),
-            queue: hub.map(|h| h.queue).unwrap_or_default(),
+            queue: hub.as_ref().map(|h| h.queue.clone()).unwrap_or_default(),
+            app: hub.and_then(|h| h.app),
             signal: self.signal.lock().level(),
         }
     }

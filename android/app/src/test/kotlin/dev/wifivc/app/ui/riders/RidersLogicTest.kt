@@ -3,9 +3,9 @@ package dev.wifivc.app.ui.riders
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.wifivc.app.channel
 import dev.wifivc.app.connected
+import dev.wifivc.app.hub
 import dev.wifivc.app.member
 import dev.wifivc.app.settings.AppSettings
-import dev.wifivc.engine.HubView
 import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.Role
 import org.junit.Assert.assertEquals
@@ -62,7 +62,7 @@ class RidersLogicTest {
     @Test
     fun `the host knows that they are the host`() {
         assertFalse(ridersUi(room, AppSettings()).iAmHost)
-        val hosting = room.copy(hub = HubView("me", "http://192.168.8.2:8080", null, true, Role.HOST, myId = "w:1"))
+        val hosting = room.copy(hub = hub(isMine = true, Role.HOST))
         assertTrue(ridersUi(hosting, AppSettings()).iAmHost)
     }
 

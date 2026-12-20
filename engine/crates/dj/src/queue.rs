@@ -1,10 +1,10 @@
 //! What plays now and what plays next. Pure logic, no sound.
 
-use std::collections::BTreeSet;
-
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 use wifivc_common::model::{QueueItem, Repeat, Track};
+
+use crate::votes::Votes;
 
 pub const MAX_QUEUE: usize = 200;
 const MAX_HISTORY: usize = 50;
@@ -21,7 +21,7 @@ pub struct Queue {
     pub repeat: Repeat,
     last_id: u64,
     #[serde(skip)]
-    votes: BTreeSet<String>,
+    pub votes: Votes,
 }
 
 impl Queue {
@@ -30,15 +30,20 @@ impl Queue {
         if self.upcoming.len() >= MAX_QUEUE {
             return None;
         }
-        self.last_id += 1;
         let item = QueueItem {
-            id: self.last_id,
+            id: self.new_id(),
             track,
             added_by: by.into(),
             added_by_id: by_id.into(),
         };
         self.upcoming.push(item.clone());
         Some(item)
+    }
+
+    /// A number that no other song has.
+    pub fn new_id(&mut self) -> u64 {
+        self.last_id += 1;
+        self.last_id
     }
 
     pub fn find(&self, id: u64) -> Option<&QueueItem> {
@@ -109,38 +114,14 @@ impl Queue {
 
     /// Adds or takes back a vote. Returns true when the song should be skipped.
     pub fn vote(&mut self, voter: &str, people: usize) -> bool {
-        if self.current.is_none() {
-            return false;
-        }
-        if !self.votes.remove(voter) {
-            self.votes.insert(voter.into());
-        }
-        let enough = self.votes.len() >= votes_needed(people);
-        if enough {
-            // One majority skips one song, also when more votes are on the way.
-            self.votes.clear();
-        }
-        enough
+        self.current.is_some() && self.votes.toggle(voter, people)
     }
-
-    pub fn vote_count(&self) -> usize {
-        self.votes.len()
-    }
-
-    /// Forgets votes of people who are gone.
-    pub fn keep_votes(&mut self, present: impl Fn(&str) -> bool) {
-        self.votes.retain(|v| present(v));
-    }
-}
-
-/// More than half of the people who are here.
-pub fn votes_needed(people: usize) -> usize {
-    people / 2 + 1
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::votes::votes_needed;
 
     fn track(name: &str) -> Track {
         Track {
@@ -229,12 +210,12 @@ mod tests {
         q.advance(false);
         assert!(!q.vote("x", 3));
         assert!(!q.vote("x", 3), "a second press takes the vote back");
-        assert_eq!(q.vote_count(), 0);
+        assert_eq!(q.votes.count(), 0);
         assert!(!q.vote("x", 3));
         assert!(q.vote("y", 3));
         assert!(!q.vote("z", 3), "a late vote must not skip twice");
         q.advance(false);
-        assert_eq!(q.vote_count(), 0, "votes belong to one song");
+        assert_eq!(q.votes.count(), 0, "votes belong to one song");
     }
 
     #[test]
@@ -243,8 +224,8 @@ mod tests {
         q.advance(false);
         q.vote("x", 5);
         q.vote("y", 5);
-        q.keep_votes(|v| v == "y");
-        assert_eq!(q.vote_count(), 1);
+        q.votes.keep(|v| v == "y");
+        assert_eq!(q.votes.count(), 1);
     }
 
     #[test]

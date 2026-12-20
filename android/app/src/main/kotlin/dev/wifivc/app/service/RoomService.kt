@@ -19,13 +19,14 @@ import dev.wifivc.app.audio.AudioRouter
 import dev.wifivc.app.audio.CapturePump
 import dev.wifivc.app.audio.CuePlayer
 import dev.wifivc.app.audio.MicPump
+import dev.wifivc.app.audio.MusicApp
 import dev.wifivc.app.audio.OtherApps
 import dev.wifivc.app.audio.SoundPath
 import dev.wifivc.app.audio.SpeakerPump
 import dev.wifivc.app.audio.Speech
+import dev.wifivc.app.audio.canCapture
 import dev.wifivc.app.core.inLanguage
 import dev.wifivc.app.core.mayRecord
-import dev.wifivc.app.core.result
 import dev.wifivc.app.core.textLocale
 import dev.wifivc.app.host.HostControl
 import dev.wifivc.app.network.WifiLink
@@ -35,11 +36,11 @@ import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.SettingsStore
 import dev.wifivc.app.settings.levelToGain
 import dev.wifivc.engine.Notice
-import dev.wifivc.engine.PlayerAction
 import dev.wifivc.engine.ServerProfile
 import dev.wifivc.engine.SignalLimits
 import dev.wifivc.engine.TalkSettings
 import dev.wifivc.engine.model.MemberKind
+import dev.wifivc.engine.model.PlayerAction
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -62,6 +63,7 @@ class RoomService : LifecycleService() {
     @Inject lateinit var wifi: WifiLink
     @Inject lateinit var router: AudioRouter
     @Inject lateinit var others: OtherApps
+    @Inject lateinit var musicApp: MusicApp
     @Inject lateinit var cues: CuePlayer
     @Inject lateinit var speech: Speech
     @Inject lateinit var host: HostControl
@@ -107,7 +109,7 @@ class RoomService : LifecycleService() {
     }
 
     private fun play(action: PlayerAction) {
-        result { room.engine.player(action) }
+        lifecycleScope.launch { room.ask { player(action) } }
     }
 
     @SuppressLint("WakelockTimeout") // The rider decides how long the trip is.
@@ -235,18 +237,24 @@ class RoomService : LifecycleService() {
 
     /** [intent] carries what Android gave us after the rider agreed to the recording. */
     private fun startCapture(intent: Intent) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !running) return
+        if (!canCapture || !running) return
         val consent = IntentCompat.getParcelableExtra(intent, CONSENT, Intent::class.java) ?: return
         showInStatusBar(capturing = true)
         val projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, consent) ?: return
         capture?.close()
         others.onAir = true
-        capture = CapturePump(room.engine, projection, onEnd = { lifecycleScope.launch { stopCapture() } })
+        capture = CapturePump(
+            room.engine,
+            projection,
+            onStart = { lifecycleScope.launch { if (capture != null) musicApp.start(room.engine::setApp) } },
+            onEnd = { lifecycleScope.launch { stopCapture() } },
+        )
     }
 
     private fun stopCapture() {
         capture?.close() ?: return
         capture = null
+        musicApp.stop()
         others.onAir = false
         if (running) showInStatusBar()
     }

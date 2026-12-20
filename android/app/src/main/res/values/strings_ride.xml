@@ -20,6 +20,7 @@
     <string name="lock">Lock</string>
     <string name="menu">Menu</string>
     <string name="no_dj">No DJ</string>
+    <string name="other_app">Another app</string>
     <string name="choose_songs">Choose songs</string>
     <string name="music_on">Music is on</string>
     <string name="music_off">Music is off</string>

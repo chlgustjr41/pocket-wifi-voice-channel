@@ -9,6 +9,7 @@ import dev.wifivc.app.assertShows
 import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.audio.SoundPath
 import dev.wifivc.app.connected
+import dev.wifivc.app.hub
 import dev.wifivc.app.network.WifiState
 import dev.wifivc.app.press
 import dev.wifivc.app.settings.AppSettings
@@ -16,8 +17,6 @@ import dev.wifivc.app.settings.Language
 import dev.wifivc.app.showApp
 import dev.wifivc.engine.ConnectionStats
 import dev.wifivc.engine.HostStatus
-import dev.wifivc.engine.HubView
-import dev.wifivc.engine.model.Role
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,7 +31,7 @@ private val stats = ConnectionStats(udp = true, pingMs = 23u, received = 1000u, 
 private val status = HostStatus("http://192.168.8.2:8080", 120u, 2u, true, 96_000u, 0u, 3u, 12u)
 
 private fun build(log: List<String> = listOf("old", "middle", "new"), host: HostStatus? = null) = diagnosticsUi(
-    room = connected { copy(fingerprint = "ab:12:cd:34:ef:56:78:90:ff:ff", hub = HubView("Mina", "http://192.168.8.2:8080", null, false, Role.MEMBER, myId = "w:1")) },
+    room = connected { copy(fingerprint = "ab:12:cd:34:ef:56:78:90:ff:ff", hub = hub()) },
     settings = AppSettings(),
     audio = AudioView(SoundPath.Music, earwear = "Buds", phoneMic = false),
     wifi = WifiState("192.168.8.55", "192.168.8.1"),

@@ -92,6 +92,12 @@ internal fun HostContent(ui: HostUi, actions: HostActions, go: (Place) -> Unit, 
     Screen(stringResource(R.string.host_title), onBack) {
         val status = ui.status
         if (status == null) Off(ui, actions) else On(ui, status, actions)
+        if (status != null && ui.canCapture) {
+            Card(title = stringResource(R.string.music_app)) {
+                Text(stringResource(R.string.music_app_why))
+                GloveButton(stringResource(R.string.host_open_music), R.drawable.ic_music, { go(Place.Music) }, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
+            }
+        }
         Folders(ui, actions)
         if (status != null) Settings(ui.choice, actions)
         GloveButton(stringResource(R.string.host_router), R.drawable.ic_router, { go(Place.Router) }, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
@@ -198,6 +204,12 @@ private fun Folders(ui: HostUi, actions: HostActions) {
 private fun Settings(choice: HostChoice, actions: HostActions) {
     var asking by rememberSaveable { mutableStateOf(false) }
     Card(title = stringResource(R.string.host_settings)) {
+        SwitchRow(
+            stringResource(R.string.host_riders_control),
+            choice.ridersControl,
+            { on -> actions.change { it.copy(ridersControl = on) } },
+            hint = stringResource(R.string.host_riders_control_hint),
+        )
         ListStepper(
             stringResource(R.string.host_bitrate_label),
             stringResource(R.string.host_kbit, choice.musicBitrate / 1000),

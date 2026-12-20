@@ -30,7 +30,9 @@ impl TrackOpener for PathOpener {
 
 /// Test data: takes the music and throws it away.
 #[derive(Default)]
-struct FakeOutput;
+struct FakeOutput {
+    asked: Mutex<Vec<PlayerAction>>,
+}
 
 impl DjOutput for FakeOutput {
     fn send(&self, _: u64, _: &[u8], _: bool) {}
@@ -40,6 +42,9 @@ impl DjOutput for FakeOutput {
     }
     fn changed(&self, _: DjSnapshot) {}
     fn failed(&self, _: &Track, _: &SongError) {}
+    fn ask_app(&self, action: PlayerAction) {
+        self.asked.lock().push(action);
+    }
 }
 
 #[derive(Default)]
@@ -61,6 +66,7 @@ impl Backend for FakeBackend {
 struct Setup {
     hub: Hub,
     dj: Arc<Dj>,
+    output: Arc<FakeOutput>,
     backend: Arc<FakeBackend>,
     http: Client,
     folder: tempfile::TempDir,
@@ -83,10 +89,11 @@ impl Setup {
             folder.path().join("library.json"),
             Arc::new(PathOpener),
         ));
+        let output = Arc::new(FakeOutput::default());
         let dj = Arc::new(
             Dj::start(
                 library.clone(),
-                Arc::new(FakeOutput),
+                output.clone(),
                 folder.path().join("queue.json"),
                 DjSettings::default(),
             )
@@ -110,6 +117,7 @@ impl Setup {
                 max_upload_mb: 1,
                 max_uploads_total_mb: 2,
                 max_listeners: 1,
+                riders_control: false,
             },
         };
         let hub = Hub::start(config, dj.clone(), library, backend.clone())
@@ -137,6 +145,7 @@ impl Setup {
         Self {
             hub,
             dj,
+            output,
             backend,
             http: Client::new(),
             folder,
@@ -190,6 +199,16 @@ impl Setup {
             .await
             .unwrap();
         socket
+    }
+
+    async fn until_app_is_known(&self) -> DjSnapshot {
+        loop {
+            let snapshot = self.dj.snapshot();
+            if snapshot.app.as_ref().is_some_and(|a| a.name.is_some()) {
+                return snapshot;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
     }
 
     async fn upload(&self, token: &str, name: &str, bytes: Vec<u8>) -> (StatusCode, Value) {
@@ -327,7 +346,7 @@ async fn every_route_checks_the_role() {
             post.clone(),
             "/api/player/seek",
             json!({}),
-            [401, 403, 403, 400],
+            [401, 403, 400, 400],
         ),
         (
             post.clone(),
@@ -339,7 +358,7 @@ async fn every_route_checks_the_role() {
             post.clone(),
             "/api/player/other",
             json!({}),
-            [401, 403, 403, 404],
+            [401, 403, 404, 404],
         ),
         (
             post.clone(),
@@ -376,6 +395,76 @@ async fn every_route_checks_the_role() {
             }
         }
     }
+}
+
+#[tokio::test]
+async fn members_control_the_other_app_only_when_they_may() {
+    let s = Setup::new().await;
+    let guest = s.join("Guest", None).await;
+    let member = s.join("Mina", Some("2468")).await;
+    let mut socket = s.connect(&guest).await;
+    assert_eq!(
+        event(&mut socket, "state").await["state"]["app"],
+        Value::Null
+    );
+
+    let song = |id: &str, title: &str| AppSong {
+        id: id.into(),
+        title: title.into(),
+        artist: None,
+    };
+    s.dj.set_capture(true);
+    s.dj.set_app(AppPlayer {
+        app: OtherApp {
+            name: Some("Test Player".into()),
+            can_seek: true,
+            playlist: vec![song("11", "Powder"), song("12", "Après")],
+            current: Some("11".into()),
+        },
+        playing: true,
+        title: Some("Powder".into()),
+        ..AppPlayer::default()
+    });
+    s.hub.shared().set_music(s.until_app_is_known().await);
+    let app = &event(&mut socket, "app").await["app"];
+    assert_eq!(
+        app["playlist"][1],
+        json!({ "id": "12", "title": "Après", "artist": null })
+    );
+    let player = &event(&mut socket, "player").await["player"];
+    assert_eq!(player["item"]["track"]["title"], "Powder");
+    assert_eq!(player["status"], "playing");
+
+    let ask = async |who: &str, action: &str, body: Value| {
+        let path = format!("/api/player/{action}");
+        s.call(Method::POST, &path, Some(who), Some(body)).await.0
+    };
+    let jump = || json!({ "song": "12" });
+    assert_eq!(ask(&member, "jump", jump()).await, StatusCode::FORBIDDEN);
+    assert_eq!(ask(&member, "next", json!({})).await, StatusCode::FORBIDDEN);
+
+    let settings = s.hub.shared().settings();
+    s.hub.shared().set_settings(HubSettings {
+        riders_control: true,
+        ..settings
+    });
+    let state = &event(&mut socket, "state").await["state"];
+    assert_eq!(state["hub"]["ridersControl"], true);
+    assert_eq!(state["app"]["name"], "Test Player");
+    assert_eq!(ask(&guest, "next", json!({})).await, StatusCode::FORBIDDEN);
+    assert_eq!(ask(&member, "jump", jump()).await, StatusCode::NO_CONTENT);
+    assert_eq!(
+        ask(&member, "next", json!({})).await,
+        StatusCode::NO_CONTENT
+    );
+    let louder = json!({ "volume": 100 });
+    assert_eq!(ask(&member, "volume", louder).await, StatusCode::FORBIDDEN);
+    let unknown = json!({ "song": "99" });
+    assert_eq!(ask(&member, "jump", unknown).await, StatusCode::NOT_FOUND);
+    assert_eq!(
+        *s.output.asked.lock(),
+        [PlayerAction::Jump { song: "12".into() }, PlayerAction::Next]
+    );
 }
 
 #[tokio::test]

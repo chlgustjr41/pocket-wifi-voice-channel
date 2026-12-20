@@ -3,7 +3,7 @@
 use std::fs::File;
 use std::net::IpAddr;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock, Weak};
 use std::time::Duration;
 
@@ -12,8 +12,8 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::MissedTickBehavior;
 use wifivc_audio::{FRAME, FRAME_MS, Resampler, SAMPLE_RATE, to_f32, to_i16};
 use wifivc_common::model::{
-    BUS_MUSIC, BUS_VOICE, ChatSource, LibraryPage, MUSIC_RATE, ServerEvent, Track, VOICE_RATE,
-    VoiceServer,
+    BUS_MUSIC, BUS_VOICE, ChatSource, LibraryPage, MUSIC_RATE, PlayerAction, ServerEvent, Track,
+    VOICE_RATE, VoiceServer,
 };
 use wifivc_common::proof::Signer;
 use wifivc_common::text::escape_html;
@@ -51,7 +51,6 @@ pub struct Host {
     output: Arc<Output>,
     stage: watch::Sender<Option<Stage>>,
     settings: Mutex<HostSettings>,
-    capturing: AtomicBool,
 }
 
 impl Host {
@@ -114,7 +113,6 @@ impl Host {
             output,
             stage,
             settings: Mutex::new(settings),
-            capturing: AtomicBool::new(false),
         }))
     }
 
@@ -194,15 +192,6 @@ impl Host {
         }
     }
 
-    pub fn is_capturing(&self) -> bool {
-        self.capturing.load(Relaxed)
-    }
-
-    pub fn set_capture(&self, on: bool) {
-        self.capturing.store(on, Relaxed);
-        self.dj.set_capture(on);
-    }
-
     pub fn push_capture(&self, samples: &[i16]) {
         self.dj.push_capture(samples.iter().map(|s| to_f32(*s)));
     }
@@ -255,6 +244,7 @@ fn hub_settings(settings: &HostSettings) -> HubSettings {
         max_upload_mb: settings.limits.max_upload_mb,
         max_uploads_total_mb: settings.limits.max_uploads_total_mb,
         max_listeners: settings.limits.max_listeners,
+        riders_control: settings.riders_control,
     }
 }
 
@@ -379,6 +369,12 @@ impl DjOutput for Output {
             core.notify(Notice::MusicFailed {
                 title: track.title.clone(),
             });
+        }
+    }
+
+    fn ask_app(&self, action: PlayerAction) {
+        if let Some(core) = self.core.upgrade() {
+            core.listener.ask_app(action);
         }
     }
 }

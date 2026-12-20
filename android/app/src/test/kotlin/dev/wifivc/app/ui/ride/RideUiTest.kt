@@ -3,13 +3,14 @@ package dev.wifivc.app.ui.ride
 import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.channel
 import dev.wifivc.app.connected
+import dev.wifivc.app.hub
 import dev.wifivc.app.member
+import dev.wifivc.app.otherApp
 import dev.wifivc.app.player
 import dev.wifivc.app.queueItem
 import dev.wifivc.app.room.EMPTY_ROOM
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.TalkChoice
-import dev.wifivc.engine.HubView
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.LinkProblem
 import dev.wifivc.engine.RoomState
@@ -32,8 +33,6 @@ class RideUiTest {
 
     private fun ui(room: RoomState, settings: AppSettings = this.settings, phone: PhoneView = PhoneView(), unread: Int = 0) =
         rideUi(room, settings, AudioView(), phone, unread)
-
-    private fun hub(isMine: Boolean = false, role: Role? = Role.MEMBER) = HubView("Mina", "http://192.168.8.2:8080", null, isMine, role, myId = "w:1")
 
     // The word at the top
 
@@ -137,9 +136,10 @@ class RideUiTest {
     }
 
     @Test
-    fun `capturing another app has no song title`() {
-        val room = connected { copy(hub = hub(isMine = true, Role.HOST), player = player(PlayerStatus.CAPTURING, item = null)) }
-        assertEquals(MusicBar.Host(null, playing = false), ui(room).music)
+    fun `the host controls another app only when it tells what it plays`() {
+        val known = connected { copy(hub = hub(isMine = true, Role.HOST), player = player(PlayerStatus.PLAYING, queueItem(1UL, "Wind")), app = otherApp()) }
+        assertEquals(MusicBar.Host("Wind", playing = true), ui(known).music)
+        assertEquals(MusicBar.OtherSound, ui(known.copy(player = player(item = null), app = otherApp(name = null, songs = 0))).music)
     }
 
     // Riders and the rest

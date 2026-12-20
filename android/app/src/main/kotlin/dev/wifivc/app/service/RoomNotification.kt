@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import dev.wifivc.app.MainActivity
 import dev.wifivc.app.R
+import dev.wifivc.app.audio.hasButtons
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.RoomState
 import dev.wifivc.engine.SignalLevel
@@ -30,7 +31,7 @@ class RoomNotification(private val context: Context) {
             .setContentIntent(open)
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-        val actions = if (state.hub?.isMine == true) {
+        val actions = if (state.hub?.isMine == true && state.app.hasButtons) {
             val playing = state.player?.status == PlayerStatus.PLAYING
             val play = if (playing) Triple(RoomService.PAUSE, R.string.action_pause, R.drawable.ic_pause)
             else Triple(RoomService.PLAY, R.string.action_play, R.drawable.ic_play)

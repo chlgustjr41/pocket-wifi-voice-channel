@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LibraryPage, Track } from '../api/model';
+import type { LibraryPage, OtherApp, Track } from '../api/model';
 import { ApiFailure } from '../api/client';
 import { errorKey } from '../app/controller';
+import { mayControl } from '../app/state';
 import type { Key } from '../i18n';
 import { useT } from '../i18n/react';
 import { formatDuration } from '../lib/format';
 import { AUDIO_EXTENSIONS, isAudioFile } from '../lib/validate';
 import { useAppState, useController, useDebounced } from './hooks';
-import { IconCheck, IconDown, IconPlus, IconSearch, IconTrash, IconUp, IconUpload } from './Icons';
-import { HostControls, NowPlaying, SkipVote } from './Player';
+import { IconCheck, IconDown, IconPlay, IconPlus, IconSearch, IconTrash, IconUp, IconUpload } from './Icons';
+import { Controls, NowPlaying, SkipVote } from './Player';
 import { PinPrompt } from './PinPrompt';
 
 function Queue() {
@@ -41,6 +42,40 @@ function Queue() {
                 )}
                 {(mine || role === 'host') && role !== 'guest' && (
                   <button type="button" className="btn icon" onClick={() => void c.removeFromQueue(q.id)} aria-label={t('queue.remove', { title: q.track.title })}><IconTrash /></button>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/** The playlist of the music app on the host phone. */
+function Playlist(props: { app: OtherApp }) {
+  const c = useController();
+  const s = useAppState();
+  const { t } = useT();
+  const { name, playlist, current } = props.app;
+  if (!name) return null;
+  return (
+    <section className="card stack" aria-label={t('app.playlist')}>
+      <h3>{t('app.playlist')}</h3>
+      {playlist.length === 0 ? (
+        <p className="muted">{t('app.noPlaylist', { name })}</p>
+      ) : (
+        <ol className="tracks">
+          {playlist.map((song) => {
+            const now = song.id === current;
+            return (
+              <li key={song.id} className={now ? 'track current' : 'track'} aria-current={now}>
+                <div className="track-main">
+                  <strong>{song.title}</strong>
+                  {song.artist && <span className="muted">{song.artist}</span>}
+                </div>
+                {mayControl(s) && !now && (
+                  <button type="button" className="btn icon" onClick={() => void c.command('jump', { song: song.id })} aria-label={t('app.play', { title: song.title })}><IconPlay /></button>
                 )}
               </li>
             );
@@ -176,21 +211,21 @@ export function Music() {
   const s = useAppState();
   const c = useController();
   const member = s.session !== null && s.session.role !== 'guest';
+  const app = s.hub?.app;
   return (
     <div className="panel stack">
       <section className="card stack">
         <NowPlaying />
         <SkipVote />
-        <HostControls />
+        <Controls />
       </section>
-      <Queue />
-      {member ? (
+      {app ? <Playlist app={app} /> : <Queue />}
+      {!member && <PinPrompt reason="music" />}
+      {member && !app && (
         <>
           <Library />
           {!c.env.portal && <Upload />}
         </>
-      ) : (
-        <PinPrompt reason="music" />
       )}
     </div>
   );

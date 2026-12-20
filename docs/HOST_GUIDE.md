@@ -25,7 +25,8 @@ The app puts the voice password on your phone by itself.
 ## 2. Before a trip
 
 - [ ] Phone, router and battery are charged. The router needs less than 2 W.
-- [ ] Your music is in one folder on the phone.
+- [ ] Your playlist is downloaded in your music app, or your songs are files in one folder on the phone.
+- [ ] You have tried the music at home with flight mode and Wi-Fi on. See section 4.
 - [ ] iPhone riders have installed **Mumble**. They cannot do it on the slope.
 - [ ] Riders know the Wi-Fi name, its password and the PIN.
 
@@ -35,22 +36,48 @@ The app puts the voice password on your phone by itself.
 2. Join its Wi-Fi with your phone. If Android says that there is no internet, choose to stay connected.
 3. Open WiFiVC and touch **Join**.
 4. Open **Menu**, **Host**. Choose the **Group PIN** and touch **Become the host**.
-5. Touch **Add a folder** and choose the folder with your songs. Only the first time.
+5. Start the music. See section 4.
 6. Others scan the QR code on this screen, or open `slope.lan`.
 
 Carry the router high and outside the bag if you can. Your body and other people make the signal weaker.
 
 ## 4. Music
 
-| To do this | Touch |
-|---|---|
-| Play, pause, next | The Ride screen, the notification, or **Menu**, **Music** |
-| Choose songs | **Add songs** |
-| Change the order | **Up** and **Down** next to a song |
-| Music from another app | **Play another app**. Android asks for the microphone the first time, and for a recording every time. Choose the app or the whole screen. Some apps do not allow it, and then nobody hears them. |
-| Quieter music while somebody talks | **Host**, **Host settings** |
+There are two ways, and you can change between them at any time.
 
-Riders with the PIN can add songs, upload songs and vote to skip. A song is skipped when enough riders vote.
+### A playlist of your music app
+
+The group hears what the app plays, also without internet when the playlist is downloaded.
+
+1. **Menu**, **Host**, **Open music**, **Play another app**. Android asks for the microphone the first time, and
+   for a recording every time. Choose the whole screen. WiFiVC takes only the sound, never the picture.
+2. Touch **Allow access** and turn on **WiFiVC**. Only the first time. Then you and the riders see the songs and
+   can control them. Without it the group only hears the music.
+   If Android says "Restricted setting": open the app info of WiFiVC, touch the three dots, then
+   **Allow restricted settings**, and try again.
+3. Open your music app and start the playlist.
+
+| Music app | What we know |
+|---|---|
+| YouTube Music | Works in our test with songs from files: sound, title, playlist, pause, next, previous and choosing a song. Songs that are downloaded with Premium are not tested. |
+| Spotify | Does not let other apps record its sound. Nobody hears it. |
+| Others | Not tested. Try yours at home with a second device. |
+
+### Songs that are files on your phone
+
+1. **Menu**, **Host**, **Add a folder**. Choose the folder with your songs. Only the first time.
+2. **Menu**, **Music**, **Add songs**.
+
+To change the order, touch **Up** and **Down** next to a song. Riders with the PIN can add and upload songs.
+
+### Who controls the music
+
+You control it on the Ride screen, in the notification, or in **Menu**, **Music**. Riders with the PIN can also
+play, pause, go to the next song and choose a song, in the app and on the channel page. Only you can change the
+volume for everybody.
+
+To keep the music to yourself, turn off **Host**, **Host settings**, **Riders may control the music**. Riders can
+then only vote to skip a song. Quieter music while somebody talks is in the same place.
 
 ## 5. People
 
@@ -87,6 +114,8 @@ The prompt turns itself off while the router has internet.
 | You changed the Wi-Fi and cannot come back | Wait 2 minutes. The old settings return. |
 | The router does not react | Turn it off and on. Wait 2 minutes. |
 | Nothing helps | Hold the reset button of the router for 10 seconds. Then run step 1 again, or **Backup**, **Restore**. |
+| Nobody hears your music app | Does it play on the phone? Try YouTube Music to compare. Some apps do not let others record their sound. |
+| The songs of your music app do not show | **Menu**, **Music**, **Allow access**. Then start the song again. |
 | Music has gaps | Use a lower **Music quality** in the host settings. Go closer to the riders. |
 
 To get help, open **Settings**, **Diagnostics**, **Save as a file**. The file has no passwords.
@@ -136,9 +165,10 @@ Phone and PC must be on the same home network. Do not use a guest Wi-Fi. Run all
 ### Host
 
 1. On the phone: **Menu**, **Host**. Choose a **Group PIN** and touch **Become the host**.
-2. Touch **Add a folder** and choose a folder with songs. Then **Menu**, **Music**, **Add songs**.
+2. Start the music with section 4: your music app, or a folder with songs.
 3. On the PC open the address that the phone shows under **Channel page**. Type a name and the PIN.
-4. Chat, add a song, and touch **Listen here**.
+4. Touch **Listen here**. Then open **Music** on the page: pause, go to the next song, choose a song of the playlist.
+5. Lock the phone for 2 minutes. The PC must still hear the music.
 
 ### When something does not work
 

@@ -9,7 +9,7 @@ protects the group, what does not, and why.
 |---|---|---|
 | Anybody in Wi-Fi range | - | See the name of the Wi-Fi |
 | Guest | Has the Wi-Fi password | See the web page, the member list and the song |
-| Member | Has the group PIN | Chat, add songs, vote, upload, listen, get the voice password |
+| Member | Has the group PIN | Chat, add songs, vote, upload, listen, get the voice password. Control the music, if the host allows it |
 | Voice user | Has the voice password | Talk and listen |
 | Host | Is the app on the host phone | Control the music, remove people, change settings |
 | Router | The host has typed the admin password | Change the Wi-Fi, the voice server and the join prompt |
@@ -21,6 +21,9 @@ The server checks the role on every request. The web page only hides what would 
 - **PIN.** 4 digits. 5 wrong PINs from one device block that device for 60 seconds.
 - **Sessions.** 128 random bits. A new PIN ends all member sessions.
 - **Limits.** Chat, votes, uploads, searches and downloads have a limit for each device.
+- **The music app of the host.** Riders can send it only fixed commands: play, pause, next, previous, another
+  position, and a song of the playlist that the app has shown. They never see anything else of the phone. The
+  host can turn this off.
 - **Uploads.** Only real audio files, checked by their content. They have a size limit and a total limit.
   Files get a name from their content, so a file name can never choose a place on the disk.
 - **Text from others** is always shown as text, never as a page or a command. Names have strict rules.
@@ -59,6 +62,10 @@ The server checks the role on every request. The web page only hides what would 
    it has never seen. It remembers what it sees first. Do the first setup at home, with nobody else on the Wi-Fi.
 9. **"Open the channel page" gives the browser of the host phone the rights of the host.** The key for that is in
    the part of the address that browsers do not send, and the page removes it at once. It ends when hosting ends.
+10. **The playlist of another music app needs the access to notifications.** Android has no smaller permission for
+    this. The app tells Android to keep every kind of notification away from it, and disconnects as soon as
+    Android has connected it. The host gives the access by hand, and can take it back in the settings of the phone.
+    Without it the group still hears the music.
 
 ## Before a trip
 

@@ -32,12 +32,13 @@
     <string name="host_qr">채널 페이지 주소의 QR 코드</string>
     <string name="host_qr_hint">다른 사람이 카메라로 이 코드를 찍으면 돼요.</string>
     <string name="host_short">%1$s을 입력해도 돼요</string>
+    <string name="host_open_music">음악 열기</string>
     <string name="host_open_page">채널 페이지 열기</string>
     <string name="host_no_browser">이 휴대폰에는 브라우저가 없어요.</string>
 
     <!-- Music folders -->
     <string name="host_folders">음악 폴더</string>
-    <string name="host_folders_none">아직 폴더가 없어요. 곡이 있는 폴더를 추가해 주세요.</string>
+    <string name="host_folders_none">아직 폴더가 없어요. 이 휴대폰에 파일로 있는 곡을 틀 때만 필요해요.</string>
     <string name="host_add_folder">폴더 추가</string>
     <string name="host_remove_folder">빼기</string>
     <string name="host_rescan">다시 찾기</string>
@@ -47,6 +48,8 @@
 
     <!-- Host settings -->
     <string name="host_settings">호스트 설정</string>
+    <string name="host_riders_control">다른 사람도 음악 조작하기</string>
+    <string name="host_riders_control_hint">재생, 일시정지, 다음 곡, 곡 고르기를 할 수 있어요. PIN이 필요해요. 모두의 볼륨은 호스트만 바꿔요.</string>
     <string name="host_bitrate_label">음악 음질</string>
     <string name="host_duck">누가 말하면 음악 줄이기</string>
     <string name="host_duck_percent">말하는 동안 음악 크기</string>

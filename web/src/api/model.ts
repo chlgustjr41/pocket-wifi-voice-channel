@@ -39,7 +39,7 @@ export interface QueueItem {
   addedById: string;
 }
 
-export type PlayerStatus = 'idle' | 'playing' | 'paused' | 'capturing';
+export type PlayerStatus = 'idle' | 'playing' | 'paused';
 export type Repeat = 'off' | 'all' | 'one';
 
 export interface Player {
@@ -51,6 +51,21 @@ export interface Player {
   repeat: Repeat;
   skipVotes: number;
   skipVotesNeeded: number;
+}
+
+export interface AppSong {
+  id: string;
+  title: string;
+  artist: string | null;
+}
+
+/** Another app on the host phone that plays instead of the queue. */
+export interface OtherApp {
+  /** `null` when only its sound is known. Then nobody can control it. */
+  name: string | null;
+  canSeek: boolean;
+  playlist: AppSong[];
+  current: string | null;
 }
 
 export type ChatSource = 'voice' | 'web' | 'system';
@@ -73,6 +88,7 @@ export interface HubInfo {
   online: boolean;
   appDownload: boolean;
   maxUploadMb: number;
+  ridersControl: boolean;
 }
 
 export interface You {
@@ -88,6 +104,7 @@ export interface HubState {
   members: Member[];
   player: Player;
   queue: QueueItem[];
+  app: OtherApp | null;
 }
 
 export type ClientKind = 'app' | 'web';
@@ -134,8 +151,11 @@ export interface MoveInQueue {
   to: number;
 }
 
+export type PlayerAction = 'play' | 'pause' | 'next' | 'prev' | 'seek' | 'jump' | 'volume' | 'shuffle' | 'repeat';
+
 export interface PlayerCommand {
   positionMs?: number;
+  song?: string;
   volume?: number;
   shuffle?: boolean;
   repeat?: Repeat;
@@ -172,6 +192,7 @@ export type ServerEvent =
   | { type: 'chat'; message: ChatMessage }
   | { type: 'queue'; queue: QueueItem[] }
   | { type: 'player'; player: Player }
+  | { type: 'app'; app: OtherApp | null }
   | { type: 'range'; name: string; change: RangeChange }
   | { type: 'hubMoved'; url: string; host: string }
   | { type: 'listenRefused'; code: ErrorCode }

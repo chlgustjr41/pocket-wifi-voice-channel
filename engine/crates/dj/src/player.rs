@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -13,21 +13,22 @@ use serde::{Deserialize, Serialize};
 use wifivc_audio::{
     DuckSettings, Ducker, Encoder, FRAME, FRAME_MS, Profile, STEPS_PER_FRAME, to_i16,
 };
-use wifivc_common::model::{Player, PlayerStatus, QueueItem, Repeat, Track};
+use wifivc_common::model::{
+    AppPlayer, OtherApp, Player, PlayerAction, PlayerStatus, QueueItem, Track,
+};
 use wifivc_common::store;
 
+use crate::capture::Capture;
 use crate::library::Library;
-use crate::queue::{Queue, votes_needed};
+use crate::queue::Queue;
 use crate::song::{Song, SongError};
+use crate::votes::votes_needed;
 
 const FRAME_TIME: Duration = Duration::from_millis(FRAME_MS as u64);
 /// Blocks of sound that wait between decoding and sending, about one second.
 const READ_AHEAD: usize = 50;
 /// When sending falls this far behind, skip ahead instead of rushing.
 const MAX_BEHIND: Duration = Duration::from_millis(200);
-/// Captured sound waits this long before it is sent, to bridge small gaps.
-const CAPTURE_PRIME: usize = FRAME * 4;
-const CAPTURE_LIMIT: usize = FRAME * 25;
 /// After this much silence from the captured app we stop sending.
 const CAPTURE_SILENT_FRAMES: u32 = 50;
 /// "Previous" restarts the song when it has played longer than this.
@@ -43,6 +44,8 @@ pub trait DjOutput: Send + Sync + 'static {
     fn someone_talks(&self) -> bool;
     fn changed(&self, snapshot: DjSnapshot);
     fn failed(&self, track: &Track, error: &SongError);
+    /// Somebody wants the captured app to do this.
+    fn ask_app(&self, action: PlayerAction);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -68,6 +71,8 @@ impl Default for DjSettings {
 pub struct DjSnapshot {
     pub player: Player,
     pub queue: Vec<QueueItem>,
+    /// The app that plays instead of the queue.
+    pub app: Option<OtherApp>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -93,7 +98,10 @@ enum Command {
     Next,
     Previous,
     Seek(u64),
-    Capture(bool),
+    /// Another app takes over from the queue, or gives back.
+    Capture,
+    /// The captured app has news.
+    Publish,
     /// The queue or a setting changed.
     Refresh,
     Stop,
@@ -123,12 +131,18 @@ struct Shared {
     settings: Mutex<DjSettings>,
     /// People who may vote.
     people: Mutex<Vec<String>>,
-    captured: Mutex<VecDeque<f32>>,
-    capturing: AtomicBool,
+    /// While this is set, another app plays and the queue waits.
+    capture: Mutex<Option<Capture>>,
     bitrate: AtomicU32,
     missed: AtomicU32,
     load: AtomicU32,
     last: Mutex<DjSnapshot>,
+}
+
+impl Shared {
+    fn is_capturing(&self) -> bool {
+        self.capture.lock().is_some()
+    }
 }
 
 /// The DJ. All methods return at once; the work happens on its own thread.
@@ -153,12 +167,12 @@ impl Dj {
             last: Mutex::new(DjSnapshot {
                 player: Player::default(),
                 queue: vec![],
+                app: None,
             }),
             saved: Mutex::new(saved),
             settings: Mutex::new(settings),
             people: Mutex::default(),
-            captured: Mutex::default(),
-            capturing: AtomicBool::new(false),
+            capture: Mutex::default(),
             bitrate: AtomicU32::new(settings.bitrate),
             missed: AtomicU32::new(0),
             load: AtomicU32::new(0),
@@ -175,39 +189,21 @@ impl Dj {
         })
     }
 
-    pub fn play(&self) {
-        self.send(Command::Play);
-    }
-
-    pub fn pause(&self) {
-        self.send(Command::Pause);
-    }
-
-    pub fn next(&self) {
-        self.send(Command::Next);
-    }
-
-    pub fn previous(&self) {
-        self.send(Command::Previous);
-    }
-
-    pub fn seek(&self, position_ms: u64) {
-        self.send(Command::Seek(position_ms));
-    }
-
-    pub fn set_volume(&self, percent: u8) {
-        self.change(|s| s.volume = percent.min(100));
-    }
-
-    pub fn set_mode(&self, shuffle: Option<bool>, repeat: Option<Repeat>) {
-        self.change(|s| {
-            if let Some(shuffle) = shuffle {
-                s.queue.set_shuffle(shuffle);
-            }
-            if let Some(repeat) = repeat {
-                s.queue.repeat = repeat;
-            }
-        });
+    /// Goes to the queue, or to the captured app while that one plays.
+    pub fn act(&self, action: PlayerAction) {
+        match action {
+            PlayerAction::Volume { percent } => self.change(|s| s.volume = percent.min(100)),
+            PlayerAction::Shuffle { on } => self.change(|s| s.queue.set_shuffle(on)),
+            PlayerAction::Repeat { mode } => self.change(|s| s.queue.repeat = mode),
+            action if self.is_capturing() => self.shared.output.ask_app(action),
+            PlayerAction::Play => self.send(Command::Play),
+            PlayerAction::Pause => self.send(Command::Pause),
+            PlayerAction::Next => self.send(Command::Next),
+            PlayerAction::Previous => self.send(Command::Previous),
+            PlayerAction::Seek { position_ms } => self.send(Command::Seek(position_ms)),
+            // The app has just stopped. Its songs are not in the queue.
+            PlayerAction::Jump { .. } => {}
+        }
     }
 
     pub fn set_settings(&self, settings: DjSettings) {
@@ -247,7 +243,11 @@ impl Dj {
         if *self.shared.people.lock() == people {
             return;
         }
-        self.change(|s| s.queue.keep_votes(|v| people.iter().any(|p| p == v)));
+        let is_here = |v: &str| people.iter().any(|p| p == v);
+        if let Some(capture) = &mut *self.shared.capture.lock() {
+            capture.votes.keep(is_here);
+        }
+        self.change(|s| s.queue.votes.keep(is_here));
         *self.shared.people.lock() = people;
         self.send(Command::Refresh);
     }
@@ -261,27 +261,47 @@ impl Dj {
             }
             people.len()
         };
-        if self.change(|s| s.queue.vote(voter, count)) {
-            self.next();
+        let capture = &self.shared.capture;
+        let in_app = capture
+            .lock()
+            .as_mut()
+            .map(|c| c.votes.toggle(voter, count));
+        if in_app.is_some() {
+            self.send(Command::Publish);
+        }
+        if in_app.unwrap_or_else(|| self.change(|s| s.queue.vote(voter, count))) {
+            self.act(PlayerAction::Next);
         }
     }
 
     /// Sends the sound of `push_capture` instead of the queue.
     pub fn set_capture(&self, on: bool) {
-        self.shared.captured.lock().clear();
-        self.shared.capturing.store(on, Relaxed);
-        self.send(Command::Capture(on));
+        *self.shared.capture.lock() = on.then(Capture::new);
+        self.send(Command::Capture);
+    }
+
+    pub fn is_capturing(&self) -> bool {
+        self.shared.is_capturing()
     }
 
     /// Mono sound at 48 kHz from another app.
     pub fn push_capture(&self, samples: impl Iterator<Item = f32>) {
-        if !self.shared.capturing.load(Relaxed) {
-            return;
+        if let Some(capture) = &mut *self.shared.capture.lock() {
+            capture.push(samples);
         }
-        let mut captured = self.shared.captured.lock();
-        captured.extend(samples);
-        let extra = captured.len().saturating_sub(CAPTURE_LIMIT);
-        captured.drain(..extra);
+    }
+
+    /// What the captured app plays. The default means that nobody knows.
+    pub fn set_app(&self, player: AppPlayer) {
+        let new_id = || self.shared.saved.lock().queue.new_id();
+        let mut capture = self.shared.capture.lock();
+        let news = capture
+            .as_mut()
+            .is_some_and(|c| c.set_player(player, new_id));
+        drop(capture);
+        if news {
+            self.send(Command::Publish);
+        }
     }
 
     pub fn snapshot(&self) -> DjSnapshot {
@@ -460,7 +480,7 @@ impl Worker {
         let mut busy = Duration::ZERO;
         let mut measured = Instant::now();
         loop {
-            let active = matches!(self.status, PlayerStatus::Playing | PlayerStatus::Capturing);
+            let active = self.status == PlayerStatus::Playing || self.shared.is_capturing();
             let wait = if active {
                 next_frame.saturating_duration_since(Instant::now())
             } else {
@@ -507,9 +527,6 @@ impl Worker {
     fn handle(&mut self, command: Command) {
         match command {
             Command::Play => {
-                if self.status == PlayerStatus::Capturing {
-                    return;
-                }
                 self.failures = 0;
                 if self.shared.saved.lock().queue.current.is_none() {
                     self.advance(false);
@@ -528,34 +545,25 @@ impl Worker {
                 }
             }
             Command::Next => {
-                if self.status != PlayerStatus::Capturing {
-                    self.failures = 0;
-                    self.advance(false);
-                }
+                self.failures = 0;
+                self.advance(false);
             }
             Command::Previous => {
-                if self.status != PlayerStatus::Capturing {
-                    let position = self.reader.as_ref().map_or(0, Reader::position_ms);
-                    if position <= RESTART_AFTER_MS {
-                        self.shared.saved.lock().queue.back();
-                    }
-                    self.reopen(0);
+                let position = self.reader.as_ref().map_or(0, Reader::position_ms);
+                if position <= RESTART_AFTER_MS {
+                    self.shared.saved.lock().queue.back();
                 }
+                self.reopen(0);
             }
-            Command::Seek(ms) => {
-                if self.status != PlayerStatus::Capturing {
-                    self.reopen(ms);
-                }
-            }
-            Command::Capture(on) => {
+            Command::Seek(ms) => self.reopen(ms),
+            Command::Capture => {
                 self.go_off_air(None);
                 self.silent_frames = 0;
-                self.status = match (on, self.reader.is_some()) {
-                    (true, _) => PlayerStatus::Capturing,
-                    (false, true) => PlayerStatus::Paused,
-                    (false, false) => PlayerStatus::Idle,
-                };
+                if self.status == PlayerStatus::Playing {
+                    self.status = PlayerStatus::Paused;
+                }
             }
+            Command::Publish => return self.publish(),
             Command::Refresh => self.apply_settings(),
             Command::Stop => return,
         }
@@ -565,7 +573,7 @@ impl Worker {
 
     /// Sends one 20 ms frame.
     fn step(&mut self) {
-        if self.status == PlayerStatus::Capturing {
+        if self.shared.is_capturing() {
             return self.step_capture();
         }
         let Some(reader) = &mut self.reader else {
@@ -609,19 +617,9 @@ impl Worker {
     }
 
     fn step_capture(&mut self) {
-        let frame = {
-            let mut captured = self.shared.captured.lock();
-            let needed = if self.on_air { FRAME } else { CAPTURE_PRIME };
-            if captured.len() < needed {
-                None
-            } else {
-                let mut frame = [0.0; FRAME];
-                for (to, from) in frame.iter_mut().zip(captured.drain(..FRAME)) {
-                    *to = from;
-                }
-                Some(frame)
-            }
-        };
+        let mut capture = self.shared.capture.lock();
+        let frame = capture.as_mut().and_then(|c| c.frame(self.on_air));
+        drop(capture);
         let silent = frame.is_none_or(|f| f.iter().all(|s| s.abs() < 1e-4));
         self.silent_frames = if silent { self.silent_frames + 1 } else { 0 };
         if self.silent_frames >= CAPTURE_SILENT_FRAMES {
@@ -729,7 +727,7 @@ impl Worker {
     fn publish(&mut self) {
         self.last_snapshot = Instant::now();
         let people = self.shared.people.lock().len();
-        let snapshot = {
+        let mut snapshot = {
             let saved = self.shared.saved.lock();
             DjSnapshot {
                 player: Player {
@@ -739,12 +737,20 @@ impl Worker {
                     volume: saved.volume,
                     shuffle: saved.queue.shuffle,
                     repeat: saved.queue.repeat,
-                    skip_votes: saved.queue.vote_count() as u32,
+                    skip_votes: saved.queue.votes.count() as u32,
                     skip_votes_needed: votes_needed(people) as u32,
                 },
                 queue: saved.queue.upcoming.clone(),
+                app: None,
             }
         };
+        if let Some(capture) = &*self.shared.capture.lock() {
+            snapshot.player.status = capture.status();
+            snapshot.player.item = capture.item();
+            snapshot.player.position_ms = capture.position_ms();
+            snapshot.player.skip_votes = capture.votes.count() as u32;
+            snapshot.app = Some(capture.app());
+        }
         *self.shared.last.lock() = snapshot.clone();
         self.shared.output.changed(snapshot);
     }
@@ -773,6 +779,8 @@ mod tests {
     use crate::library::tests::{PathOpener, found};
     use crate::song::tests::write_tone;
     use std::path::Path;
+    use std::sync::atomic::AtomicBool;
+    use wifivc_common::model::{AppSong, Repeat};
 
     #[derive(Default)]
     struct FakeChannel {
@@ -780,6 +788,7 @@ mod tests {
         levels: Mutex<Vec<(Instant, f32)>>,
         talking: AtomicBool,
         failed: Mutex<Vec<String>>,
+        asked: Mutex<Vec<PlayerAction>>,
     }
 
     impl DjOutput for FakeChannel {
@@ -798,6 +807,9 @@ mod tests {
         fn changed(&self, _: DjSnapshot) {}
         fn failed(&self, track: &Track, _: &SongError) {
             self.failed.lock().push(track.title.clone());
+        }
+        fn ask_app(&self, action: PlayerAction) {
+            self.asked.lock().push(action);
         }
     }
 
@@ -829,7 +841,7 @@ mod tests {
         library.scan(files, |_| {});
         let channel = Arc::new(FakeChannel::default());
         let dj = start(&library, &channel, folder.path());
-        dj.set_volume(100);
+        dj.act(PlayerAction::Volume { percent: 100 });
         Setup {
             dj,
             channel,
@@ -876,11 +888,11 @@ mod tests {
     fn a_stopped_dj_is_silent_although_somebody_holds_it() {
         let s = setup(&[("one", 5.0)]);
         s.add("one");
-        s.dj.play();
+        s.dj.act(PlayerAction::Play);
         s.wait("music", |s| s.channel.packets.lock().len() > 5);
         s.dj.stop();
         let sent = s.channel.packets.lock().len();
-        s.dj.play();
+        s.dj.act(PlayerAction::Play);
         thread::sleep(Duration::from_millis(100));
         assert_eq!(s.channel.packets.lock().len(), sent);
     }
@@ -890,7 +902,7 @@ mod tests {
         let s = setup(&[("one", 1.0)]);
         s.add("one");
         let begin = Instant::now();
-        s.dj.play();
+        s.dj.act(PlayerAction::Play);
         s.wait("the song ends", |s| {
             s.channel.packets.lock().last().is_some_and(|p| p.2)
         });
@@ -920,9 +932,9 @@ mod tests {
         let s = setup(&[("one", 30.0), ("two", 30.0)]);
         s.add("one");
         s.add("two");
-        s.dj.play();
+        s.dj.act(PlayerAction::Play);
         s.wait("sound", |s| s.channel.packets.lock().len() > 5);
-        s.dj.pause();
+        s.dj.act(PlayerAction::Pause);
         s.wait("paused", |s| s.status() == PlayerStatus::Paused);
         assert!(
             s.channel.packets.lock().last().unwrap().2,
@@ -932,18 +944,20 @@ mod tests {
         thread::sleep(Duration::from_millis(100));
         assert_eq!(s.channel.packets.lock().len(), count, "silent while paused");
 
-        s.dj.seek(20_000);
+        s.dj.act(PlayerAction::Seek {
+            position_ms: 20_000,
+        });
         s.wait("moved", |s| s.dj.snapshot().player.position_ms == 20_000);
-        s.dj.play();
+        s.dj.act(PlayerAction::Play);
         s.wait("sound again", |s| {
             s.channel.packets.lock().len() > count + 5
         });
-        s.dj.previous();
+        s.dj.act(PlayerAction::Previous);
         s.wait("restarted", |s| s.dj.snapshot().player.position_ms == 0);
         assert_eq!(s.now().as_deref(), Some("one"));
-        s.dj.next();
+        s.dj.act(PlayerAction::Next);
         s.wait("second song", |s| s.now().as_deref() == Some("two"));
-        s.dj.previous();
+        s.dj.act(PlayerAction::Previous);
         s.wait("first song", |s| s.now().as_deref() == Some("one"));
     }
 
@@ -951,7 +965,7 @@ mod tests {
     fn music_gets_quiet_while_people_talk() {
         let s = setup(&[("one", 30.0)]);
         s.add("one");
-        s.dj.play();
+        s.dj.act(PlayerAction::Play);
         s.wait("sound", |s| s.channel.levels.lock().len() > 25);
         let level = |s: &Setup| s.channel.levels.lock().last().unwrap().1;
         let full = level(&s);
@@ -970,17 +984,17 @@ mod tests {
         s.add("bad");
         s.add("good");
         std::fs::remove_file(s.folder.path().join("bad.wav")).unwrap();
-        s.dj.play();
+        s.dj.act(PlayerAction::Play);
         s.wait("the good song", |s| s.channel.packets.lock().len() > 5);
         assert_eq!(*s.channel.failed.lock(), ["bad"]);
         assert_eq!(s.now().as_deref(), Some("good"));
 
-        s.dj.pause();
-        s.dj.set_mode(None, Some(Repeat::All));
+        s.dj.act(PlayerAction::Pause);
+        s.dj.act(PlayerAction::Repeat { mode: Repeat::All });
         s.dj.clear();
         std::fs::remove_file(s.folder.path().join("good.wav")).ok();
         s.add("bad");
-        s.dj.next();
+        s.dj.act(PlayerAction::Next);
         s.wait("gives up", |s| s.status() == PlayerStatus::Idle);
         assert!(
             s.channel.failed.lock().len() < 6,
@@ -993,7 +1007,7 @@ mod tests {
     fn capture_replaces_the_queue_and_stops_in_silence() {
         let s = setup(&[]);
         s.dj.set_capture(true);
-        s.wait("capturing", |s| s.status() == PlayerStatus::Capturing);
+        s.wait("capturing", |s| s.dj.snapshot().app.is_some());
         for _ in 0..20 {
             s.dj.push_capture((0..FRAME).map(|i| if i % 100 < 50 { 0.3 } else { -0.3 }));
             thread::sleep(FRAME_TIME);
@@ -1003,7 +1017,53 @@ mod tests {
             s.channel.packets.lock().last().unwrap().2
         });
         s.dj.set_capture(false);
-        s.wait("idle", |s| s.status() == PlayerStatus::Idle);
+        s.wait("the queue is back", |s| s.dj.snapshot().app.is_none());
+        assert_eq!(s.status(), PlayerStatus::Idle);
+    }
+
+    #[test]
+    fn the_captured_app_gets_the_commands_and_the_queue_waits() {
+        let s = setup(&[("one", 30.0), ("two", 30.0)]);
+        s.add("one");
+        s.add("two");
+        s.dj.set_people(vec!["a".into(), "b".into(), "c".into()]);
+        s.dj.act(PlayerAction::Play);
+        s.wait("the queue plays", |s| s.channel.packets.lock().len() > 5);
+
+        s.dj.set_capture(true);
+        s.dj.set_app(AppPlayer {
+            app: OtherApp {
+                name: Some("Test Player".into()),
+                playlist: vec![AppSong {
+                    id: "5".into(),
+                    title: "Powder".into(),
+                    artist: None,
+                }],
+                current: Some("5".into()),
+                ..OtherApp::default()
+            },
+            playing: true,
+            title: Some("Powder".into()),
+            ..AppPlayer::default()
+        });
+        s.wait("the song of the app", |s| {
+            s.now().as_deref() == Some("Powder")
+        });
+        let jump = PlayerAction::Jump { song: "5".into() };
+        s.dj.act(jump.clone());
+        s.dj.act(PlayerAction::Pause);
+        s.dj.vote_skip("a");
+        s.wait("one vote", |s| s.dj.snapshot().player.skip_votes == 1);
+        s.dj.vote_skip("b");
+        assert_eq!(
+            *s.channel.asked.lock(),
+            [jump, PlayerAction::Pause, PlayerAction::Next]
+        );
+
+        s.dj.set_capture(false);
+        s.wait("the old song", |s| s.now().as_deref() == Some("one"));
+        assert_eq!(s.status(), PlayerStatus::Paused);
+        assert_eq!(s.dj.snapshot().queue.len(), 1);
     }
 
     #[test]
@@ -1013,7 +1073,7 @@ mod tests {
             s.add(song);
         }
         s.dj.set_people(vec!["a".into(), "b".into(), "c".into()]);
-        s.dj.play();
+        s.dj.act(PlayerAction::Play);
         s.wait("first", |s| s.now().as_deref() == Some("one"));
         for stranger in ["x", "y", "z"] {
             s.dj.vote_skip(stranger);
@@ -1023,7 +1083,7 @@ mod tests {
         assert_eq!(s.dj.snapshot().player.skip_votes_needed, 2);
         s.dj.vote_skip("b");
         s.wait("second", |s| s.now().as_deref() == Some("two"));
-        s.dj.set_volume(40);
+        s.dj.act(PlayerAction::Volume { percent: 40 });
 
         let Setup {
             dj,

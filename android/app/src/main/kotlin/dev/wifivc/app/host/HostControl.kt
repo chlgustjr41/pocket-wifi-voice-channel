@@ -120,6 +120,7 @@ class HostControl @Inject constructor(
             appFile = context.applicationInfo.sourceDir.takeIf { host.offerApp },
             limits = HubLimits(host.maxUploadMb.toUInt(), host.maxUploadsTotalMb.toUInt(), host.maxListeners.toUInt()),
             music = MusicSettings(host.musicBitrate.toUInt(), host.duck, host.duckPercent.toUByte()),
+            ridersControl = host.ridersControl,
         )
     }
 

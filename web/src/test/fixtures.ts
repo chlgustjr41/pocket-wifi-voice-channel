@@ -30,6 +30,7 @@ export const hubState = (over: Partial<HubState> = {}): HubState => ({
     online: true,
     appDownload: true,
     maxUploadMb: 20,
+    ridersControl: false,
   },
   you: { id: '', name: '', role: 'guest' },
   channels: [
@@ -43,6 +44,7 @@ export const hubState = (over: Partial<HubState> = {}): HubState => ({
   ],
   player: idlePlayer,
   queue: [],
+  app: null,
   ...over,
 });
 

@@ -157,13 +157,17 @@ impl Shared {
     }
 
     pub fn set_music(&self, music: DjSnapshot) {
-        let (player, queue) = {
+        let (app, player, queue) = {
             let mut inner = self.inner.lock();
+            let app = (inner.music.app != music.app).then(|| music.app.clone());
             let player = (inner.music.player != music.player).then(|| music.player.clone());
             let queue = (inner.music.queue != music.queue).then(|| music.queue.clone());
             inner.music = music;
-            (player, queue)
+            (app, player, queue)
         };
+        if let Some(app) = app {
+            self.send(&ServerEvent::App { app });
+        }
         if let Some(queue) = queue {
             self.send(&ServerEvent::Queue { queue });
         }
@@ -369,12 +373,14 @@ impl Shared {
                 online: inner.voice.online,
                 app_download: self.app_file.is_some(),
                 max_upload_mb: inner.settings.max_upload_mb,
+                riders_control: inner.settings.riders_control,
             },
             you,
             channels: inner.voice.channels.clone(),
             members: inner.members.clone(),
             player: inner.music.player.clone(),
             queue: inner.music.queue.clone(),
+            app: inner.music.app.clone(),
         }
     }
 
@@ -440,18 +446,23 @@ impl Shared {
         }
     }
 
-    pub fn player(&self, action: &str, command: &PlayerCommand) -> Result<(), Failure> {
-        let missing = Failure(ErrorCode::BadRequest);
-        match action {
-            "play" => self.dj.play(),
-            "pause" => self.dj.pause(),
-            "next" => self.dj.next(),
-            "prev" => self.dj.previous(),
-            "seek" => self.dj.seek(command.position_ms.ok_or(missing)?),
-            "volume" => self.dj.set_volume(command.volume.ok_or(missing)?),
-            "mode" => self.dj.set_mode(command.shuffle, command.repeat),
-            _ => return Err(Failure(ErrorCode::NotFound)),
+    pub fn player(&self, you: &You, action: PlayerAction) -> Result<(), Failure> {
+        {
+            let inner = self.inner.lock();
+            let for_members =
+                inner.settings.riders_control && !matches!(action, PlayerAction::Volume { .. });
+            if you.role != Role::Host && !(for_members && you.role == Role::Member) {
+                return Err(Failure(ErrorCode::Forbidden));
+            }
+            // The other app gets nothing but songs that it has offered itself.
+            if let PlayerAction::Jump { song } = &action {
+                let mut offered = inner.music.app.iter().flat_map(|a| &a.playlist);
+                if !offered.any(|s| s.id == *song) {
+                    return Err(Failure(ErrorCode::NotFound));
+                }
+            }
         }
+        self.dj.act(action);
         Ok(())
     }
 

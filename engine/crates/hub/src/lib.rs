@@ -51,6 +51,8 @@ pub struct HubSettings {
     pub max_upload_mb: u32,
     pub max_uploads_total_mb: u32,
     pub max_listeners: u32,
+    /// Members may use the player, except for the volume.
+    pub riders_control: bool,
 }
 
 pub struct HubConfig {

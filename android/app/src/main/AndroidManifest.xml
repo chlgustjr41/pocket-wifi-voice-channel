@@ -31,6 +31,13 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Only to show the name of the music app that the host plays. -->
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MEDIA_BUTTON" />
+        </intent>
     </queries>
 
     <application
@@ -63,5 +70,20 @@
             android:name=".service.RoomService"
             android:exported="false"
             android:foregroundServiceType="microphone|mediaPlayback|mediaProjection" />
+
+        <!-- For the playlist and the buttons of the music app. Off until the host allows it. -->
+        <service
+            android:name=".audio.MusicAppAccess"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <!-- Android keeps every kind of notification away from us. -->
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting|ongoing|silent" />
+        </service>
     </application>
 </manifest>

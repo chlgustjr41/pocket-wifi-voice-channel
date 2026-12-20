@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatMessage, Player, QueueItem, ServerEvent } from '../api/model';
+import type { ChatMessage, OtherApp, Player, QueueItem, Role, ServerEvent } from '../api/model';
 import { hubState, idlePlayer, member } from '../test/fixtures';
-import { applyServerEvent, initialState, type AppState } from './state';
+import { applyServerEvent, initialState, mayControl, type AppState } from './state';
 
 const prefs = { lang: 'auto', theme: 'night', hasMumble: false } as const;
 const base = (over: Partial<AppState> = {}): AppState => ({
@@ -61,6 +61,21 @@ describe('applyServerEvent', () => {
     const p = apply(q, { type: 'player', player }, 777);
     expect(p.hub?.player.status).toBe('playing');
     expect(p.playerAt).toBe(777);
+  });
+
+  it('another app takes over and gives back', () => {
+    const app: OtherApp = { name: 'Test Music', canSeek: false, playlist: [], current: null };
+    const s = apply(base(), { type: 'app', app });
+    expect(s.hub?.app).toEqual(app);
+    expect(apply(s, { type: 'app', app: null }).hub?.app).toBeNull();
+  });
+
+  it('members control the music only when the host lets them', () => {
+    const as = (role: Role, ridersControl: boolean) => {
+      const hub = hubState();
+      return mayControl(base({ session: { token: 't', id: 'w:1', name: 'Mina', role }, hub: { ...hub, hub: { ...hub.hub, ridersControl } } }));
+    };
+    expect([as('guest', true), as('member', false), as('member', true), as('host', false)]).toEqual([false, false, true, true]);
   });
 
   it('range raises a toast per change', () => {

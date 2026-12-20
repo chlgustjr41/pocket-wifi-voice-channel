@@ -240,6 +240,7 @@ private fun Music(music: MusicBar, onChoose: () -> Unit, onPlay: (Boolean) -> Un
     val palette = LocalPalette.current
     when (music) {
         MusicBar.NoDj -> MusicButton(stringResource(R.string.no_dj), null, R.drawable.ic_music, palette.card, null, modifier)
+        MusicBar.OtherSound -> MusicButton(stringResource(R.string.other_app), null, R.drawable.ic_capture, palette.main, onChoose, modifier)
         is MusicBar.Host -> when {
             music.title == null -> MusicButton(stringResource(R.string.choose_songs), null, R.drawable.ic_plus, palette.plain, onChoose, modifier)
             music.playing -> MusicButton(stringResource(R.string.action_pause), music.title, R.drawable.ic_pause, palette.main, { onPlay(false) }, modifier)

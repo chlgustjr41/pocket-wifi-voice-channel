@@ -2,12 +2,13 @@ package dev.wifivc.app.ui.music
 
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.wifivc.app.audio.MusicApp
+import dev.wifivc.app.audio.canCapture
 import dev.wifivc.app.core.AppResult
 import dev.wifivc.app.core.Messages
 import dev.wifivc.app.core.orTell
@@ -15,7 +16,7 @@ import dev.wifivc.app.core.result
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.service.RoomService
 import dev.wifivc.app.settings.SettingsStore
-import dev.wifivc.engine.PlayerAction
+import dev.wifivc.engine.model.PlayerAction
 import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ class MusicViewModel @Inject constructor(
     private val room: VoiceRoom,
     private val settings: SettingsStore,
     private val messages: Messages,
+    musicApp: MusicApp,
 ) : ViewModel() {
     private val clock = ProgressClock(SystemClock::elapsedRealtime)
 
@@ -46,13 +48,13 @@ class MusicViewModel @Inject constructor(
         }
     }
 
-    val ui: StateFlow<MusicUi?> = combine(room.state, settings.settings, votedFor, ticks) { state, all, voted, _ ->
+    val ui: StateFlow<MusicUi?> = combine(room.state, settings.settings, votedFor, musicApp.allowed, ticks) { state, all, voted, appAllowed, _ ->
         val song = state.player?.item?.id
-        musicUi(state, all, clock.positionMs(state.player), voted != null && voted == song, Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        musicUi(state, all, clock.positionMs(state.player), voted != null && voted == song, canCapture, appAllowed)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 
     fun player(action: PlayerAction) {
-        result { room.engine.player(action) }.orTell(messages)
+        viewModelScope.launch { room.ask { player(action) }.orTell(messages) }
     }
 
     fun skipVote() {

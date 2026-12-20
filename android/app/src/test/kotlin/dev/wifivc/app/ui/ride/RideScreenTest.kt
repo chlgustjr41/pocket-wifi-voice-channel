@@ -21,6 +21,7 @@ import dev.wifivc.app.R
 import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.channel
 import dev.wifivc.app.connected
+import dev.wifivc.app.hub
 import dev.wifivc.app.member
 import dev.wifivc.app.player
 import dev.wifivc.app.queueItem
@@ -34,7 +35,6 @@ import dev.wifivc.app.ui.theme.Night
 import dev.wifivc.app.ui.theme.Palette
 import dev.wifivc.app.ui.theme.Snow
 import dev.wifivc.app.words
-import dev.wifivc.engine.HubView
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.LinkProblem
 import dev.wifivc.engine.RoomState
@@ -65,7 +65,7 @@ class RideScreenTest {
         get() = connected {
             copy(
                 members = listOf(member("Mina", battery = 80u, signalDbm = -60), member("Joon", talking = true), member("Ari", muted = true), member("DJ_Mina", kind = MemberKind.DJ)),
-                hub = HubView("Mina", "http://192.168.8.2:8080", null, false, Role.MEMBER, myId = "w:1"),
+                hub = hub(),
                 player = player(PlayerStatus.PLAYING, queueItem(1UL, "Wind")),
             )
         }

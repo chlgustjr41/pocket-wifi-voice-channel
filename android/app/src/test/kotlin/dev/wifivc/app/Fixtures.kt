@@ -1,15 +1,19 @@
 package dev.wifivc.app
 
 import dev.wifivc.app.room.EMPTY_ROOM
+import dev.wifivc.engine.HubView
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.RoomState
+import dev.wifivc.engine.model.AppSong
 import dev.wifivc.engine.model.Channel
 import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.MemberKind
+import dev.wifivc.engine.model.OtherApp
 import dev.wifivc.engine.model.Player
 import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.QueueItem
 import dev.wifivc.engine.model.Repeat
+import dev.wifivc.engine.model.Role
 import dev.wifivc.engine.model.Track
 
 internal fun member(
@@ -40,6 +44,12 @@ internal fun player(
     votes: UInt = 0u,
     needed: UInt = 2u,
 ) = Player(status, item, positionMs, volume, shuffle, repeat, votes, needed)
+
+internal fun hub(isMine: Boolean = false, role: Role? = Role.MEMBER, hostName: String = "Mina", ridersControl: Boolean = true) =
+    HubView(hostName, "http://192.168.8.2:8080", null, isMine, role, "w:1", ridersControl)
+
+internal fun otherApp(name: String? = "Test Player", canSeek: Boolean = true, songs: Int = 3, current: String? = "1") =
+    OtherApp(name, canSeek, List(songs) { AppSong("$it", "App song $it", "Band") }, current)
 
 /** A room where this phone is connected. */
 internal fun connected(change: RoomState.() -> RoomState = { this }): RoomState =

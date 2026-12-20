@@ -32,12 +32,13 @@
     <string name="host_qr">QR code of the channel page address</string>
     <string name="host_qr_hint">Others scan this code with the camera.</string>
     <string name="host_short">Or type %1$s</string>
+    <string name="host_open_music">Open music</string>
     <string name="host_open_page">Open the channel page</string>
     <string name="host_no_browser">This phone has no browser.</string>
 
     <!-- Music folders -->
     <string name="host_folders">Music folders</string>
-    <string name="host_folders_none">No folder yet. Add the folder with your songs.</string>
+    <string name="host_folders_none">No folder yet. You need one only for songs that are files on this phone.</string>
     <string name="host_add_folder">Add a folder</string>
     <string name="host_remove_folder">Remove</string>
     <string name="host_rescan">Search again</string>
@@ -47,6 +48,8 @@
 
     <!-- Host settings -->
     <string name="host_settings">Host settings</string>
+    <string name="host_riders_control">Riders may control the music</string>
+    <string name="host_riders_control_hint">Play, pause, next song and choosing a song. Riders need the PIN. Only you change the volume for everybody.</string>
     <string name="host_bitrate_label">Music quality</string>
     <string name="host_duck">Lower the music while somebody talks</string>
     <string name="host_duck_percent">Music level while somebody talks</string>

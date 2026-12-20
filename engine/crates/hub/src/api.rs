@@ -295,8 +295,9 @@ async fn player(
     Path(action): Path<String>,
     command: Option<Json<PlayerCommand>>,
 ) -> Done {
-    caller.needs(Role::Host)?;
-    hub.player(&action, &command.map(|Json(c)| c).unwrap_or_default())?;
+    let you = caller.needs(Role::Member)?;
+    let command = command.map(|Json(c)| c).unwrap_or_default();
+    hub.player(you, PlayerAction::parse(&action, command).map_err(Failure)?)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

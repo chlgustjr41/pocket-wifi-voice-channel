@@ -20,6 +20,7 @@
     <string name="lock">잠금</string>
     <string name="menu">메뉴</string>
     <string name="no_dj">DJ 없음</string>
+    <string name="other_app">다른 앱 소리</string>
     <string name="choose_songs">곡 고르기</string>
     <string name="music_on">음악 켜짐</string>
     <string name="music_off">음악 꺼짐</string>

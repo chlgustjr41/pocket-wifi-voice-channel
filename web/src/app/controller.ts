@@ -1,5 +1,5 @@
 import { Api, ApiFailure } from '../api/client';
-import type { ClientEvent, PlayerCommand, SessionResponse } from '../api/model';
+import type { ClientEvent, PlayerAction, PlayerCommand, SessionResponse } from '../api/model';
 import { HubSocket } from '../api/socket';
 import { Listener } from '../audio/listener';
 import type { Key } from '../i18n';
@@ -380,7 +380,7 @@ export class Controller {
     return this.act(this.api.moveInQueue(id, to));
   }
 
-  command(action: Parameters<Api['player']>[0], cmd?: PlayerCommand): Promise<boolean> {
+  command(action: PlayerAction, cmd?: PlayerCommand): Promise<boolean> {
     return this.act(this.api.player(action, cmd));
   }
 

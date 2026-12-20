@@ -2,9 +2,9 @@ package dev.wifivc.app.ui.chat
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.wifivc.app.connected
+import dev.wifivc.app.hub
 import dev.wifivc.app.room.Chat
 import dev.wifivc.app.room.EMPTY_ROOM
-import dev.wifivc.engine.HubView
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.model.Role
 import java.util.TimeZone
@@ -14,8 +14,6 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ChatLogicTest {
-    private fun hub(role: Role?) = HubView("Mina", "http://192.168.8.2:8080", null, false, role, myId = "w:1")
-
     @Test
     fun `offline riders cannot write`() {
         assertEquals(ChatAccess.Offline, chatAccess(EMPTY_ROOM))
@@ -29,18 +27,18 @@ class ChatLogicTest {
 
     @Test
     fun `members and the host may write`() {
-        assertEquals(ChatAccess.Open, chatAccess(connected { copy(hub = hub(Role.MEMBER)) }))
-        assertEquals(ChatAccess.Open, chatAccess(connected { copy(hub = hub(Role.HOST)) }))
+        assertEquals(ChatAccess.Open, chatAccess(connected { copy(hub = hub(role = Role.MEMBER)) }))
+        assertEquals(ChatAccess.Open, chatAccess(connected { copy(hub = hub(role = Role.HOST)) }))
     }
 
     @Test
     fun `a guest needs the group PIN`() {
-        assertEquals(ChatAccess.NeedsPin, chatAccess(connected { copy(hub = hub(Role.GUEST)) }))
+        assertEquals(ChatAccess.NeedsPin, chatAccess(connected { copy(hub = hub(role = Role.GUEST)) }))
     }
 
     @Test
     fun `a hub that has not answered yet is offline`() {
-        assertEquals(ChatAccess.Offline, chatAccess(connected { copy(hub = hub(null)) }))
+        assertEquals(ChatAccess.Offline, chatAccess(connected { copy(hub = hub(role = null)) }))
     }
 
     @Test

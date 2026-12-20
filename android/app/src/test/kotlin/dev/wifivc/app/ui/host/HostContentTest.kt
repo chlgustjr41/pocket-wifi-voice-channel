@@ -29,13 +29,14 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
 
     private val calls = mutableListOf<String>()
     private var went: Place? = null
+    private var changed = HostChoice()
 
     private val actions = HostActions(
         start = { calls += "start" },
         stop = { calls += "stop" },
         newPin = { calls += "newPin" },
         setPin = { calls += "pin:$it" },
-        change = { calls += "change" },
+        change = { changed = it(changed) },
         addFolder = { calls += "addFolder" },
         removeFolder = { calls += "removeFolder:$it" },
         scanAgain = { calls += "scan" },
@@ -51,7 +52,7 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
         folders: List<Folder> = emptyList(),
         scan: ScanState = ScanState.Idle,
         pin: String = "1234",
-    ) = HostUi(ready, status, HostChoice(pin = pin), folders, scan)
+    ) = HostUi(ready, status, HostChoice(pin = pin), folders, scan, canCapture = true)
 
     private fun show(ui: HostUi) = rule.showApp(language = language) { HostContent(ui, actions, { went = it }, {}) }
 
@@ -131,6 +132,20 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
         rule.assertShows(text(R.string.host_scan_unreadable, 2))
         rule.press(text(R.string.host_rescan))
         assertEquals(listOf("scan"), calls)
+    }
+
+    @Test
+    fun `a playlist of another app needs no folder`() {
+        show(ui(status = status))
+        rule.press(text(R.string.host_open_music))
+        assertEquals(Place.Music, went)
+    }
+
+    @Test
+    fun `the host can keep the music for themself`() {
+        show(ui(status = status))
+        rule.press(text(R.string.host_riders_control))
+        assertEquals(false, changed.ridersControl)
     }
 
     @Test

@@ -6,7 +6,7 @@
     <string name="music_idle_hint">Add a song to the queue.</string>
     <string name="music_state_playing">Playing</string>
     <string name="music_state_paused">Paused</string>
-    <string name="music_state_capture">Playing another app</string>
+    <string name="music_state_capture">Playing the sound of another app</string>
     <string name="music_added_by">Added by %1$s</string>
     <string name="music_time">%1$s of %2$s</string>
     <string name="music_progress">Song progress</string>
@@ -20,9 +20,17 @@
     <string name="music_repeat_off">Repeat: off</string>
     <string name="music_repeat_all">Repeat: all</string>
     <string name="music_repeat_one">Repeat: one song</string>
+    <string name="music_app">Music from another app</string>
+    <string name="music_app_why">Play a playlist of your music app for everybody, also offline. You need no music folder for this.</string>
     <string name="music_capture">Play another app</string>
     <string name="music_capture_stop">Stop playing another app</string>
-    <string name="music_capture_hint">Android asks for the microphone and for a recording. Both are needed to pass the sound on. Some apps do not allow this. Then nobody hears them.</string>
+    <string name="music_capture_hint">Android asks for the microphone and for a recording. Both are needed to pass the sound on. Some apps, for example Spotify, do not allow this. Then nobody hears them.</string>
+    <string name="music_app_start">Now open your music app and start a playlist.</string>
+    <string name="music_access">Allow access</string>
+    <string name="music_access_why">To show the playlist and use its buttons, here and on the channel page, WiFiVC needs access to notifications. Android has no smaller permission for this. WiFiVC does not read your notifications.</string>
+    <string name="music_playlist">Playlist</string>
+    <string name="music_no_playlist">%1$s does not show its playlist to other apps.</string>
+    <string name="music_play_song">Play %1$s</string>
     <string name="music_for_you">Music for you</string>
     <string name="music_my_volume">Your music volume</string>
     <string name="music_ears_hint">This changes only what you hear.</string>

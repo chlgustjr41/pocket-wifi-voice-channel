@@ -11,14 +11,25 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.util.Log
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import dev.wifivc.engine.Engine
 import kotlin.concurrent.thread
 
+/** Since Android 10 an app can hear what others play. */
+val canCapture: Boolean
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
 /** Sends what another app plays to the DJ. Never our own voices. Needs the microphone permission. */
 @RequiresApi(Build.VERSION_CODES.Q)
 @SuppressLint("MissingPermission") // The screen asks for it first.
-class CapturePump(private val engine: Engine, private val projection: MediaProjection, private val onEnd: () -> Unit) : AutoCloseable {
+class CapturePump(
+    private val engine: Engine,
+    private val projection: MediaProjection,
+    private val onStart: () -> Unit,
+    private val onEnd: () -> Unit,
+) : AutoCloseable {
     @Volatile
     private var running = true
 
@@ -59,6 +70,7 @@ class CapturePump(private val engine: Engine, private val projection: MediaProje
         try {
             record.startRecording()
             engine.setCapture(true)
+            onStart()
             val sound = ByteArray(2 * BYTES_PER_10_MS)
             while (running && record.read(sound, 0, sound.size) == sound.size) engine.pushCapture(sound)
             engine.setCapture(false)

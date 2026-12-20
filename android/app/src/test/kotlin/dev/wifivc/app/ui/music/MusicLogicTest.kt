@@ -2,6 +2,7 @@ package dev.wifivc.app.ui.music
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.wifivc.app.connected
+import dev.wifivc.app.hub
 import dev.wifivc.app.member
 import dev.wifivc.app.player
 import dev.wifivc.app.queueItem
@@ -21,13 +22,11 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MusicLogicTest {
-    private fun hub(isMine: Boolean = false, role: Role? = Role.MEMBER) = HubView("Mina", "http://192.168.8.2:8080", null, isMine, role, myId = "w:1")
-
     @Test
     fun `nobody can play music without a hub or a DJ`() {
-        assertFalse(musicUi(connected(), AppSettings(), 0, false, false).available)
-        assertTrue(musicUi(connected { copy(hub = hub()) }, AppSettings(), 0, false, false).available)
-        assertTrue(musicUi(connected { copy(members = listOf(member("DJ", kind = MemberKind.DJ))) }, AppSettings(), 0, false, false).available)
+        assertFalse(musicUi(connected(), AppSettings(), 0, false, false, false).available)
+        assertTrue(musicUi(connected { copy(hub = hub()) }, AppSettings(), 0, false, false, false).available)
+        assertTrue(musicUi(connected { copy(members = listOf(member("DJ", kind = MemberKind.DJ))) }, AppSettings(), 0, false, false, false).available)
     }
 
     @Test
@@ -39,7 +38,7 @@ class MusicLogicTest {
                 queue = listOf(queueItem(2UL, "Snow", "Ari")),
             )
         }
-        val ui = musicUi(room, AppSettings(musicOn = false, musicLevel = 40), 5_000, voted = true, canCapture = true)
+        val ui = musicUi(room, AppSettings(musicOn = false, musicLevel = 40), 5_000, voted = true, canCapture = true, appAllowed = true)
         assertTrue(ui.isHost)
         assertTrue(ui.isMember)
         assertEquals(PlayerStatus.PAUSED, ui.status)
@@ -57,13 +56,23 @@ class MusicLogicTest {
     }
 
     @Test
+    fun `members control the music when the host lets them`() {
+        fun mayControl(hub: HubView?) = musicUi(connected { copy(hub = hub) }, AppSettings(), 0, false, false, false).mayControl
+        assertTrue(mayControl(hub(isMine = true, Role.HOST, ridersControl = false)))
+        assertTrue(mayControl(hub(role = Role.MEMBER)))
+        assertFalse(mayControl(hub(role = Role.MEMBER, ridersControl = false)))
+        assertFalse(mayControl(hub(role = Role.GUEST)))
+        assertFalse(mayControl(null))
+    }
+
+    @Test
     fun `a guest is not a member`() {
-        assertFalse(musicUi(connected { copy(hub = hub(role = Role.GUEST)) }, AppSettings(), 0, false, false).isMember)
+        assertFalse(musicUi(connected { copy(hub = hub(role = Role.GUEST)) }, AppSettings(), 0, false, false, false).isMember)
     }
 
     @Test
     fun `without a player the screen is idle and silent`() {
-        val ui = musicUi(connected { copy(hub = hub()) }, AppSettings(), 0, false, false)
+        val ui = musicUi(connected { copy(hub = hub()) }, AppSettings(), 0, false, false, false)
         assertEquals(PlayerStatus.IDLE, ui.status)
         assertNull(ui.now)
         assertEquals(0, ui.volume)
@@ -120,8 +129,8 @@ class MusicLogicTest {
     @Test
     fun `only my own songs are mine`() {
         val room = EMPTY_ROOM.copy(hub = hub(), queue = listOf(queueItem(1UL, addedBy = "1"), queueItem(2UL, addedBy = "2")))
-        assertEquals(listOf(true, false), musicUi(room, AppSettings(), 0, voted = false, canCapture = false).queue.map { it.mine })
-        assertEquals(listOf(false, false), musicUi(room.copy(hub = null), AppSettings(), 0, voted = false, canCapture = false).queue.map { it.mine })
+        assertEquals(listOf(true, false), musicUi(room, AppSettings(), 0, voted = false, canCapture = false, appAllowed = true).queue.map { it.mine })
+        assertEquals(listOf(false, false), musicUi(room.copy(hub = null), AppSettings(), 0, voted = false, canCapture = false, appAllowed = true).queue.map { it.mine })
     }
 
     @Test

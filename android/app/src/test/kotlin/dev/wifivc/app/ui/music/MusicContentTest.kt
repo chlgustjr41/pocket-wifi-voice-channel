@@ -9,11 +9,13 @@ import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
 import dev.wifivc.app.assertMissing
 import dev.wifivc.app.assertShows
+import dev.wifivc.app.otherApp
 import dev.wifivc.app.settings.Language
 import dev.wifivc.app.press
 import dev.wifivc.app.showApp
 import dev.wifivc.app.tap
-import dev.wifivc.engine.PlayerAction
+import dev.wifivc.engine.model.OtherApp
+import dev.wifivc.engine.model.PlayerAction
 import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.Repeat
 import dev.wifivc.engine.model.Role
@@ -44,6 +46,7 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         clear = { calls += "clear" },
         startCapture = { calls += "capture" },
         stopCapture = { calls += "stopCapture" },
+        allowApp = { calls += "allow" },
         setMusicOn = { calls += "on:$it" },
         setMusicLevel = { calls += "level:$it" },
     )
@@ -58,7 +61,10 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         voted: Boolean = false,
         queue: List<MusicRow> = emptyList(),
         musicOn: Boolean = true,
-    ) = MusicUi(available, isHost, role, status, now, 65_000, volume, false, Repeat.OFF, 1, 3, voted, queue, musicOn, 5, canCapture = true)
+        mayControl: Boolean = isHost,
+        app: OtherApp? = null,
+        appAllowed: Boolean = true,
+    ) = MusicUi(available, isHost, role, status, now, 65_000, volume, false, Repeat.OFF, 1, 3, voted, queue, musicOn, 5, mayControl, app, canCapture = true, appAllowed)
 
     private fun show(ui: MusicUi) = rule.showApp(language = language) { MusicContent(ui, actions, {}) }
 
@@ -209,5 +215,67 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         show(ui(status = PlayerStatus.IDLE, now = null, queue = listOf(MusicRow(7UL, "Snow", null, "Mina", mine = false))))
         rule.assertShows(text(R.string.music_idle))
         rule.assertMissing(text(R.string.music_idle_hint))
+    }
+
+    @Test
+    fun `a member with the right to it controls the player, but not the volume`() {
+        show(ui(mayControl = true))
+        rule.press(text(R.string.action_next))
+        assertEquals(listOf<PlayerAction>(PlayerAction.Next), player)
+        rule.assertMissing(text(R.string.music_group_volume))
+        rule.assertMissing(text(R.string.music_skip, 1, 3))
+    }
+
+    // Another app
+
+    @Test
+    fun `the host starts another app`() {
+        show(ui(isHost = true, role = Role.HOST))
+        rule.press(text(R.string.music_capture))
+        assertEquals(listOf("capture"), calls)
+    }
+
+    @Test
+    fun `the playlist of the app is there instead of the queue`() {
+        show(ui(isHost = true, role = Role.HOST, app = otherApp()))
+        rule.assertShows("Test Player")
+        rule.press(text(R.string.music_play_song, "App song 2"))
+        assertEquals(listOf<PlayerAction>(PlayerAction.Jump("2")), player)
+        rule.onNodeWithContentDescription(text(R.string.music_play_song, "App song 1")).assertDoesNotExist()
+        rule.assertMissing(text(R.string.music_queue_empty))
+        rule.assertMissing(text(R.string.music_add_songs))
+        rule.assertMissing(text(R.string.music_shuffle_off))
+        rule.press(text(R.string.music_capture_stop))
+        assertEquals(listOf("stopCapture"), calls)
+    }
+
+    @Test
+    fun `a member without the right to it only sees the playlist`() {
+        show(ui(app = otherApp()))
+        rule.assertShows("App song 2")
+        rule.onNodeWithContentDescription(text(R.string.music_play_song, "App song 2")).assertDoesNotExist()
+        rule.assertMissing(text(R.string.action_next))
+    }
+
+    @Test
+    fun `an app that cannot seek has no buttons for it`() {
+        show(ui(mayControl = true, app = otherApp(canSeek = false)))
+        rule.assertShows(text(R.string.action_next))
+        rule.assertMissing(text(R.string.music_forward_15))
+    }
+
+    @Test
+    fun `an app may keep its playlist to itself`() {
+        show(ui(app = otherApp(songs = 0)))
+        rule.assertShows(text(R.string.music_no_playlist, "Test Player"))
+    }
+
+    @Test
+    fun `without the access the host hears why it is needed`() {
+        show(ui(isHost = true, role = Role.HOST, now = null, app = otherApp(name = null, songs = 0), appAllowed = false))
+        rule.assertShows(text(R.string.music_state_capture))
+        rule.assertMissing(text(R.string.action_next))
+        rule.press(text(R.string.music_access))
+        assertEquals(listOf("allow"), calls)
     }
 }

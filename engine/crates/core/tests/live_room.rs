@@ -12,7 +12,10 @@ use parking_lot::Mutex;
 use tempfile::TempDir;
 use tokio::time::sleep;
 use wifivc::*;
-use wifivc_common::model::{ChatMessage, ChatSource, MemberKind, PlayerStatus, RangeChange, Role};
+use wifivc_common::model::{
+    AppPlayer, AppSong, ChatMessage, ChatSource, ErrorCode, MemberKind, OtherApp, PlayerAction,
+    PlayerStatus, RangeChange, Role,
+};
 use wifivc_mumble::{Event, TextTarget};
 use wifivc_testbot::{Bot, BotOptions, Recording};
 
@@ -27,6 +30,7 @@ struct Seen {
     state: Mutex<Option<RoomState>>,
     notices: Mutex<Vec<Notice>>,
     chat: Mutex<Vec<ChatMessage>>,
+    asked: Mutex<Vec<PlayerAction>>,
 }
 
 impl Listener for Seen {
@@ -44,6 +48,10 @@ impl Listener for Seen {
 
     fn open_song(&self, _: String) -> i32 {
         -1
+    }
+
+    fn ask_app(&self, action: PlayerAction) {
+        self.asked.lock().push(action);
     }
 }
 
@@ -227,6 +235,7 @@ fn host_settings(port: u16, name: &str) -> HostSettings {
             duck: true,
             duck_percent: 25,
         },
+        riders_control: true,
     }
 }
 
@@ -300,8 +309,9 @@ async fn play(host: &Phone, song: &str) {
         .unwrap();
     host.engine
         .player(PlayerAction::Volume { percent: 100 })
+        .await
         .unwrap();
-    host.engine.player(PlayerAction::Play).unwrap();
+    host.engine.player(PlayerAction::Play).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -520,7 +530,7 @@ async fn music_plays_cleanly_and_gives_way_to_voices() {
 
     // A-5: pause ends the transmission at once.
     bot.forget_events();
-    host.engine.player(PlayerAction::Pause).unwrap();
+    host.engine.player(PlayerAction::Pause).await.unwrap();
     let paused = Instant::now();
     let dj = bot.client.with_model(|m| {
         m.users
@@ -561,6 +571,84 @@ async fn a_low_server_limit_lowers_the_music_quality() {
     println!("at {bitrate} bit/s: {length:?} long, gap {gap:?}");
     assert!(length.abs_diff(10 * SECOND) < Duration::from_millis(300));
     assert!(gap <= Duration::from_millis(40));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the test servers"]
+async fn riders_hear_and_control_the_music_app_of_the_host() {
+    let host = Phone::host(UMURMUR, "Jacob", &[]).await;
+    let mina = Phone::join_with_pin(UMURMUR, "Mina", "Jacob").await;
+    let bot = bot(UMURMUR, "Alex").await;
+    host.until("the DJ", |s| {
+        s.members.iter().any(|m| m.kind == MemberKind::Dj)
+    })
+    .await;
+
+    // Test data: an app with two songs that plays a tone.
+    let song = |id: &str, title: &str| AppSong {
+        id: id.into(),
+        title: title.into(),
+        artist: None,
+    };
+    let player = AppPlayer {
+        app: OtherApp {
+            name: Some("Test Player".into()),
+            can_seek: true,
+            playlist: vec![song("1", "Powder"), song("2", "Lift")],
+            current: Some("1".into()),
+        },
+        playing: true,
+        title: Some("Powder".into()),
+        ..AppPlayer::default()
+    };
+    host.engine.set_capture(true).unwrap();
+    host.engine.set_app(Some(player.clone()));
+    host.engine
+        .player(PlayerAction::Volume { percent: 100 })
+        .await
+        .unwrap();
+    let playing = async {
+        let mut ticks = tokio::time::interval(Duration::from_millis(20));
+        for frame in 0..200 {
+            ticks.tick().await;
+            let samples = (0..960).map(|i| sine(500.0, frame * 960 + i, 0.5));
+            host.engine
+                .push_capture(samples.flat_map(i16::to_le_bytes).collect());
+        }
+    };
+    let (_, heard) = tokio::join!(playing, bot.record(3 * SECOND));
+    assert!(heard.tone(500.0) > 0.1, "{}", heard.tone(500.0));
+
+    mina.until("the app", |s| s.app.as_ref() == Some(&player.app))
+        .await;
+    let now = mina.state().player.unwrap();
+    assert_eq!(now.item.unwrap().track.title, "Powder");
+    let jump = PlayerAction::Jump { song: "2".into() };
+    mina.engine.player(jump.clone()).await.unwrap();
+    mina.engine.player(PlayerAction::Pause).await.unwrap();
+    let actions = [PlayerAction::Volume { percent: 5 }, PlayerAction::Next];
+    let refused = RoomError::Refused {
+        code: ErrorCode::Forbidden,
+    };
+    assert_eq!(
+        mina.engine.player(actions[0].clone()).await,
+        Err(refused.clone())
+    );
+    assert_eq!(*host.seen.asked.lock(), [jump, PlayerAction::Pause]);
+
+    let only_host = HostSettings {
+        riders_control: false,
+        ..host_settings(UMURMUR, "Jacob")
+    };
+    host.engine.set_host_settings(only_host).unwrap();
+    mina.until("the new rule", |s| {
+        s.hub.as_ref().is_some_and(|h| !h.riders_control)
+    })
+    .await;
+    assert_eq!(mina.engine.player(actions[1].clone()).await, Err(refused));
+
+    host.engine.set_capture(false).unwrap();
+    mina.until("the queue again", |s| s.app.is_none()).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

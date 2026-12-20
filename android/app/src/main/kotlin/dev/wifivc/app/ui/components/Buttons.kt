@@ -117,7 +117,7 @@ fun IconButton(
                 AppIcon(icon)
                 if (badge > 0) Badge(badge, Modifier.align(Alignment.TopEnd))
             }
-            Text(text, style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text(text, style = Type.strong, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.wifivc.app.audio.MusicApp
 import dev.wifivc.app.core.AppResult
 import dev.wifivc.app.core.AppScope
 import dev.wifivc.app.core.Problem
@@ -15,6 +16,7 @@ import dev.wifivc.engine.Notice
 import dev.wifivc.engine.RoomState
 import dev.wifivc.engine.SignalLevel
 import dev.wifivc.engine.model.ChatMessage
+import dev.wifivc.engine.model.PlayerAction
 import dev.wifivc.engine.model.Role
 import java.io.File
 import java.io.IOException
@@ -34,7 +36,11 @@ import kotlinx.coroutines.withContext
 
 /** The voice channel as the rest of the app sees it. The only place that talks to the Rust engine. */
 @Singleton
-class VoiceRoom @Inject constructor(@ApplicationContext private val context: Context, @AppScope scope: CoroutineScope) {
+class VoiceRoom @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val musicApp: MusicApp,
+    @AppScope scope: CoroutineScope,
+) {
     private val _state = MutableStateFlow(EMPTY_ROOM)
     private val _notices = MutableSharedFlow<Notice>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -63,6 +69,8 @@ class VoiceRoom @Inject constructor(@ApplicationContext private val context: Con
             Log.w(TAG, "the permission for a music folder is gone", e)
             -1
         }
+
+        override fun askApp(action: PlayerAction) = musicApp.perform(action)
     }
 
     /** For calls that return at once. Loading it takes a moment the first time. */
@@ -119,5 +127,6 @@ val EMPTY_ROOM = RoomState(
     hub = null,
     player = null,
     queue = emptyList(),
+    app = null,
     signal = SignalLevel.UNKNOWN,
 )

@@ -9,13 +9,12 @@ import dev.wifivc.app.audio.AudioRouter
 import dev.wifivc.app.core.Messages
 import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.core.orTell
-import dev.wifivc.app.core.result
 import dev.wifivc.app.network.WifiLink
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.service.RoomService
 import dev.wifivc.app.settings.SettingsStore
 import dev.wifivc.engine.Link
-import dev.wifivc.engine.PlayerAction
+import dev.wifivc.engine.model.PlayerAction
 import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +66,7 @@ class RideViewModel @Inject constructor(
     fun setMuted(muted: Boolean) = room.engine.setSilence(muted, deafened = false)
 
     fun playPause(play: Boolean) {
-        result { room.engine.player(if (play) PlayerAction.Play else PlayerAction.Pause) }.orTell(messages)
+        viewModelScope.launch { room.ask { player(if (play) PlayerAction.Play else PlayerAction.Pause) }.orTell(messages) }
     }
 
     fun setMusic(on: Boolean) {
