@@ -140,7 +140,7 @@ internal fun MusicContent(ui: MusicUi, actions: MusicActions, onBack: () -> Unit
             Text(stringResource(R.string.music_need_pin))
             GloveButton(stringResource(R.string.pin_enter), R.drawable.ic_unlock, actions.askForPin, Modifier.fillMaxWidth())
         }
-        if (ui.app == null) Queue(ui, actions) else Playlist(ui.app, ui.mayControl, actions.player)
+        if (ui.app == null) Queue(ui, actions) else if (ui.isMember) Playlist(ui.app, ui.mayControl, actions.player)
     }
 }
 

@@ -219,7 +219,8 @@ export function Music() {
         <SkipVote />
         <Controls />
       </section>
-      {app ? <Playlist app={app} /> : <Queue />}
+      {!app && <Queue />}
+      {app && member && <Playlist app={app} />}
       {!member && <PinPrompt reason="music" />}
       {member && !app && (
         <>

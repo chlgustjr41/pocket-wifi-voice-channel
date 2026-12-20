@@ -258,6 +258,14 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     }
 
     @Test
+    fun `a guest does not hear that the app has no playlist`() {
+        show(ui(role = Role.GUEST, app = otherApp(songs = 0)))
+        rule.assertShows("Test Player")
+        rule.assertMissing(text(R.string.music_no_playlist, "Test Player"))
+        rule.assertShows(text(R.string.music_need_pin))
+    }
+
+    @Test
     fun `an app that cannot seek has no buttons for it`() {
         show(ui(mayControl = true, app = otherApp(canSeek = false)))
         rule.assertShows(text(R.string.action_next))

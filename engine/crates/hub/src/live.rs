@@ -92,8 +92,9 @@ impl Connection {
             tokio::select! {
                 event = live.recv() => match event {
                     Ok(Live::State) => self.send_state().await?,
-                    Ok(Live::Event { json, members_only }) => {
-                        if !members_only || self.you.role >= Role::Member {
+                    Ok(Live::Event { json, for_guests }) => {
+                        let is_member = self.you.role >= Role::Member;
+                        if let Some(json) = if is_member { Some(json) } else { for_guests } {
                             self.send(Message::Text(json)).await?;
                         }
                     }

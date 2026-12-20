@@ -70,9 +70,11 @@ All voices, songs and settings in these tests are generated test data.
 | Rust unit tests | 108 pass |
 | Live voice tests (9) and room tests (10) against the test servers | pass. One song test failed once in 8 runs, see below |
 | Live router tests on the stand-in (6) | pass. In the last run, with the same router code, 5 passed and Docker was closed during the sixth |
-| App tests (382) and Android lint | pass |
-| Web page tests (70) | pass; page is 94 KB compressed |
+| App tests (384) and Android lint | pass |
+| Web page tests (71) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
+
+The live tests ran before the last small change: guests no longer get the playlist of the music app. Only the automated tests cover that change.
 
 The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 7 runs passed.
 

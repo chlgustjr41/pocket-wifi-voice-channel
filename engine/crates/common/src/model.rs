@@ -149,6 +149,18 @@ pub struct OtherApp {
     pub current: Option<String>,
 }
 
+impl OtherApp {
+    /// Guests may see what plays now, but not which songs the host has.
+    pub fn for_guests(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            can_seek: self.can_seek,
+            playlist: Vec::new(),
+            current: None,
+        }
+    }
+}
+
 /// What another app plays, as Android tells it. Stays on the host phone.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]

@@ -42,7 +42,8 @@ pub(crate) enum Live {
     State,
     Event {
         json: Utf8Bytes,
-        members_only: bool,
+        /// What somebody without the PIN gets instead, if anything.
+        for_guests: Option<Utf8Bytes>,
     },
     /// This session has ended.
     Closed(String),
@@ -362,6 +363,12 @@ impl Shared {
 
     pub fn state(&self, you: You) -> HubState {
         let inner = self.inner.lock();
+        let app = inner.music.app.as_ref();
+        let app = if you.role >= Role::Member {
+            app.cloned()
+        } else {
+            app.map(OtherApp::for_guests)
+        };
         HubState {
             hub: HubInfo {
                 host_name: self.host_name.clone(),
@@ -380,7 +387,7 @@ impl Shared {
             members: inner.members.clone(),
             player: inner.music.player.clone(),
             queue: inner.music.queue.clone(),
-            app: inner.music.app.clone(),
+            app,
         }
     }
 
@@ -661,16 +668,24 @@ impl Shared {
 
     fn send(&self, event: &ServerEvent) {
         self.backend.on_event(event);
-        let members_only = matches!(event, ServerEvent::Chat { .. });
-        match serde_json::to_string(event) {
-            // Sending fails only when nobody is connected.
-            Ok(json) => drop(self.live.send(Live::Event {
-                json: json.into(),
-                members_only,
-            })),
-            Err(e) => tracing::error!("cannot write an event: {e}"),
-        }
+        let Some(json) = write(event) else { return };
+        let for_guests = match event {
+            ServerEvent::Chat { .. } => None,
+            ServerEvent::App { app } => write(&ServerEvent::App {
+                app: app.as_ref().map(OtherApp::for_guests),
+            }),
+            _ => Some(json.clone()),
+        };
+        // Sending fails only when nobody is connected.
+        let _ = self.live.send(Live::Event { json, for_guests });
     }
+}
+
+fn write(event: &ServerEvent) -> Option<Utf8Bytes> {
+    serde_json::to_string(event)
+        .inspect_err(|e| tracing::error!("cannot write an event: {e}"))
+        .ok()
+        .map(Utf8Bytes::from)
 }
 
 fn save_chat(path: &std::path::Path, messages: &impl serde::Serialize) {

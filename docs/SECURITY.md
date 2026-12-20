@@ -23,7 +23,7 @@ The server checks the role on every request. The web page only hides what would 
 - **Limits.** Chat, votes, uploads, searches and downloads have a limit for each device.
 - **The music app of the host.** Riders can send it only fixed commands: play, pause, next, previous, another
   position, and a song of the playlist that the app has shown. They never see anything else of the phone. The
-  host can turn this off.
+  host can turn this off. Guests see only the song that plays, not the playlist.
 - **Uploads.** Only real audio files, checked by their content. They have a size limit and a total limit.
   Files get a name from their content, so a file name can never choose a place on the disk.
 - **Text from others** is always shown as text, never as a page or a command. Names have strict rules.

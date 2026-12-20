@@ -191,6 +191,17 @@ describe('whole app against the fake hub', () => {
     expect(screen.queryByRole('region', { name: 'Playlist' })).not.toBeInTheDocument();
   });
 
+  it('guests see the song of the music app but not its playlist', async () => {
+    hub.playApp({ playlist: [], current: null });
+    const user = userEvent.setup();
+    await mount();
+    await user.click(screen.getByRole('button', { name: 'Just look around' }));
+    await user.click(await screen.findByRole('button', { name: /^Music/ }));
+    expect(screen.getAllByText(/Playing · Test Music/)[0]).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Playlist' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Enter the group PIN to add music/)).toBeInTheDocument();
+  });
+
   it('guests see the PIN prompt in chat and music', async () => {
     const user = userEvent.setup();
     await mount();

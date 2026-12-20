@@ -402,11 +402,11 @@ async fn members_control_the_other_app_only_when_they_may() {
     let s = Setup::new().await;
     let guest = s.join("Guest", None).await;
     let member = s.join("Mina", Some("2468")).await;
-    let mut socket = s.connect(&guest).await;
-    assert_eq!(
-        event(&mut socket, "state").await["state"]["app"],
-        Value::Null
-    );
+    let mut socket = s.connect(&member).await;
+    let mut guest_socket = s.connect(&guest).await;
+    for socket in [&mut socket, &mut guest_socket] {
+        assert_eq!(event(socket, "state").await["state"]["app"], Value::Null);
+    }
 
     let song = |id: &str, title: &str| AppSong {
         id: id.into(),
@@ -431,9 +431,20 @@ async fn members_control_the_other_app_only_when_they_may() {
         app["playlist"][1],
         json!({ "id": "12", "title": "Après", "artist": null })
     );
-    let player = &event(&mut socket, "player").await["player"];
-    assert_eq!(player["item"]["track"]["title"], "Powder");
-    assert_eq!(player["status"], "playing");
+    // Without the PIN there is only the song that plays, never the songs of the host.
+    let for_guests = json!({
+        "name": "Test Player", "canSeek": true, "playlist": [], "current": null
+    });
+    assert_eq!(event(&mut guest_socket, "app").await["app"], for_guests);
+    for (who, songs) in [(&guest, 0), (&member, 2)] {
+        let state = s.call(Method::GET, "/api/state", Some(who), None).await.1;
+        assert_eq!(state["app"]["playlist"].as_array().unwrap().len(), songs);
+    }
+    for socket in [&mut socket, &mut guest_socket] {
+        let player = &event(socket, "player").await["player"];
+        assert_eq!(player["item"]["track"]["title"], "Powder");
+        assert_eq!(player["status"], "playing");
+    }
 
     let ask = async |who: &str, action: &str, body: Value| {
         let path = format!("/api/player/{action}");
