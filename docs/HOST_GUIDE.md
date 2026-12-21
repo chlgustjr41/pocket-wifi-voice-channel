@@ -59,8 +59,8 @@ The group hears what the app plays, also without internet when the playlist is d
 
 | Music app | What we know |
 |---|---|
-| YouTube Music | Works in our test with songs from files: sound, title, playlist, pause, next, previous and choosing a song. Songs that are downloaded with Premium are not tested. |
-| Spotify | Does not let other apps record its sound. Nobody hears it. |
+| YouTube Music | Works on a Galaxy S24 Ultra with a downloaded playlist and no internet: sound, title, playlist, pause, next, previous and choosing a song. Start the whole playlist: for one song alone, YouTube Music has no next song. |
+| Spotify | By reports it does not let other apps record its sound. Then nobody hears it. Try it at home first. |
 | Others | Not tested. Try yours at home with a second device. |
 
 ### Songs that are files on your phone
@@ -123,7 +123,7 @@ To get help, open **Settings**, **Diagnostics**, **Save as a file**. The file ha
 ## Try it at home without the router
 
 At home the PC does the work of the router: it runs the voice server. The phone is the host, as on the slope.
-The PC is also the second rider.
+The PC is also the second rider. For work on the code itself, read [DEVELOPMENT.md](DEVELOPMENT.md).
 
 | Device | Job |
 |---|---|

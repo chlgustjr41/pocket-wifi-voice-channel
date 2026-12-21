@@ -10,11 +10,11 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 | DJ music engine (Rust) | done, tested |
 | Hub server (Rust) | done, tested |
 | Web page (TypeScript) | done, tested in Chromium. Edge and Firefox show it. Safari is open |
-| Router scripts and router control (Rust, shell) | done, tested on a stand-in, not on the real router |
-| Android app (Kotlin) | done, tested on the emulator, not on a real phone |
+| Router scripts and router control (Rust, shell) | done, tested on a stand-in. Jacob set up the real router with the app on 2026-12-21; its voice server and `slope.lan` answer |
+| Android app (Kotlin) | done, tested on the emulator and on the S24 Ultra with the router Wi-Fi |
 | Guides | done, the Korean needs a check by Jacob |
 | Release build | builds and runs; the signature needs Jacob's keystore |
-| Tests with the real phone, iPhones, earwear and router | open, needs Jacob |
+| Tests with the real phone, iPhones, earwear and router | S24 Ultra and router partly done (see "Tests for Jacob"). iPhones and earwear open |
 
 ## Decisions
 
@@ -30,11 +30,11 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 
 | Item | Value |
 |---|---|
-| Host phone | Galaxy S24 Ultra |
+| Host phone | Galaxy S24 Ultra (SM-S928N), Android 17 |
 | Router | GL-AR300M16-Ext: 650 MHz CPU, 128 MB RAM, 16 MB flash, 2.4 GHz only |
 | Power | 10000 mAh battery |
 | Riders | 3 to 4 iPhones |
-| Router firmware version | not known yet |
+| Router firmware version | firmware of GL.iNet (its admin page answers); the version number is not read yet |
 | Earwear model | not known yet |
 
 ## Findings
@@ -54,10 +54,16 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 9. **A stopped host.** Open browsers kept the old hub and its music alive. Now they are let go and find the new hub by themselves.
 10. **Setup with another server.** A server chosen under "More server settings" was lost in step 4 of the setup, and saving a server forgot its certificate. Both screens now start with what is saved.
 11. **Music from another app.** The app takes the sound and, when the host gives the access to notifications, also the song, the playlist and the buttons.
-    - YouTube Music 6.49 lets others record its sound. It shows its playlist, and it plays a chosen song although it does not announce that it can. Tested with files on the phone. Songs downloaded with Premium are not tested.
-    - Spotify blocks the recording by its own choice ([source](https://github.com/timschneeb/RootlessJamesDSP)). We do not work around this. Other music apps are not tested.
+    - YouTube Music 6.49 lets others record its sound. It shows its playlist, and it plays a chosen song although it does not announce that it can. Tested with files on the emulator.
+    - YouTube Music 9.50 on the S24 Ultra, with a downloaded playlist and no internet: sound, song, position and the playlist (25 songs) reach the page. Pause, previous, next and choosing a song work from the page. Play from the page is not tried on the phone. YouTube Music writes in its log which app sent each command.
+    - When one song is started alone, YouTube Music shares only that song and refuses "next" (error 11 in its log). The page still shows the button.
+    - Spotify blocks the recording by its own choice, by reports ([source](https://github.com/timschneeb/RootlessJamesDSP)). On the S24, Spotify 9.2 does not opt out in its app settings and has no block for the whole app. A song can still block it. Not tried with sound yet. We do not work around a block. Other music apps are not tested.
     - Android has no smaller permission than the access to notifications. Our service leaves as soon as Android connects it, and Android 15 then shows all kinds of notifications as off. The access to the player stays.
-    - We record no picture. Android 16 lets such a recording go on with a locked screen, by its source code. This is not tested on the S24 Ultra.
+    - We record no picture. On the S24 Ultra the phone was locked for 2 min 30 s and then for 3 min 24 s. Android shows that the recording did not stop, and Jacob heard the music the whole time. No test bot counted the packets during these locks.
+12. **Router Wi-Fi without internet.** With mobile data on, Android 17 used another network than the router Wi-Fi as its main network, most likely mobile data. The app still reached the voice server and served its page over the router Wi-Fi, as designed.
+13. **Position slider of the page.** While a song played, each update of the position threw away the rider's move, so most moves were lost. Fixed; a test covers it.
+14. **Buttons of earwear.** While WiFiVC plays voice, Android gives it the media buttons of the phone. A button of the earwear may reach WiFiVC instead of the music app. Check with M-3.
+15. **A new voice password** is used by the app at the next join, but the page hands it to riders at once. When the two differ, riders get "Wrong password". Seen when the password was changed by hand during a test.
 
 ## Test results
 
@@ -68,15 +74,13 @@ All voices, songs and settings in these tests are generated test data.
 | Test | Result |
 |---|---|
 | Rust unit tests | 108 pass |
-| Live voice tests (9) and room tests (10) against the test servers | pass. One song test failed once in 8 runs, see below |
-| Live router tests on the stand-in (6) | pass. In the last run, with the same router code, 5 passed and Docker was closed during the sixth |
+| Live voice tests (9) and room tests (10) against the test servers | pass. The song test failed once in 14 runs, see below |
+| Live router tests on the stand-in (6) | pass |
 | App tests (384) and Android lint | pass |
-| Web page tests (71) | pass; page is 94 KB compressed |
+| Web page tests (72) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
-The live tests ran before the last small change: guests no longer get the playlist of the music app. Only the automated tests cover that change.
-
-The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 7 runs passed.
+The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 13 runs passed, 6 of them on a quiet PC, each with no gap and no missed frame.
 
 ### Voice and music tests of the spec
 
@@ -94,6 +98,7 @@ The song test failed once because more than 0.3 s of a 60 s song was missing. A 
 | A-11 capture | emulator | melody complete, no holes. Voices and spoken notes of the app are not in it |
 | A-11 with YouTube Music | emulator | 12 s of a test song complete, no holes |
 | A-11 with a fake music app | emulator | 30 s, no holes, 0 packets lost. In another recording the channel changes to the right song after `jump`, `next`, `previous` and is silent during `pause`, all pressed by a rider on the web page |
+| A-11 with YouTube Music 9.50 | S24 Ultra, router Wi-Fi, voice server on the PC | about 1 hour of music to Mumble on the PC without a drop of the connection, and Jacob heard it. A 150 s count at the server: 6,341 packets, none lost |
 | A-12 weak link | hub on the PC | see below |
 | UDP dies while somebody talks | engine, both servers | at most 1.5 s missing, then voice goes on over TCP |
 | Voice server loses packets | engine, 40 s of talk each | 10% lost: 0.1 s silent in total. 25%: 0.4 s. 40%: 2.5 s, longest hole 0.2 s |
@@ -120,7 +125,9 @@ More checks on the emulator with the release build:
 | Download of the app from the page | needs the PIN; the file is the same as the installed one |
 | Host stops and starts while a browser listens | the sound comes back by itself |
 
-Still to check for the new music part: a longer run with the screen off, the new cards in Korean on a screen, and the web page as a guest and with the riders' control turned off in a real browser. The automated tests cover the last two.
+On the S24 Ultra, a guest got the song but no playlist from the hub over the router Wi-Fi.
+
+Still to check for the new music part: the new cards in Korean on a screen, and the riders' control turned off on a real page. The automated tests cover the last one.
 
 ### Router
 
@@ -227,7 +234,7 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 | M-7 Web page | Open the page on the PC and on a second phone. Type the PIN. Chat, add a song, upload a song, touch **Listen**. | Both see the riders and who is talking. Chat arrives in the app and on the page. | |
 | M-9 Korean | Change the language to Korean. Read every screen of the app, the web page and `docs/USER_GUIDE.ko.md`. | Every text sounds natural. Write down each one that does not. | |
 | M-10 Plain Mumble | Join with Mumble on a PC, and with Mumble on an iPhone. | It hears voices and music, and sees the link to the page in the chat. It can mute the DJ. | |
-| M-11 Another music app | Section 4 of the host guide, with your own music app and a downloaded playlist. Flight mode on, Wi-Fi on. Then use the buttons on the web page. Then lock the phone for 2 minutes. | The others hear the song, also with the locked phone. They do not hear their own voices again. The page shows the playlist and its buttons work. | |
+| M-11 Another music app | Section 4 of the host guide, with your own music app and a downloaded playlist. Flight mode on, Wi-Fi on. Then use the buttons on the web page. Then lock the phone for 2 minutes. | The others hear the song, also with the locked phone. They do not hear their own voices again. The page shows the playlist and its buttons work. | ok with YouTube Music, 2026-12-21. Slider of the page fixed after this test. Spotify not tried |
 | M-12 Battery | Charge to 100%. 1 hour as host with music, then 1 hour as rider. Screen off. | Host: less than 15% in the hour. Rider: less than 8%. | |
 
 ### Outside, with the router
@@ -249,11 +256,11 @@ R-1 to R-4 and R-7 to R-9 run again on the real router when it is here. Before t
 1. A friend with an iPhone: does the old Mumble app start, and does "Connect in Mumble" work? Which iOS version?
 2. Router firmware version (shown at `http://192.168.8.1`), and the router for the R-tests.
 3. Earwear model.
-4. The S24 Ultra for the M-tests.
+4. The S24 Ultra for the M-tests that are still empty.
 5. Keystore for the release build. Jacob makes it himself.
 6. Check of the Korean texts.
 7. Default of the join prompt: at every join, once, or off. The first setup now uses "once".
 8. May a fixed uMurmur build be installed if the crash shows on the real router?
 9. Wording of the license note next to the app download. Now: "Free software under GPL v3. Ask the host for the source code."
-10. Which music app do you use for the offline playlist? Spotify stays silent.
+10. If you want Spotify: try it with M-11. It may stay silent by its own choice.
 11. May the setup install the small router packages `uhttpd`, `px5g-mbedtls` and `iwinfo` if they are missing?

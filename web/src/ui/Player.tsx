@@ -24,10 +24,13 @@ export function RangeControl(props: {
 }) {
   const [draft, setDraft] = useState<number | null>(null);
   const { value, onCommit } = props;
-  useEffect(() => setDraft(null), [value]);
+  // The value moves on while a song plays. A move stays until it is sent.
   useEffect(() => {
     if (draft === null) return;
-    const id = setTimeout(() => onCommit(draft), 250);
+    const id = setTimeout(() => {
+      onCommit(draft);
+      setDraft(null);
+    }, 250);
     return () => clearTimeout(id);
   }, [draft, onCommit]);
   return (
