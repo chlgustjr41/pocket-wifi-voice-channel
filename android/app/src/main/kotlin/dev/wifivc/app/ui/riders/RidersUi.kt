@@ -27,13 +27,10 @@ data class RidersUi(
 
 internal fun ridersUi(room: RoomState, settings: AppSettings): RidersUi {
     val voice = room.members.filter { it.kind != MemberKind.WEB }
-    val tiles = room.channels.map { channel ->
-        ChannelTile(channel.id, channel.name, voice.count { it.kind != MemberKind.DJ && it.channelId == channel.id }, channel.id == room.channelId)
-    }
     val inChannels = room.channels.map { channel -> RiderGroup(channel.name, voice.filter { it.channelId == channel.id }) }
     val elsewhere = voice.filter { member -> room.channels.none { it.id == member.channelId } }
     return RidersUi(
-        tiles = tiles,
+        tiles = channelTiles(room),
         groups = (inChannels + RiderGroup(null, elsewhere)).filter { it.members.isNotEmpty() },
         web = room.members.filter { it.kind == MemberKind.WEB },
         myId = room.myId,
@@ -42,6 +39,12 @@ internal fun ridersUi(room: RoomState, settings: AppSettings): RidersUi {
         musicOn = settings.musicOn,
         musicLevel = settings.musicLevel,
     )
+}
+
+/** Every voice channel, and how many people are in it. The DJ is nobody to talk to. */
+internal fun channelTiles(room: RoomState): List<ChannelTile> = room.channels.map { channel ->
+    val people = room.members.count { it.kind != MemberKind.WEB && it.kind != MemberKind.DJ && it.channelId == channel.id }
+    ChannelTile(channel.id, channel.name, people, channel.id == room.channelId)
 }
 
 /** Normal is the same as nothing set, so it is not stored. */

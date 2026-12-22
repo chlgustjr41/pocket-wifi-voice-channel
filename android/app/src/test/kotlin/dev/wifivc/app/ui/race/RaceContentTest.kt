@@ -4,8 +4,12 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import dev.wifivc.app.InBothLanguages
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
@@ -79,13 +83,29 @@ internal class RaceContentTest(language: Language) : InBothLanguages(language) {
     }
 
     @Test
-    fun `without the location the length can be set by hand`() {
+    fun `without the location the length can be typed`() {
         show(RaceUi(820, SlopeState(problem = SlopeProblem.LocationOff)))
         rule.press(text(R.string.race_open_location))
-        rule.press(text(R.string.race_by_hand))
-        rule.press(text(R.string.more))
+        type("1,250")
+        rule.assertShows("= " + text(R.string.race_metres, 1250))
+        rule.press(text(R.string.race_use))
         rule.press(text(R.string.race_start))
-        assertEquals(listOf("location", "length:850", "start"), calls)
+        assertEquals(listOf("location", "length:1250", "start"), calls)
+    }
+
+    private fun type(length: String) = rule.onNode(hasSetTextAction()).performScrollTo().performTextReplacement(length)
+
+    @Test
+    fun `a length can come in other units, and a wrong one cannot be saved`() {
+        show(RaceUi(820))
+        type("4500")
+        rule.press("ft", exact = true)
+        rule.assertShows("= " + text(R.string.race_metres, 1372))
+        type("5")
+        rule.assertShows(text(R.string.race_range))
+        rule.onNodeWithContentDescription(text(R.string.race_use)).assertIsNotEnabled()
+        rule.press(text(R.string.race_clear))
+        assertEquals(listOf("length:0"), calls)
     }
 
     @Test

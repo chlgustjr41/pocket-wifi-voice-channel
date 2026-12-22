@@ -191,6 +191,26 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
     }
 
     @Test
+    fun `the host can add and remove channels`() {
+        show(pages = RouterPages(voice = voice))
+        rule.press(text(R.string.router_voice))
+        repeat(2) { rule.press(text(R.string.router_channel_add)) }
+        rule.press(text(R.string.router_channel_remove, "Slope"))
+        rule.press(text(R.string.server_save))
+        val (third, fourth) = listOf(3, 4).map { text(R.string.router_channel_name, it) }
+        assertEquals("changeVoice:[Lift, $third, $fourth]", calls.last())
+    }
+
+    @Test
+    fun `there is always one channel and never more than eight`() {
+        show(pages = RouterPages(voice = voice.copy(channels = listOf("Slope"))))
+        rule.press(text(R.string.router_voice))
+        rule.assertMissing(text(R.string.router_channel_remove, "Slope"))
+        repeat(7) { rule.press(text(R.string.router_channel_add)) }
+        rule.assertMissing(text(R.string.router_channel_add))
+    }
+
+    @Test
     fun `the router's own page waits for its address`() {
         show()
         rule.press(text(R.string.router_admin))

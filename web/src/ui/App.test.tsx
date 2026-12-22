@@ -161,7 +161,7 @@ describe('whole app against the fake hub', () => {
     expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: /^Music/ })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('writes /go and /goal for a rider, and shows who is down', async () => {
+  it('writes /go and /goal for a rider, only while a race is on', async () => {
     const user = userEvent.setup();
     await mount();
     await user.type(screen.getByLabelText('Rider name'), 'Mina');
@@ -172,16 +172,14 @@ describe('whole app against the fake hub', () => {
       act(async () => hub.push({ type: 'members', members: [member({ id: 'm:9', name: 'Mina', run })] }));
 
     await user.click(await screen.findByRole('button', { name: /^Chat/ }));
-    await user.click(screen.getByRole('button', { name: 'I am down' }));
-    expect(words()).toEqual(['/goal']);
-    await me('down');
-    expect(screen.queryByRole('button', { name: 'I am down' })).not.toBeInTheDocument();
+    await screen.findByRole('log', { name: 'Chat' });
+    expect(screen.queryByRole('button', { name: /^(Go|Goal)$/ })).not.toBeInTheDocument();
 
     await act(async () => hub.push({ type: 'race', race: { courseM: 800, ranking: [] } }));
     await user.click(screen.getByRole('button', { name: 'Go' }));
     await me('running');
     await user.click(screen.getByRole('button', { name: 'Goal' }));
-    expect(words()).toEqual(['/goal', '/go', '/goal']);
+    expect(words()).toEqual(['/go', '/goal']);
 
     await act(async () => hub.push({ type: 'chat', message: { id: 70, at: Date.now(), from: 'WiFiVC', text: 'Mina 1:20.1. Place 1 of 1.', source: 'race' } }));
     expect((await screen.findByText('Mina 1:20.1. Place 1 of 1.')).closest('.msg')).toHaveClass('race');

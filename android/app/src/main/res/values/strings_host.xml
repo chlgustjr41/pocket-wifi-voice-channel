@@ -85,4 +85,8 @@
     <string name="race_stop_ask">End the race? The result goes into the chat.</string>
     <string name="host_change_pin">Change the group PIN</string>
     <string name="host_no_short">slope.lan does not lead here yet. Open Router and sign in.</string>
+    <string name="race_by_hand_hint">For example from the slope map.</string>
+    <string name="race_range">From 10 m to 20 km</string>
+    <string name="race_use">Use this length</string>
+    <string name="race_clear">Remove the length</string>
 </resources>

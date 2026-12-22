@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,10 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import dev.wifivc.app.R
 import dev.wifivc.app.router.RouterBackup
 import dev.wifivc.app.router.RouterLink
 import dev.wifivc.app.ui.components.AppIcon
+import dev.wifivc.app.ui.components.BareButton
 import dev.wifivc.app.ui.components.Card
 import dev.wifivc.app.ui.components.Choices
 import dev.wifivc.app.ui.components.ConfirmCard
@@ -135,14 +138,33 @@ internal fun VoicePage(ui: RouterUi, actions: RouterActions) {
 @Composable
 private fun ChannelNames(voice: VoiceSettings, onChange: (VoiceSettings) -> Unit) {
     Card(title = stringResource(R.string.router_channels)) {
-        voice.channels.forEachIndexed { i, name ->
-            Field(
-                stringResource(R.string.router_channel_name, i + 1),
-                name,
-                { new -> onChange(voice.copy(channels = voice.channels.mapIndexed { at, old -> if (at == i) new else old })) },
-            )
+        val names = voice.channels
+        names.forEachIndexed { i, name ->
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Field(
+                    stringResource(R.string.router_channel_name, i + 1),
+                    name,
+                    { new -> onChange(voice.copy(channels = names.mapIndexed { at, old -> if (at == i) new else old })) },
+                    Modifier.weight(1f),
+                )
+                // Without a channel there is no place to talk.
+                if (names.size > 1) {
+                    BareButton(
+                        stringResource(R.string.router_channel_remove, name),
+                        R.drawable.ic_trash,
+                        { onChange(voice.copy(channels = names.filterIndexed { at, _ -> at != i })) },
+                        height = Sizes.indoorTouch,
+                    )
+                }
+            }
         }
-        Hint(stringResource(R.string.router_channels_hint))
+        if (names.size < MOST_CHANNELS) {
+            // One of these is always free.
+            val free = (1..MOST_CHANNELS).map { stringResource(R.string.router_channel_name, it) }
+            val next = (free.drop(names.size) + free).first { it !in names }
+            GloveButton(stringResource(R.string.router_channel_add), R.drawable.ic_plus, { onChange(voice.copy(channels = names + next)) }, Modifier.fillMaxWidth())
+        }
+        Hint(stringResource(R.string.router_channels_hint, MOST_CHANNELS))
     }
 }
 
@@ -263,6 +285,8 @@ private fun StageRow(stage: SetupStage, setup: SetupUi) {
     }
 }
 
+/** The same limit as in the router code, see `good_channels`. */
+private const val MOST_CHANNELS = 8
 private val CHANNELS: List<UByte> = listOf(1u, 6u, 11u)
 
 /** One step above the strongest that we offer: no limit of our own. */

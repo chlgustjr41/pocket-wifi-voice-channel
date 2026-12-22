@@ -71,8 +71,6 @@
     <string name="rider_running">내려오는 중</string>
     <string name="run_go">출발</string>
     <string name="run_goal">도착</string>
-    <string name="run_down">도착했다고 알리기</string>
-    <string name="run_is_down">도착을 알렸어요</string>
     <string name="zone_no_wifi">Wi-Fi 없음</string>
     <string name="zone_other_wifi">다른 Wi-Fi</string>
     <string name="zone_wifi_hint">그룹 Wi-Fi에 연결하세요. 누르면 Wi-Fi 목록이 열려요.</string>
@@ -85,4 +83,5 @@
     <string name="wifi_unnamed">Wi-Fi 이름 보기</string>
     <string name="wifi_right_spoken">맞는 Wi-Fi: %1$s</string>
     <string name="zone_wifi_hint_name">%1$s에 연결하세요. 누르면 Wi-Fi 목록이 열려요.</string>
+    <string name="ride_change_channel">채널 바꾸기</string>
 </resources>

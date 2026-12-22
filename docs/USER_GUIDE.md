@@ -52,12 +52,12 @@ You can also use another Mumble app for Android, for example Mumla.
 |---|---|
 | Hold the big button | You talk. Let go to stop. |
 | Hold the talk key (a volume key) | The same, also with the screen off. Choose the key in **Me**, **Sound and mic**. |
-| Touch **Controls**, or swipe to the left | You see the second view: mic, sound, music and race. |
+| Touch the button with the sliders, or swipe to the left | You see the second view: mic, sound, music and race. |
 | Touch **Mic** | Your microphone is off. Touch it again to come back. |
 | Touch **Sound** | You hear nothing and nobody hears you. Touch it again to come back. |
 | Touch the minus or plus | The music gets quieter or louder, only for you. |
 | Touch a rider | You change how loud you hear this rider. Nobody else hears the change. |
-| Touch **Tell them I am down** | The others see a flag at your name for 15 minutes. |
+| Touch the name of the channel | You see all voice channels. Touch one to go there. |
 | Touch **Lock** | Snow and sleeves cannot press buttons. Hold **Hold 2 s to unlock** to open. |
 | Touch the bar at the bottom | **Ride**, **Chat**, **Music** and **Me** (sound, volume of each rider, name, theme). Hosts also have **Host**. |
 
@@ -74,7 +74,7 @@ Open **Me**, then **Sound and mic**.
 
 - **Earwear**: you talk and listen with the earwear. Music sounds like a phone call.
 - **Phone mic**: music sounds best. Keep the phone in a chest pocket.
-- **Automatic**: good sound, and the earwear microphone only while you talk. Starting to talk takes a moment.
+- **Auto**: good sound, and the earwear microphone only while you talk. Starting to talk takes a moment.
 
 ### What the app tells you
 

@@ -21,9 +21,8 @@ function RunButton() {
   const { t } = useT();
   const [sending, setSending] = useState(false);
   const run = s.hub?.members.find((m) => isYou(m, s.session))?.run ?? 'none';
-  const racing = s.hub?.race != null;
-  if (!racing && run === 'down') return null;
-  const word = racing && run !== 'running' ? '/go' : '/goal';
+  if (s.hub?.race == null) return null;
+  const word = run === 'running' ? '/goal' : '/go';
   const say = async () => {
     setSending(true);
     await c.sendChat(word);
@@ -31,9 +30,9 @@ function RunButton() {
   };
   return (
     <div className="run">
-      {racing && <p className="muted">{t('run.raceHint')}</p>}
-      <button type="button" className={racing ? 'btn primary' : 'btn'} disabled={sending} onClick={() => void say()}>
-        <IconFlag /> {t(word === '/go' ? 'run.go' : racing ? 'run.goal' : 'run.down')}
+      <p className="muted">{t('run.raceHint')}</p>
+      <button type="button" className="btn primary" disabled={sending} onClick={() => void say()}>
+        <IconFlag /> {t(word === '/go' ? 'run.go' : 'run.goal')}
       </button>
     </div>
   );

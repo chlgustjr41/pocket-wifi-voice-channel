@@ -9,6 +9,8 @@ import dev.wifivc.app.room.canChat
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.AudioMode
 import dev.wifivc.app.settings.Server
+import dev.wifivc.app.ui.riders.ChannelTile
+import dev.wifivc.app.ui.riders.channelTiles
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.LinkProblem
 import dev.wifivc.engine.RoomState
@@ -69,8 +71,7 @@ data class RunUi(val racing: Boolean, val state: RunState, val since: Long? = nu
 
 data class RideUi(
     val status: RideStatus,
-    /** The voice channel that this rider is in. */
-    val channel: String?,
+    val channels: List<ChannelTile>,
     val wifi: WifiView,
     val signalDbm: Int?,
     val audioMode: AudioMode,
@@ -88,6 +89,8 @@ data class RideUi(
     /** The length of the race course. 0 when it is not known. */
     val courseM: Int,
 ) {
+    /** The voice channel that this rider is in. */
+    val channel: String? get() = channels.firstOrNull { it.mine }?.name
     val isConnected: Boolean get() = status >= RideStatus.SignalEdge
     val rightWifi: Boolean get() = wifi.problem == null && (isConnected || wifi.name != null && wifi.name == wifi.group)
 }
@@ -97,7 +100,7 @@ data class PhoneView(val signalDbm: Int? = null, val mayRecord: Boolean = true, 
 
 internal fun rideUi(room: RoomState, settings: AppSettings, audio: AudioView, phone: PhoneView, unread: Int) = RideUi(
     status = status(room),
-    channel = room.channels.firstOrNull { it.id == room.channelId }?.name,
+    channels = channelTiles(room),
     // Where the voice works, the Wi-Fi is right.
     wifi = if (room.link == Link.Connected) phone.wifi.copy(problem = null) else phone.wifi,
     signalDbm = phone.signalDbm,

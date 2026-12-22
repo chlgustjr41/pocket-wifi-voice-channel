@@ -134,7 +134,6 @@ export const ko: Record<keyof typeof en, string> = {
   'chat.send': '보내기',
   'run.go': '출발',
   'run.goal': '도착',
-  'run.down': '도착했어요',
   'run.raceHint': '레이스: 출발할 때 출발, 내려오면 도착을 누르세요.',
 
   'player.idle': '재생 중인 곡 없음',

@@ -49,7 +49,7 @@
     <string name="sound_earwear_hint">Talk and listen with the earwear. Music sounds like a phone call.</string>
     <string name="sound_phone_mic">Phone mic, good sound</string>
     <string name="sound_phone_mic_hint">Music sounds best. Keep the phone in a chest pocket.</string>
-    <string name="sound_auto">Automatic</string>
+    <string name="sound_auto">Auto</string>
     <string name="sound_auto_hint">Good sound, and the mic of the earwear while you talk. Starting to talk takes a moment.</string>
     <string name="sound_no_earwear">No earwear found. The phone itself plays the sound.</string>
     <string name="sound_you_hear">You hear with</string>
@@ -71,8 +71,6 @@
     <string name="rider_running">On the way</string>
     <string name="run_go">Go</string>
     <string name="run_goal">Goal</string>
-    <string name="run_down">Tell them I am down</string>
-    <string name="run_is_down">They know you are down</string>
     <string name="zone_no_wifi">No Wi-Fi</string>
     <string name="zone_other_wifi">Other Wi-Fi</string>
     <string name="zone_wifi_hint">Join the Wi-Fi of the group. Touch to open the Wi-Fi list.</string>
@@ -85,4 +83,5 @@
     <string name="wifi_unnamed">Show the Wi-Fi name</string>
     <string name="wifi_right_spoken">Right Wi-Fi: %1$s</string>
     <string name="zone_wifi_hint_name">Join %1$s. Touch to open the Wi-Fi list.</string>
+    <string name="ride_change_channel">Change the channel</string>
 </resources>

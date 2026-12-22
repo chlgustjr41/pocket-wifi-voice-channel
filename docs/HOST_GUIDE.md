@@ -95,8 +95,8 @@ app and the volume keys of the phone.
 
 1. Measure the slope, once per slope. Open **Host**, **Race**. Stand still at the start and touch **I am at the start**.
    Ride down, stand still at the finish and touch **I am at the finish**. Each takes about 10 seconds with a good
-   signal, and up to 4 minutes without one. Or set the length by hand.
-2. Touch **Start a race**, there or in the second view of the Ride screen (**Controls**). The rules appear in the chat.
+   signal, and up to 4 minutes without one. Or type the length from the slope map, in m, km or ft.
+2. Touch **Start a race**, there or in the controls of the Ride screen (the button with the sliders). The rules appear in the chat.
 3. Each rider writes `/go` at the start and `/goal` at the bottom, or uses the button in the app or on the page.
    In Mumble they write it in the channel chat. The slash is important: a plain "go" is only chat.
 4. The chat shows the time, the average speed and the place. The best run of each rider counts.
@@ -114,11 +114,11 @@ places only until the app closes, and it saves and shares only the length.
 If another phone becomes the host, your app asks you. **Hand over to …** stops your music and sends the group to that
 phone. It also gives that phone's page your PIN, so do it only with somebody you know.
 
-### Channel names
+### Voice channels
 
-Open **Router**, **Voice server**, **Channel names**. Change the names and touch **Save**. Everybody starts in
-channel 1. Saving cuts off the voice for some seconds. Android riders come back by themselves. iPhone riders have
-to connect again in Mumble, so do it before you ride.
+Open **Router**, **Voice server**, **Voice channels**. Change the names, add or remove channels (1 to 8) and touch
+**Save**. Everybody starts in channel 1. Saving cuts off the voice for some seconds. Android riders come back by
+themselves. iPhone riders have to connect again in Mumble, so do it before you ride.
 
 ## 7. The join prompt
 

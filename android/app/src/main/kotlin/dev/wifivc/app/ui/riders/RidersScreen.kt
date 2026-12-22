@@ -106,7 +106,7 @@ private fun Tiles(members: List<Member>, myId: String?, onSelect: (String) -> Un
 }
 
 @Composable
-private fun ChannelTile(tile: ChannelTile, onJoin: () -> Unit) {
+internal fun ChannelTile(tile: ChannelTile, onJoin: () -> Unit) {
     val palette = LocalPalette.current
     val paint = if (tile.mine) palette.main else palette.plain
     CompositionLocalProvider(LocalContentColor provides paint.text) {

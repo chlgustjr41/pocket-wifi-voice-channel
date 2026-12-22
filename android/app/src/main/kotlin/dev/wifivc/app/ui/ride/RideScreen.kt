@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,11 +48,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,7 +71,6 @@ import dev.wifivc.app.ui.components.Corner
 import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.IconButton
 import dev.wifivc.app.ui.components.MyVolume
-import dev.wifivc.app.ui.components.Segments
 import dev.wifivc.app.ui.components.gloveClick
 import dev.wifivc.app.ui.components.icon
 import dev.wifivc.app.ui.components.painted
@@ -79,6 +78,7 @@ import dev.wifivc.app.ui.components.title
 import dev.wifivc.app.ui.music.clockText
 import dev.wifivc.app.ui.race.Ranking
 import dev.wifivc.app.ui.race.StopRace
+import dev.wifivc.app.ui.riders.ChannelTile
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
@@ -105,6 +105,7 @@ internal class RideActions(
     val openWifi: () -> Unit,
     val startRace: () -> Unit,
     val stopRace: () -> Unit,
+    val changeChannel: (UInt) -> Unit,
 )
 
 @Composable
@@ -138,7 +139,7 @@ fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, 
             NameHidden.LocationOff -> context.openLocationSettings()
             null -> context.openWifiSettings()
         }
-    }, startRace = { model.startRace(korean) }, stopRace = model::stopRace)
+    }, startRace = { model.startRace(korean) }, stopRace = model::stopRace, changeChannel = model::changeChannel)
     ui?.let { RideContent(it, locked, onLock, go, zone, actions) }
 }
 
@@ -173,19 +174,62 @@ internal fun RideContent(ui: RideUi, locked: Boolean, onLock: (Boolean) -> Unit,
     }
 }
 
-/** A swipe or a touch on the names changes the view. Gloves cannot always swipe. */
+/** The channel opens the list of channels. The button next to it, or a swipe, opens the controls. */
 @Composable
 private fun Views(ui: RideUi, onLock: () -> Unit, go: (Place) -> Unit, actions: RideActions, modifier: Modifier) {
     val pager = rememberPagerState { VIEWS }
     val scope = rememberCoroutineScope()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val controls = !choosing && pager.targetPage == CONTROLS
+    BackHandler(choosing) { choosing = false }
     Column(modifier, Arrangement.spacedBy(TIGHT)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
-            val names = listOf(0 to (ui.channel ?: stringResource(R.string.riders_title)), 1 to stringResource(R.string.ride_controls))
-            Segments(names, pager.targetPage, { scope.launch { pager.animateScrollToPage(it) } }, Modifier.weight(1f), Sizes.touch, Role.Tab)
-            IconButton(stringResource(R.string.lock), R.drawable.ic_lock, onLock, Modifier.fillMaxHeight())
+            ChannelButton(ui.channel, choosing, { choosing = !choosing }, Modifier.weight(1f).fillMaxHeight())
+            BareButton(
+                stringResource(R.string.ride_controls),
+                R.drawable.ic_controls,
+                {
+                    choosing = false
+                    scope.launch { pager.animateScrollToPage(if (controls) RIDERS else CONTROLS) }
+                },
+                Modifier.fillMaxHeight().semantics { selected = controls },
+                if (controls) LocalPalette.current.main else LocalPalette.current.plain,
+            )
+            BareButton(stringResource(R.string.lock), R.drawable.ic_lock, onLock, Modifier.fillMaxHeight())
         }
-        HorizontalPager(pager, Modifier.weight(1f), pageSpacing = Sizes.gap, verticalAlignment = Alignment.Top) { view ->
-            if (view == 0) Riders(ui, actions.openRider, Modifier.fillMaxSize()) else Controls(ui, go, actions)
+        if (choosing) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(TIGHT)) {
+                ui.channels.forEach { tile ->
+                    ChannelTile(tile) {
+                        choosing = false
+                        if (!tile.mine) actions.changeChannel(tile.id)
+                        scope.launch { pager.scrollToPage(RIDERS) }
+                    }
+                }
+            }
+        } else {
+            HorizontalPager(pager, Modifier.weight(1f), pageSpacing = Sizes.gap, verticalAlignment = Alignment.Top) { view ->
+                if (view == RIDERS) Riders(ui, actions.openRider, Modifier.fillMaxSize()) else Controls(ui, go, actions)
+            }
+        }
+    }
+}
+
+/** Where I am. The arrow says that there is a list behind it. */
+@Composable
+private fun ChannelButton(name: String?, open: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val palette = LocalPalette.current
+    val paint = if (open) palette.main else palette.plain
+    val change = stringResource(R.string.ride_change_channel)
+    CompositionLocalProvider(LocalContentColor provides paint.text) {
+        Row(
+            modifier.painted(paint).gloveClick(label = change, onClick = onClick).heightIn(min = Sizes.touch).padding(horizontal = 14.dp),
+            Arrangement.spacedBy(8.dp),
+            Alignment.CenterVertically,
+        ) {
+            AppIcon(R.drawable.ic_hash)
+            Text(name ?: change, Modifier.weight(1f), style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AppIcon(if (open) R.drawable.ic_up else R.drawable.ic_down)
         }
     }
 }
@@ -229,7 +273,7 @@ private fun GoButton(run: RunUi, say: (String) -> Unit) {
     )
 }
 
-/** The best times during a race. Before one, the host starts it here, and everybody can tell that they are down. */
+/** The best times during a race. Before one, the host starts it here. */
 @Composable
 private fun Race(ui: RideUi, go: (Place) -> Unit, actions: RideActions) {
     val palette = LocalPalette.current
@@ -238,10 +282,6 @@ private fun Race(ui: RideUi, go: (Place) -> Unit, actions: RideActions) {
         Card(title = stringResource(R.string.race_title)) { Ranking(race) }
         if (ui.iAmHost) StopRace(actions.stopRace)
         return
-    }
-    if (ui.run != null) {
-        val isDown = ui.run.state == RunState.DOWN
-        GloveButton(stringResource(if (isDown) R.string.run_is_down else R.string.run_down), R.drawable.ic_flag, { actions.say(GOAL) }, Modifier.fillMaxWidth(), if (isDown) palette.talk else palette.plain, enabled = !isDown)
     }
     if (ui.iAmHost) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(TIGHT)) {
@@ -448,5 +488,7 @@ private fun Activity.openAppSettings() =
 private const val GO = "/go"
 private const val GOAL = "/goal"
 private const val VIEWS = 2
+private const val RIDERS = 0
+private const val CONTROLS = 1
 private const val SECOND_MS = 1_000L
 private val TIGHT = 10.dp

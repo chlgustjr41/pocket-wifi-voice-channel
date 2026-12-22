@@ -1,16 +1,19 @@
 package dev.wifivc.app.ui.ride
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
@@ -19,12 +22,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.wifivc.app.FakeZoneActions
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
-import dev.wifivc.engine.model.RunState
-import dev.wifivc.engine.model.Race
-import dev.wifivc.app.press
-import dev.wifivc.app.network.WifiProblem
-import dev.wifivc.app.network.WifiView
-import dev.wifivc.app.network.NameHidden
 import dev.wifivc.app.assertMissing
 import dev.wifivc.app.assertShows
 import dev.wifivc.app.audio.AudioView
@@ -32,7 +29,11 @@ import dev.wifivc.app.channel
 import dev.wifivc.app.connected
 import dev.wifivc.app.hub
 import dev.wifivc.app.member
+import dev.wifivc.app.network.NameHidden
+import dev.wifivc.app.network.WifiProblem
+import dev.wifivc.app.network.WifiView
 import dev.wifivc.app.player
+import dev.wifivc.app.press
 import dev.wifivc.app.queueItem
 import dev.wifivc.app.room.EMPTY_ROOM
 import dev.wifivc.app.settings.AppSettings
@@ -50,7 +51,9 @@ import dev.wifivc.engine.RoomState
 import dev.wifivc.engine.TalkMode
 import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.PlayerStatus
+import dev.wifivc.engine.model.Race
 import dev.wifivc.engine.model.Role
+import dev.wifivc.engine.model.RunState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -78,6 +81,7 @@ class RideScreenTest {
         openWifi = { did += "wifi" },
         startRace = { did += "race" },
         stopRace = { did += "endRace" },
+        changeChannel = { did += "channel:$it" },
     )
 
     private fun ui(room: RoomState = connected(), chosen: AppSettings = settings, mayRecord: Boolean = true) =
@@ -197,17 +201,44 @@ class RideScreenTest {
     }
 
     @Test
-    fun withoutARaceThereIsNoGo_andTheControlsTellThatTheRiderIsDown() {
-        val state = mutableStateOf(running(RunState.NONE, racing = false))
-        rule.showApp { RideContent(state.value, false, {}, {}, fake.actions, actions) }
+    fun withoutARaceThereAreNoRaceButtons() {
+        show(running(RunState.NONE, racing = false))
+        rule.assertMissing(english(R.string.run_go))
         rule.assertMissing(english(R.string.run_goal))
         openControls()
         rule.assertMissing(english(R.string.race_start))
-        rule.press(english(R.string.run_down))
-        state.value = running(RunState.DOWN, racing = false)
+    }
+
+    @Test
+    fun theChannelOpensTheListAndTheOtherOneIsOneTouchAway() {
+        show(ui(busyRoom.copy(channels = listOf(channel(1u, "Slope"), channel(2u, "Lift"), channel(3u, "Lodge")))))
+        rule.press("Slope", exact = true)
         rule.waitForIdle()
-        shows(english(R.string.run_is_down))
-        assertEquals(listOf("say:/goal"), did)
+        rule.assertMissing("Mina")
+        rule.press("Lodge")
+        rule.waitForIdle()
+        shows("Mina")
+        assertEquals(listOf("channel:3"), did)
+        // My own channel only closes the list.
+        rule.press("Slope", exact = true)
+        rule.waitForIdle()
+        rule.press(english(R.string.riders_here))
+        rule.waitForIdle()
+        shows("Mina")
+        assertEquals(1, did.size)
+    }
+
+    @Test
+    fun theControlsButtonIsOnWhileTheControlsShow() {
+        show(ui(busyRoom))
+        val button = rule.onNodeWithContentDescription(english(R.string.ride_controls))
+        button.assertIsNotSelected()
+        openControls()
+        button.assertIsSelected()
+        shows("Wind")
+        openControls()
+        button.assertIsNotSelected()
+        shows("Mina")
     }
 
     @Test
@@ -369,7 +400,6 @@ class RideScreenTest {
         rule.press(words(language, R.string.ride_controls))
         rule.waitForIdle()
         shows("Wind")
-        shows(words(language, R.string.run_down))
     }
 
     // Big letters

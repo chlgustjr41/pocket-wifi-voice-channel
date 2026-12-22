@@ -277,8 +277,17 @@ async fn a_broken_voice_config_changes_nothing() {
         channels: vec!["Top $(id)".into(), "리프트".into(), "Lodge".into()],
         ..voice()
     };
-    router.set_voice(settings.clone()).await.unwrap();
-    assert!(router.voice().await.unwrap() == settings);
+    // The host adds and removes channels. The voice server takes each list.
+    let many = (1..=8).map(|n| format!("채널 {n}")).collect();
+    for channels in [many, vec!["Slope".into()], settings.channels.clone()] {
+        let next = VoiceSettings {
+            channels,
+            ..settings.clone()
+        };
+        router.set_voice(next.clone()).await.unwrap();
+        assert!(router.voice().await.unwrap() == next);
+        assert!(router.status().await.unwrap().voice_runs);
+    }
     let good = inside(ROUTER, "cat /etc/umurmur.conf");
 
     // A value that the server refuses, sent without the checks of the app.

@@ -85,4 +85,8 @@
     <string name="race_stop_ask">레이스를 끝낼까요? 결과가 채팅에 나와요.</string>
     <string name="host_change_pin">그룹 PIN 바꾸기</string>
     <string name="host_no_short">slope.lan이 아직 여기로 연결되지 않아요. 공유기를 열고 로그인하세요.</string>
+    <string name="race_by_hand_hint">슬로프 지도에 있는 길이를 써도 돼요.</string>
+    <string name="race_range">10 m에서 20 km까지</string>
+    <string name="race_use">이 길이 쓰기</string>
+    <string name="race_clear">길이 지우기</string>
 </resources>

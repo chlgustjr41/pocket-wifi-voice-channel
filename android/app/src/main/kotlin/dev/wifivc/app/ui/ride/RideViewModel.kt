@@ -96,6 +96,8 @@ class RideViewModel @Inject constructor(
         viewModelScope.launch { room.ask { player(action) }.orTell(messages) }
     }
 
+    fun changeChannel(id: UInt) = room.engine.joinChannel(id)
+
     /** The hub listens for "/go" and "/goal" in the chat. */
     fun say(word: String) {
         viewModelScope.launch { room.sendChat(word).orTell(messages) }

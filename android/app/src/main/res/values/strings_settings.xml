@@ -8,7 +8,7 @@
     <string name="settings_name_chars">Use only letters, numbers, spaces, - or _.</string>
     <string name="settings_name_save">Save the name</string>
     <string name="settings_language">Language</string>
-    <string name="settings_automatic">Automatic</string>
+    <string name="settings_automatic">Auto</string>
     <string name="settings_english">English</string>
     <string name="settings_korean">한국어</string>
     <string name="settings_theme">Theme</string>

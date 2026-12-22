@@ -132,7 +132,6 @@ export const en = {
   'chat.send': 'Send',
   'run.go': 'Go',
   'run.goal': 'Goal',
-  'run.down': 'I am down',
   'run.raceHint': 'Race: touch Go at the start and Goal at the bottom.',
 
   'player.idle': 'Nothing playing',
