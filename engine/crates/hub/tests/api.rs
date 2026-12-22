@@ -82,7 +82,22 @@ fn own_address() -> IpAddr {
 
 impl Setup {
     async fn new() -> Self {
+        Self::with_chat(ChatKeep::Always, &[]).await
+    }
+
+    /// Starts with messages from these times on the disk.
+    async fn with_chat(chat_keep: ChatKeep, times: &[u64]) -> Self {
         let folder = tempfile::tempdir().unwrap();
+        let old = times.iter().enumerate().map(|(i, at)| ChatMessage {
+            id: i as u64 + 1,
+            at: *at,
+            from: "Joon".into(),
+            text: "old".into(),
+            source: ChatSource::Voice,
+        });
+        let old = serde_json::to_string(&old.collect::<Vec<_>>()).unwrap();
+        std::fs::create_dir_all(folder.path().join("hub")).unwrap();
+        std::fs::write(folder.path().join("hub/chat.json"), old).unwrap();
         let app = folder.path().join("base.apk");
         std::fs::write(&app, vec![7; 200_000]).unwrap();
         let library = Arc::new(Library::load(
@@ -118,6 +133,7 @@ impl Setup {
                 max_uploads_total_mb: 2,
                 max_listeners: 1,
                 riders_control: false,
+                chat_keep,
             },
         };
         let hub = Hub::start(config, dj.clone(), library, backend.clone())
@@ -534,6 +550,94 @@ async fn pins_names_and_bad_input() {
         )
         .await;
     assert_eq!(answer["code"], "blocked");
+}
+
+#[tokio::test]
+async fn the_host_clears_the_chat_for_everybody() {
+    let s = Setup::new().await;
+    let member = s.join("Mina", Some("2468")).await;
+    let guest = s.join("Guest", None).await;
+    let (mut socket, mut guest_socket) = (s.connect(&member).await, s.connect(&guest).await);
+    let hub = s.hub.shared();
+    hub.chat_from_voice("Joon", "one");
+    hub.chat_from_voice("Joon", "two");
+    event(&mut socket, "chat").await;
+    let last = event(&mut socket, "chat").await["message"]["id"].clone();
+    hub.clear_chat();
+    assert_eq!(event(&mut socket, "chatRemoved").await["until"], last);
+    let left = async || {
+        let page = s
+            .call(Method::GET, "/api/chat", Some(&member), None)
+            .await
+            .1;
+        page["messages"].as_array().unwrap().len()
+    };
+    assert_eq!(left().await, 0);
+    let file = s.folder.path().join("hub/chat.json");
+    assert_eq!(std::fs::read_to_string(&file).unwrap().trim(), "[]");
+
+    // A new message is not taken for one of the old ones.
+    hub.chat_from_voice("Joon", "three");
+    let next = event(&mut socket, "chat").await["message"]["id"].clone();
+    assert!(next.as_u64() > last.as_u64());
+
+    // Nothing is older than a day, so nothing goes.
+    hub.set_settings(HubSettings {
+        chat_keep: ChatKeep::Day,
+        ..hub.settings()
+    });
+    assert_eq!(left().await, 1);
+
+    // With one chat per session, nothing stays on the phone after the end.
+    hub.set_settings(HubSettings {
+        chat_keep: ChatKeep::Session,
+        ..hub.settings()
+    });
+    assert_eq!(left().await, 1);
+    // A guest hears nothing about the chat.
+    hub.set_talking(BTreeSet::from([3]));
+    loop {
+        match guest_socket.next().await.unwrap().unwrap() {
+            Message::Text(text) if text.contains("\"chat") => panic!("a guest got {text}"),
+            Message::Text(text) if text.contains("\"talk\"") => break,
+            _ => {}
+        }
+    }
+    let folder = s.folder;
+    drop(s.hub);
+    let file = folder.path().join("hub/chat.json");
+    assert_eq!(std::fs::read_to_string(&file).unwrap().trim(), "[]");
+}
+
+#[tokio::test]
+async fn old_chats_go_by_the_rule_of_the_host() {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let now = now.unwrap().as_millis() as u64;
+    let hour = 60 * 60 * 1000;
+    let times = [now - 25 * hour, now - 23 * hour, now - hour];
+    for (keep, left) in [
+        (ChatKeep::Always, 3),
+        (ChatKeep::Day, 2),
+        (ChatKeep::Session, 0),
+    ] {
+        let s = Setup::with_chat(keep, &times).await;
+        let file = s.folder.path().join("hub/chat.json");
+        let on_disk = || {
+            let text = std::fs::read_to_string(&file).unwrap();
+            serde_json::from_str::<Vec<ChatMessage>>(&text).map_or(99, |m| m.len())
+        };
+        for _ in 0..100 {
+            if on_disk() == left {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(30)).await;
+        }
+        assert_eq!(on_disk(), left, "{keep:?} on the disk");
+        let member = s.join("Mina", Some("2468")).await;
+        let page = s.call(Method::GET, "/api/chat", Some(&member), None).await;
+        let messages = page.1["messages"].as_array().unwrap().len();
+        assert_eq!(messages, left, "{keep:?}");
+    }
 }
 
 #[tokio::test]

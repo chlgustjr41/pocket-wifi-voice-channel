@@ -12,7 +12,7 @@
     <string name="unread">새 메시지: %1$d</string>
 
     <!-- Servers -->
-    <string name="server_slope">슬로프</string>
+    <string name="server_slope">공유기</string>
     <string name="server_home">집에서 테스트</string>
 
     <!-- Short messages -->

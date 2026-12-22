@@ -119,6 +119,11 @@ class HostViewModel @Inject constructor(
         result { room.engine.clearUploads() }.orTell(messages)
     }
 
+    fun clearChat() {
+        val cleared = result { room.engine.clearChat() }.orTell(messages)
+        if (cleared is AppResult.Done) messages.show(Message.News(R.string.host_chat_cleared))
+    }
+
     /** The address of the channel page with the rights of the host, or null. */
     fun pageUrl(): String? = (result { room.engine.hostPageUrl() }.orTell(messages) as? AppResult.Done)?.value
 

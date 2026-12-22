@@ -31,6 +31,7 @@ import dev.wifivc.app.host.HostControl
 import dev.wifivc.app.settings.HostChoice
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.Card
+import dev.wifivc.app.ui.components.Choices
 import dev.wifivc.app.ui.components.ConfirmCard
 import dev.wifivc.app.ui.components.Fact
 import dev.wifivc.app.ui.components.Field
@@ -50,6 +51,7 @@ import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.HostStatus
+import dev.wifivc.engine.model.ChatKeep
 
 internal class HostActions(
     val start: () -> Unit,
@@ -58,6 +60,7 @@ internal class HostActions(
     val setPin: (String) -> Unit,
     val change: ((HostChoice) -> HostChoice) -> Unit,
     val openPage: () -> Unit,
+    val clearChat: () -> Unit,
 )
 
 @Composable
@@ -71,6 +74,7 @@ fun HostScreen(go: (Place) -> Unit, model: HostViewModel = hiltViewModel()) {
         setPin = model::setPin,
         change = model::change,
         openPage = { model.pageUrl()?.let { if (!context.openInBrowser(it)) model.noBrowser() } },
+        clearChat = model::clearChat,
     )
     ui?.let { HostContent(it, actions, go) }
 }
@@ -105,6 +109,7 @@ internal fun HostContent(ui: HostUi, actions: HostActions, go: (Place) -> Unit) 
         Group {
             // While hosting, the PIN is already big on the card above.
             FoldRow(stringResource(R.string.host_change_pin), R.drawable.ic_lock, ui.choice.pin.takeIf { status == null }) { Pin(ui.choice.pin, actions) }
+            FoldRow(stringResource(R.string.host_chat), R.drawable.ic_chat, ui.choice.chatKeep.title()) { ChatHistory(ui, actions) }
             FoldRow(stringResource(R.string.host_advanced), R.drawable.ic_settings) { Advanced(ui, actions) }
         }
         if (status != null) StopHosting(actions.stop)
@@ -147,6 +152,42 @@ private fun Pin(saved: String, actions: HostActions) {
         keyboard = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
     )
     GloveButton(stringResource(R.string.host_new_pin), R.drawable.ic_reload, actions.newPin, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
+}
+
+@Composable
+private fun ChatKeep.title() = stringResource(
+    when (this) {
+        ChatKeep.ALWAYS -> R.string.host_chat_always
+        ChatKeep.DAY -> R.string.host_chat_day
+        ChatKeep.SESSION -> R.string.host_chat_session
+    },
+)
+
+/** How long the chat stays, and a button to delete it now. */
+@Composable
+private fun ChatHistory(ui: HostUi, actions: HostActions) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val hints = mapOf(ChatKeep.DAY to R.string.host_chat_day_hint, ChatKeep.SESSION to R.string.host_chat_session_hint)
+    Choices(
+        ChatKeep.entries.map { keep -> Triple(keep, keep.title(), hints[keep]?.let { stringResource(it) }) },
+        ui.choice.chatKeep,
+        { keep -> actions.change { it.copy(chatKeep = keep) } },
+    )
+    if (ui.status == null) {
+        Hint(stringResource(R.string.host_chat_not_hosting))
+    } else if (asking) {
+        ConfirmCard(
+            stringResource(R.string.host_chat_clear_ask),
+            stringResource(R.string.host_chat_clear),
+            onYes = {
+                asking = false
+                actions.clearChat()
+            },
+            onNo = { asking = false },
+        )
+    } else {
+        GloveButton(stringResource(R.string.host_chat_clear), R.drawable.ic_trash, { asking = true }, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
+    }
 }
 
 @Composable

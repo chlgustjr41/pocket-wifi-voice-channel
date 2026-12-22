@@ -1,6 +1,10 @@
 package dev.wifivc.app.ui.settings
 
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import dev.wifivc.app.InBothLanguages
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
@@ -50,6 +54,15 @@ internal class ServerContentTest(language: Language) : InBothLanguages(language)
         show(ui(slope))
         rule.assertShows("My router")
         rule.assertShows(text(R.string.server_in_use))
+    }
+
+    @Test
+    fun `the server in use shows the channel, and its name can change`() {
+        show(ui(slope).copy(channel = "Powder"))
+        rule.assertShows(text(R.string.server_in_use) + " · Powder")
+        rule.assertShows(text(R.string.server_name_empty, text(R.string.server_slope)))
+        rule.onNode(hasSetTextAction() and hasText(text(R.string.server_name), substring = true)).performScrollTo().performTextReplacement("Our router")
+        assertEquals("Our router", draftEdit!!(slope).label)
     }
 
     @Test

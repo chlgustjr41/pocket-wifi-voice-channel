@@ -30,6 +30,7 @@ const EVENT_BUFFER: usize = 256;
 pub const DJ_PREFIX: &str = "DJ_";
 /// Who speaks when the hub itself writes into the chat.
 const HUB_NAME: &str = "WiFiVC";
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 /// One second of both sound streams.
 const SOUND_BUFFER: usize = 100;
 
@@ -82,6 +83,7 @@ pub struct Shared {
     dj: Arc<Dj>,
     backend: Arc<dyn Backend>,
     inner: Mutex<Inner>,
+    saving_chat: Mutex<()>,
     pub(crate) live: broadcast::Sender<Live>,
     pub(crate) sound: broadcast::Sender<Sound>,
     sound_sequence: [AtomicU32; 2],
@@ -98,6 +100,10 @@ impl Shared {
     ) -> std::io::Result<Arc<Self>> {
         let uploads = config.folder.join("uploads");
         std::fs::create_dir_all(&uploads)?;
+        let mut chat = Chat::load(config.folder.join("chat.json"));
+        if config.settings.chat_keep == ChatKeep::Session {
+            chat.clear();
+        }
         Ok(Arc::new(Self {
             url,
             host_name: config.host_name,
@@ -111,13 +117,14 @@ impl Shared {
                 voice_server: config.voice,
                 short_url: config.short_url,
                 sessions: Sessions::new(),
-                chat: Chat::load(config.folder.join("chat.json")),
+                chat,
                 voice: VoiceView::default(),
                 talking: BTreeSet::new(),
                 members: Vec::new(),
                 music: dj.snapshot(),
                 runs: Runs::default(),
             }),
+            saving_chat: Mutex::new(()),
             dj,
             backend,
             live: broadcast::channel(EVENT_BUFFER).0,
@@ -260,6 +267,7 @@ impl Shared {
         };
         self.end_sessions(ended);
         self.send_state();
+        self.remove_old_chat();
     }
 
     pub fn set_voice_server(&self, server: VoiceServer, short_url: Option<String>) {
@@ -269,6 +277,39 @@ impl Shared {
             inner.short_url = short_url;
         }
         self.send_state();
+    }
+
+    /// Deletes the whole chat, here and on every screen.
+    pub fn clear_chat(&self) {
+        let removed = self.inner.lock().chat.clear();
+        self.chat_removed(removed);
+        self.save_chat_now();
+    }
+
+    fn remove_old_chat(&self) {
+        let removed = {
+            let mut inner = self.inner.lock();
+            if inner.settings.chat_keep != ChatKeep::Day {
+                return;
+            }
+            inner.chat.remove_before(now_ms().saturating_sub(DAY_MS))
+        };
+        self.chat_removed(removed);
+    }
+
+    fn chat_removed(&self, until: Option<u64>) {
+        if let Some(until) = until {
+            self.send(&ServerEvent::ChatRemoved { until });
+        }
+    }
+
+    /// One at a time, so that a slow save never brings back what was deleted.
+    fn save_chat_now(&self) {
+        let _saving = self.saving_chat.lock();
+        let unsaved = self.inner.lock().chat.take_unsaved();
+        if let Some((path, messages)) = unsaved {
+            save_chat(&path, &messages);
+        }
     }
 
     /// Deletes all songs that members have sent, also from the queue.
@@ -632,24 +673,27 @@ impl Shared {
         Ok(())
     }
 
-    pub(crate) fn housekeeping(&self) {
-        let chat = {
+    pub(crate) fn housekeeping(self: &Arc<Self>) {
+        self.remove_old_chat();
+        let unsaved = {
             let mut inner = self.inner.lock();
             inner.sessions.forget_old(Instant::now());
             inner.runs.forget_old(Instant::now());
-            inner.chat.take_unsaved()
+            inner.chat.is_unsaved()
         };
         self.refresh_members();
-        if let Some((path, messages)) = chat {
-            tokio::task::spawn_blocking(move || save_chat(&path, &messages));
+        if unsaved {
+            let hub = self.clone();
+            tokio::task::spawn_blocking(move || hub.save_chat_now());
         }
     }
 
     pub(crate) fn close(&self) {
-        self.closed.send_replace(true);
-        if let Some((path, messages)) = self.inner.lock().chat.take_unsaved() {
-            save_chat(&path, &messages);
+        if self.settings().chat_keep == ChatKeep::Session {
+            self.clear_chat();
         }
+        self.closed.send_replace(true);
+        self.save_chat_now();
     }
 
     /// Returns when the hub has stopped. Everything that holds a connection has
@@ -659,14 +703,11 @@ impl Shared {
     }
 
     fn add_chat(&self, from: &str, text: &str, source: ChatSource) {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default();
         let message = self
             .inner
             .lock()
             .chat
-            .add(now.as_millis() as u64, from, text.into(), source);
+            .add(now_ms(), from, text.into(), source);
         self.send(&ServerEvent::Chat { message });
     }
 
@@ -725,7 +766,7 @@ impl Shared {
         self.backend.on_event(event);
         let Some(json) = write(event) else { return };
         let for_guests = match event {
-            ServerEvent::Chat { .. } => None,
+            ServerEvent::Chat { .. } | ServerEvent::ChatRemoved { .. } => None,
             ServerEvent::App { app } => write(&ServerEvent::App {
                 app: app.as_ref().map(OtherApp::for_guests),
             }),
@@ -741,6 +782,11 @@ fn write(event: &ServerEvent) -> Option<Utf8Bytes> {
         .inspect_err(|e| tracing::error!("cannot write an event: {e}"))
         .ok()
         .map(Utf8Bytes::from)
+}
+
+fn now_ms() -> u64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.unwrap_or_default().as_millis() as u64
 }
 
 fn save_chat(path: &std::path::Path, messages: &impl serde::Serialize) {

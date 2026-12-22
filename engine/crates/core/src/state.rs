@@ -351,7 +351,6 @@ impl Core {
                 .unwrap_or_default()
                 .as_millis() as u64;
             let message = ChatMessage {
-                // Far above the numbers that a hub gives to its messages.
                 id: chat.last().map_or(now, |m| now.max(m.id + 1)),
                 at: now,
                 from: name.into(),

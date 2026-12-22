@@ -202,6 +202,8 @@ export type ServerEvent =
   | { type: 'members'; members: Member[] }
   | { type: 'talk'; talking: string[] }
   | { type: 'chat'; message: ChatMessage }
+  /** All messages up to this id are deleted. */
+  | { type: 'chatRemoved'; until: number }
   | { type: 'queue'; queue: QueueItem[] }
   | { type: 'player'; player: Player }
   | { type: 'app'; app: OtherApp | null }

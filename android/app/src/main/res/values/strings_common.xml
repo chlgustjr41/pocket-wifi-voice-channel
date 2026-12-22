@@ -12,7 +12,7 @@
     <string name="unread">New messages: %1$d</string>
 
     <!-- Servers -->
-    <string name="server_slope">Slope</string>
+    <string name="server_slope">Router</string>
     <string name="server_home">Home test</string>
 
     <!-- Short messages -->

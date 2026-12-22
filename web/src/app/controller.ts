@@ -321,17 +321,19 @@ export class Controller {
   // Chat
 
   async loadChat(): Promise<void> {
+    const known = new Set(this.state.chat.messages.map((m) => m.id));
     try {
       const page = await this.api.chat();
-      this.set((s) => ({
-        ...s,
-        chat: {
-          ...s.chat,
-          messages: mergeMessages(s.chat.messages, page.messages),
-          hasMore: s.chat.loaded ? s.chat.hasMore : page.hasMore,
-          loaded: true,
-        },
-      }));
+      const first = page.messages[0]?.id ?? 0;
+      this.set((s) => {
+        // The host can clear the chat while this page sleeps. So old messages only stay when the new page follows them.
+        const follows = s.chat.loaded && page.hasMore && page.messages.some((m) => known.has(m.id));
+        const kept = s.chat.messages.filter((m) => !known.has(m.id) || (follows && m.id < first));
+        return {
+          ...s,
+          chat: { ...s.chat, messages: mergeMessages(kept, page.messages), hasMore: follows ? s.chat.hasMore : page.hasMore, loaded: true },
+        };
+      });
     } catch (e) {
       this.fail(e);
     }

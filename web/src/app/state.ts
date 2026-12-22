@@ -135,6 +135,10 @@ export function applyServerEvent(s: AppState, ev: ServerEvent, now: number): App
       const unread = s.chat.visible || own || seen || ev.message.source === 'system' ? s.chat.unread : s.chat.unread + 1;
       return { ...s, chat: { ...s.chat, messages: mergeMessages(s.chat.messages, [ev.message]), unread } };
     }
+    case 'chatRemoved': {
+      const messages = s.chat.messages.filter((m) => m.id > ev.until);
+      return { ...s, chat: { ...s.chat, messages, hasMore: s.chat.hasMore && messages.length > 0, unread: Math.min(s.chat.unread, messages.length) } };
+    }
     case 'queue':
       return s.hub ? { ...s, hub: { ...s.hub, queue: ev.queue } } : s;
     case 'player':

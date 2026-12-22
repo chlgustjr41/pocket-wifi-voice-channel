@@ -26,4 +26,5 @@
     <string name="server_join_again">연결되어 있어요. 저장하면 다시 참여해요.</string>
     <string name="server_delete">이 서버 지우기</string>
     <string name="server_delete_ask">이 서버와 저장된 비밀번호를 지울까요?</string>
+    <string name="server_name_empty">비워 두면 “%1$s”</string>
 </resources>

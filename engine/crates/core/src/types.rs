@@ -1,8 +1,8 @@
 //! The types that cross into Kotlin.
 
 use wifivc_common::model::{
-    Channel, ChatMessage, ErrorCode, Member, OtherApp, Player, PlayerAction, QueueItem, Race,
-    RangeChange, Role,
+    Channel, ChatKeep, ChatMessage, ErrorCode, Member, OtherApp, Player, PlayerAction, QueueItem,
+    Race, RangeChange, Role,
 };
 
 use crate::signal::SignalLevel;
@@ -208,6 +208,7 @@ pub struct HostSettings {
     pub music: MusicSettings,
     /// Members may use the player, except for the volume.
     pub riders_control: bool,
+    pub chat_keep: ChatKeep,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -266,6 +267,8 @@ pub trait Listener: Send + Sync {
     fn on_state(&self, state: RoomState);
     fn on_notice(&self, notice: Notice);
     fn on_chat(&self, message: ChatMessage);
+    /// All messages of the hub up to this id are deleted.
+    fn on_chat_removed(&self, until: u64);
     /// Opens a song by its content address. Returns a file descriptor that now
     /// belongs to the engine, or -1.
     fn open_song(&self, location: String) -> i32;

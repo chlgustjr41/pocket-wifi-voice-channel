@@ -89,4 +89,14 @@
     <string name="race_range">From 10 m to 20 km</string>
     <string name="race_use">Use this length</string>
     <string name="race_clear">Remove the length</string>
+    <string name="host_chat">Chat history</string>
+    <string name="host_chat_always">Keep</string>
+    <string name="host_chat_day">24 hours</string>
+    <string name="host_chat_day_hint">Deletes every message that is older than a day.</string>
+    <string name="host_chat_session">This session only</string>
+    <string name="host_chat_session_hint">Deletes the chat when you stop hosting.</string>
+    <string name="host_chat_clear">Clear the chat now</string>
+    <string name="host_chat_clear_ask">Delete the whole chat for everybody? This cannot be undone.</string>
+    <string name="host_chat_cleared">The chat is empty now.</string>
+    <string name="host_chat_not_hosting">You can clear the chat while you are the host.</string>
 </resources>

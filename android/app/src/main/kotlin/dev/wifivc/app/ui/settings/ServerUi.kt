@@ -34,6 +34,8 @@ data class ServerUi(
     val errors: ServerErrors,
     /** Joined, or trying to: saving joins again. */
     val joined: Boolean,
+    /** Where this rider is on the server in use. */
+    val channel: String? = null,
 ) {
     /** The one that stays after saving. Joining can add it while this screen is open. */
     val fingerprint: String? get() = servers.firstOrNull { it.id == draft.id }?.fingerprint.takeUnless { draft.forgetCertificate }
@@ -49,6 +51,6 @@ internal fun ServerDraft.errors(): ServerErrors =
 
 /** The certificate stays with a new address. So the app asks before it sends the saved password to another server. */
 internal fun ServerDraft.toServer(saved: Server?) =
-    Server(id, label.trim().takeUnless { isPreset }.orEmpty(), host.trim(), port.toInt(), saved?.fingerprint.takeUnless { forgetCertificate }, saved?.wifi.takeIf { saved?.host == host.trim() })
+    Server(id, label.trim(), host.trim(), port.toInt(), saved?.fingerprint.takeUnless { forgetCertificate }, saved?.wifi.takeIf { saved?.host == host.trim() })
 
 private const val MAX_PORT = 65_535

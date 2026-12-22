@@ -35,6 +35,8 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-22: Ride screen (Jacob's request): the channel name opens the list of voice channels, and one touch changes the channel. The controls have an icon button that is colored while they show. The button "I am down" is gone from the app and the page; race buttons only show during a race. `/goal` in the chat still sets the flag.
 - 2026-12-22: The host can type the length of the slope in m, km or ft (10 m to 20 km), with or without marks: "1,250", "1.250" and "1.25 km". The app shows the metres before it saves.
 - 2026-12-22: The host adds and removes voice channels, 1 to 8. The limit is in the router code (`good_channels`) and in the app.
+- 2026-12-22: Chat history (Jacob's request): keep (as before), 24 hours, or this session only, and a button to clear it now. The hub deletes the messages on the phone and tells every page and app. With "this session only" a new session also starts empty when the app was killed. What Mumble shows on an iPhone cannot be deleted from here.
+- 2026-12-22: The two fixed voice servers can have an own name. Without one they are "Router" (before: "Slope") and "Home test". "Me" and the server page also show the voice channel that the rider is in.
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
@@ -88,11 +90,11 @@ All voices, songs and settings in these tests are generated test data.
 
 | Test | Result |
 |---|---|
-| Rust unit tests | 116 pass |
+| Rust unit tests | 119 pass |
 | Live voice tests (9) and room tests (10) against the test servers | pass. The song test failed once in 14 runs, see below |
 | Live router tests on the stand-in (6) | pass |
-| App tests (460) and Android lint | pass |
-| Web page tests (74) | pass; page is 94 KB compressed |
+| App tests (467) and Android lint | pass |
+| Web page tests (76) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
 The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 13 runs passed, 6 of them on a quiet PC, each with no gap and no missed frame.

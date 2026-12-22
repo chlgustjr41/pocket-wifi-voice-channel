@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.update
 
 enum class LineKind { Voice, Web, Private, Listening, Race }
 
-data class ChatLine(val key: String, val at: Long, val from: String, val text: String, val kind: LineKind)
+data class ChatLine(val key: String, val at: Long, val from: String, val text: String, val kind: LineKind, /** Null for private words, which no hub knows. */ val id: ULong? = null)
 
 data class Chat(val lines: List<ChatLine> = emptyList(), val hasOlder: Boolean = false, val unread: Int = 0)
 
@@ -46,12 +46,19 @@ class ChatLog {
         }
     }
 
+    /** The host has deleted everything up to [until]. Private words are not in that chat. */
+    fun remove(until: ULong) = _chat.update { old ->
+        val lines = old.lines.filter { it.id == null || it.id > until }
+        val hasOlder = old.hasOlder && lines.any { it.id != null }
+        old.copy(lines = lines, hasOlder = hasOlder, unread = minOf(old.unread, lines.size))
+    }
+
     fun markRead() = _chat.update { it.copy(unread = 0) }
 
     private fun List<ChatLine>.with(new: List<ChatLine>): List<ChatLine> =
         (this + new).associateBy { it.key }.values.sortedBy { it.at }.takeLast(MAX_LINES)
 
-    private fun ChatMessage.toLine() = ChatLine("h$id", at.toLong(), from, text, source.kind)
+    private fun ChatMessage.toLine() = ChatLine("h$id", at.toLong(), from, text, source.kind, id)
 
     private val ChatSource.kind: LineKind
         get() = when (this) {

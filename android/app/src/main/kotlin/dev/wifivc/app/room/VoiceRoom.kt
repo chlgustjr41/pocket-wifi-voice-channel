@@ -60,6 +60,8 @@ class VoiceRoom @Inject constructor(
 
         override fun onChat(message: ChatMessage) = chat.add(message)
 
+        override fun onChatRemoved(until: ULong) = chat.remove(until)
+
         override fun openSong(location: String): Int = try {
             context.contentResolver.openFileDescriptor(location.toUri(), "r")?.detachFd() ?: -1
         } catch (e: IOException) {
@@ -110,6 +112,9 @@ class VoiceRoom @Inject constructor(
         const val TAG = "VoiceRoom"
     }
 }
+
+/** The name of the voice channel that this rider is in. */
+fun RoomState.myChannel(): String? = channels.firstOrNull { it.id == channelId }?.name
 
 val Role?.canChat: Boolean get() = this == Role.MEMBER || this == Role.HOST
 

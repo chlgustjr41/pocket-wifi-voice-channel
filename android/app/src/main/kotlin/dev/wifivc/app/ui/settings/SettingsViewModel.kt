@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.wifivc.app.audio.Speech
 import dev.wifivc.app.room.VoiceRoom
+import dev.wifivc.app.room.myChannel
 import dev.wifivc.app.service.RoomService
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.SettingsStore
@@ -30,6 +31,8 @@ data class SettingsUi(
     val connected: Boolean = false,
     /** Then the bottom bar has the way to the host page. */
     val hasHostTab: Boolean = false,
+    /** The voice channel that this rider is in. */
+    val channel: String? = null,
 )
 
 @HiltViewModel
@@ -40,7 +43,7 @@ class SettingsViewModel @Inject constructor(
     speech: Speech,
 ) : ViewModel() {
     val ui: StateFlow<SettingsUi?> = combine(store.settings, speech.available, room.state) { all, voice, state ->
-        SettingsUi(all, voice, state.link != Link.Offline, state.link == Link.Connected, hasHostTab(state, all))
+        SettingsUi(all, voice, state.link != Link.Offline, state.link == Link.Connected, hasHostTab(state, all), state.myChannel())
     }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 
     fun change(update: (AppSettings) -> AppSettings) {

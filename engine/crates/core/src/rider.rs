@@ -244,6 +244,7 @@ impl RiderHub {
     fn handle(&self, core: &Arc<Core>, event: ServerEvent) {
         match event {
             ServerEvent::Chat { message } => return core.listener.on_chat(message),
+            ServerEvent::ChatRemoved { until } => return core.listener.on_chat_removed(until),
             ServerEvent::Range { name, change } => return core.rider_alert(&name, change),
             ServerEvent::HubMoved { url, id, .. } => match marker::local_url(&url) {
                 Some(url) => {

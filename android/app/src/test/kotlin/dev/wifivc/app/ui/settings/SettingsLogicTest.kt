@@ -162,9 +162,9 @@ class SettingsLogicTest {
     }
 
     @Test
-    fun `a preset has no label of its own`() {
-        val preset = ServerDraft(Server.SLOPE, "Slope", "192.168.8.1", "64738")
+    fun `a preset can get its own name`() {
+        val preset = ServerDraft(Server.SLOPE, " Powder ", "192.168.8.1", "64738")
         assertTrue(preset.isPreset)
-        assertEquals("", preset.toServer(saved = null).label)
+        assertEquals("Powder", preset.toServer(saved = null).label)
     }
 }

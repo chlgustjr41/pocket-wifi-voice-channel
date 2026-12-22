@@ -245,6 +245,7 @@ fn hub_settings(settings: &HostSettings) -> HubSettings {
         max_uploads_total_mb: settings.limits.max_uploads_total_mb,
         max_listeners: settings.limits.max_listeners,
         riders_control: settings.riders_control,
+        chat_keep: settings.chat_keep,
     }
 }
 
@@ -403,6 +404,7 @@ impl Backend for HubBackend {
         let Some(core) = self.0.upgrade() else { return };
         match event {
             ServerEvent::Chat { message } => core.listener.on_chat(message.clone()),
+            ServerEvent::ChatRemoved { until } => core.listener.on_chat_removed(*until),
             ServerEvent::Range { name, change } => core.rider_alert(name, *change),
             _ => core.changed(),
         }

@@ -13,8 +13,8 @@ use tempfile::TempDir;
 use tokio::time::sleep;
 use wifivc::*;
 use wifivc_common::model::{
-    AppPlayer, AppSong, ChatMessage, ChatSource, ErrorCode, MemberKind, OtherApp, PlayerAction,
-    PlayerStatus, RangeChange, Role,
+    AppPlayer, AppSong, ChatKeep, ChatMessage, ChatSource, ErrorCode, MemberKind, OtherApp,
+    PlayerAction, PlayerStatus, RangeChange, Role,
 };
 use wifivc_mumble::{Event, TextTarget};
 use wifivc_testbot::{Bot, BotOptions, Recording};
@@ -44,6 +44,10 @@ impl Listener for Seen {
 
     fn on_chat(&self, message: ChatMessage) {
         self.chat.lock().push(message);
+    }
+
+    fn on_chat_removed(&self, until: u64) {
+        self.chat.lock().retain(|m| m.id > until);
     }
 
     fn open_song(&self, _: String) -> i32 {
@@ -236,6 +240,7 @@ fn host_settings(port: u16, name: &str) -> HostSettings {
             duck_percent: 25,
         },
         riders_control: true,
+        chat_keep: ChatKeep::Always,
     }
 }
 
@@ -469,6 +474,14 @@ async fn chat_reaches_everybody_once() {
         assert_eq!(chat.len(), 4, "nothing comes twice: {chat:#?}");
         let page = phone.engine.chat_history(None).await.unwrap();
         assert_eq!(page.messages.len(), 4);
+    }
+
+    assert!(mina.engine.clear_chat().is_err(), "only the host clears");
+    host.engine.clear_chat().unwrap();
+    for phone in [&host, &mina] {
+        wait("the empty chat", || phone.seen.chat.lock().is_empty()).await;
+        let page = phone.engine.chat_history(None).await.unwrap();
+        assert_eq!(page.messages.len(), 0);
     }
 }
 

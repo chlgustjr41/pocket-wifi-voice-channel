@@ -94,7 +94,7 @@ internal fun MeContent(ui: SettingsUi, version: String, onChange: Change, go: (P
                 AlertSwitches(settings.alerts, ui.voiceInstalled, onChange)
             }
             FoldRow(stringResource(R.string.settings_screen), R.drawable.ic_lock) { ScreenSwitches(settings, onChange) }
-            LinkRow(stringResource(R.string.settings_server), R.drawable.ic_plug, { go(Place.Server) }, value = settings.server.title())
+            LinkRow(stringResource(R.string.settings_server), R.drawable.ic_plug, { go(Place.Server) }, value = listOfNotNull(settings.server.title(), ui.channel).joinToString(" · "))
             FoldRow(stringResource(R.string.settings_advanced), R.drawable.ic_settings) { Advanced(settings, onChange, go) }
         }
         if (ui.joined) GloveButton(stringResource(R.string.action_leave), R.drawable.ic_leave, onLeave, Modifier.fillMaxWidth(), palette.danger)

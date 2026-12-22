@@ -486,6 +486,12 @@ impl Engine {
         Ok(())
     }
 
+    /// Deletes the whole chat, on this phone and on every screen.
+    pub fn clear_chat(&self) -> Result<(), RoomError> {
+        self.host()?.hub().clear_chat();
+        Ok(())
+    }
+
     /// Deletes all songs that members have sent.
     pub fn clear_uploads(&self) -> Result<(), RoomError> {
         self.host()?.hub().clear_uploads();

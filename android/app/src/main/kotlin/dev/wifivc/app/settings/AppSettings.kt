@@ -1,6 +1,7 @@
 package dev.wifivc.app.settings
 
 import dev.wifivc.engine.TalkMode
+import dev.wifivc.engine.model.ChatKeep
 import kotlinx.serialization.Serializable
 
 enum class Language(val tag: String?) { System(null), English("en"), Korean("ko") }
@@ -46,7 +47,7 @@ data class TalkChoice(
 data class Server(
     /** [SLOPE], [HOME] or a random id. */
     val id: String,
-    /** Empty for the two presets, which have translated names. */
+    /** Empty: the presets then have a translated name. */
     val label: String = "",
     val host: String,
     val port: Int = DEFAULT_PORT,
@@ -94,6 +95,7 @@ data class HostChoice(
     /** Members may use the player like the host, except for the volume. */
     val ridersControl: Boolean = true,
     val offerApp: Boolean = true,
+    val chatKeep: ChatKeep = ChatKeep.ALWAYS,
     /** The length of the race course in metres. 0 when it is not known. */
     val courseM: Int = 0,
     /** The router sends everybody who opens slope.lan to this phone. */

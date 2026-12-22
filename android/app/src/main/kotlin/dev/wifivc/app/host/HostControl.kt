@@ -134,6 +134,7 @@ class HostControl @Inject constructor(
             limits = HubLimits(host.maxUploadMb.toUInt(), host.maxUploadsTotalMb.toUInt(), host.maxListeners.toUInt()),
             music = MusicSettings(host.musicBitrate.toUInt(), host.duck, host.duckPercent.toUByte()),
             ridersControl = host.ridersControl,
+            chatKeep = host.chatKeep,
         )
     }
 

@@ -26,4 +26,5 @@
     <string name="server_join_again">You are connected. Saving joins again.</string>
     <string name="server_delete">Delete this server</string>
     <string name="server_delete_ask">Delete this server and its saved passwords?</string>
+    <string name="server_name_empty">If empty, the name is “%1$s”.</string>
 </resources>

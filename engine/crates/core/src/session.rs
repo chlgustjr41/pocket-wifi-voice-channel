@@ -406,6 +406,7 @@ mod tests {
         }
         fn on_notice(&self, _: Notice) {}
         fn on_chat(&self, _: ChatMessage) {}
+        fn on_chat_removed(&self, _: u64) {}
         fn open_song(&self, _: String) -> i32 {
             -1
         }

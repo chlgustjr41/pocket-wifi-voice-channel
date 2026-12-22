@@ -14,6 +14,7 @@ import dev.wifivc.app.showApp
 import dev.wifivc.app.ui.Place
 import dev.wifivc.engine.HostStatus
 import dev.wifivc.engine.ScanResult
+import dev.wifivc.engine.model.ChatKeep
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +39,7 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
         setPin = { calls += "pin:$it" },
         change = { changed = it(changed) },
         openPage = { calls += "open" },
+        clearChat = { calls += "clearChat" },
     )
 
     private val musicActions = MusicSettingsActions(
@@ -156,6 +158,29 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
             rule.press(text(word), exact = true)
             assertEquals(place, went)
         }
+    }
+
+    @Test
+    fun `the host chooses how long the chat stays and can clear it`() {
+        show(ui(status = status))
+        rule.press(text(R.string.host_chat))
+        rule.press(text(R.string.host_chat_day))
+        assertEquals(ChatKeep.DAY, changed.chatKeep)
+        rule.press(text(R.string.host_chat_session))
+        assertEquals(ChatKeep.SESSION, changed.chatKeep)
+        rule.press(text(R.string.host_chat_clear))
+        assertEquals(emptyList<String>(), calls)
+        // Only after the question.
+        rule.press(text(R.string.host_chat_clear))
+        assertEquals(listOf("clearChat"), calls)
+    }
+
+    @Test
+    fun `nobody can clear the chat without being the host`() {
+        show(ui())
+        rule.press(text(R.string.host_chat))
+        rule.assertMissing(text(R.string.host_chat_clear))
+        rule.assertShows(text(R.string.host_chat_not_hosting))
     }
 
     @Test

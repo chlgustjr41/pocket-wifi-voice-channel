@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use axum::serve::ListenerExt;
 use tokio::net::TcpListener;
-use wifivc_common::model::{ChatSource, ServerEvent, VoiceServer};
+use wifivc_common::model::{ChatKeep, ChatSource, ServerEvent, VoiceServer};
 use wifivc_common::proof::Signer;
 use wifivc_dj::{Dj, Library};
 
@@ -55,6 +55,7 @@ pub struct HubSettings {
     pub max_listeners: u32,
     /// Members may use the player, except for the volume.
     pub riders_control: bool,
+    pub chat_keep: ChatKeep,
 }
 
 pub struct HubConfig {

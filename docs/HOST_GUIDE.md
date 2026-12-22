@@ -91,6 +91,19 @@ app and the volume keys of the phone.
   voice server. The app knows it when it has set up the router itself.
 - Touch **Host**, **Change the group PIN**, **New PIN** when the group changes. Everybody then needs the new PIN.
 
+### Chat history
+
+Open **Host**, **Chat history**:
+
+| Choice | What it does |
+|---|---|
+| Keep | The chat stays until you clear it. |
+| 24 hours | Every message is deleted after a day. Older messages go as soon as you choose this. |
+| This session only | The chat is deleted when you stop hosting. |
+
+**Clear the chat now** deletes everything at once, on your phone, on the page and in the WiFiVC app of the riders. You
+cannot undo it. The Mumble app keeps its own copy on each iPhone; WiFiVC cannot delete that.
+
 ### Race
 
 1. Measure the slope, once per slope. Open **Host**, **Race**. Stand still at the start and touch **I am at the start**.
@@ -220,4 +233,4 @@ Phone and PC must be on the same home network. Do not use a guest Wi-Fi. Run all
 | The PC does not find the phone by cable | Copy `app-debug.apk` to the phone and open it there in **My Files**. |
 
 When you finish: `docker compose -f tools/test-server/compose.yaml stop`, and turn **Auto Blocker** on again.
-On the slope change back: **Me**, **Voice server**, **Slope**, **Save**.
+On the slope change back: **Me**, **Voice server**, **Router**, **Save**.

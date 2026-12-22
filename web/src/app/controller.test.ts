@@ -131,3 +131,17 @@ describe('session restore', () => {
     expect(store.load()).toMatchObject({ token: '', pin: '' });
   });
 });
+
+describe('chat', () => {
+  it('forgets messages that the host has cleared while the page was away', async () => {
+    const store = new Store(false);
+    store.save({ token: hub.issue('Mina'), name: 'Mina', pin: '1234' });
+    const c = make(store);
+    await c.init();
+    await c.loadChat();
+    expect(c.getState().chat.messages.map((m) => m.text)).toEqual(['Lift is open']);
+    hub.chat = [{ id: 1000, at: 1000, from: 'Haru', text: 'New start', source: 'voice' }];
+    await c.loadChat();
+    expect(c.getState().chat.messages.map((m) => m.text)).toEqual(['New start']);
+  });
+});

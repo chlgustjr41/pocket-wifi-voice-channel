@@ -7,7 +7,7 @@ use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
 
 use wifivc::*;
-use wifivc_common::model::{AppPlayer, AppSong, ChatMessage, OtherApp, PlayerAction};
+use wifivc_common::model::{AppPlayer, AppSong, ChatKeep, ChatMessage, OtherApp, PlayerAction};
 
 const SONG_MS: u64 = 180_000;
 const TICK_MS: u64 = 10;
@@ -89,6 +89,10 @@ impl Listener for Printer {
         println!("{}: {}", message.from, message.text);
     }
 
+    fn on_chat_removed(&self, until: u64) {
+        println!("the chat up to {until} is gone");
+    }
+
     fn open_song(&self, _: String) -> i32 {
         -1
     }
@@ -149,6 +153,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             duck_percent: 25,
         },
         riders_control: true,
+        chat_keep: ChatKeep::Always,
     };
     engine.start_host(settings).await?;
     let with_app = songs == ["fake-app"];

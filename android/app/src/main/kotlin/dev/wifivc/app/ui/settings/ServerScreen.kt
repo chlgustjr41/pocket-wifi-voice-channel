@@ -51,7 +51,7 @@ internal fun ServerContent(ui: ServerUi, actions: ServerActions, onBack: () -> U
     var asking by rememberSaveable { mutableStateOf(false) }
     var shown by rememberSaveable { mutableStateOf(false) }
     Screen(stringResource(R.string.server_title), onBack) {
-        val inUse = stringResource(R.string.server_in_use)
+        val inUse = listOfNotNull(stringResource(R.string.server_in_use), ui.channel).joinToString(" · ")
         val unnamed = stringResource(R.string.server_new)
         Choices(
             ui.servers.map { Triple(it.id, it.title().ifBlank { unnamed }, inUse.takeIf { _ -> it.id == ui.activeId }) },
@@ -60,7 +60,12 @@ internal fun ServerContent(ui: ServerUi, actions: ServerActions, onBack: () -> U
         )
         GloveButton(stringResource(R.string.server_add), R.drawable.ic_plus, actions.add, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
         Card(title = stringResource(R.string.server_edit)) {
-            if (!draft.isPreset) Field(stringResource(R.string.server_name), draft.label, { v -> actions.edit { it.copy(label = v) } })
+            Field(
+                stringResource(R.string.server_name),
+                draft.label,
+                { v -> actions.edit { it.copy(label = v) } },
+                hint = if (draft.isPreset && draft.label.isBlank()) stringResource(R.string.server_name_empty, ui.servers.first { it.id == draft.id }.copy(label = "").title()) else null,
+            )
             Field(
                 stringResource(R.string.server_address),
                 draft.host,

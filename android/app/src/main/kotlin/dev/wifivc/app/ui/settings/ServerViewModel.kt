@@ -11,6 +11,7 @@ import dev.wifivc.app.core.Messages
 import dev.wifivc.app.core.Problem
 import dev.wifivc.app.network.WifiLink
 import dev.wifivc.app.room.VoiceRoom
+import dev.wifivc.app.room.myChannel
 import dev.wifivc.app.service.RoomService
 import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.Server
@@ -41,7 +42,7 @@ class ServerViewModel @Inject constructor(
     val ui: StateFlow<ServerUi?> = combine(settings.settings, draft, tried, room.state) { all, draft, tried, state ->
         draft?.let {
             val list = if (it.isNew) all.servers + Server(it.id, host = "") else all.servers
-            ServerUi(list, all.serverId, it, if (tried) it.errors() else ServerErrors(), state.link != Link.Offline)
+            ServerUi(list, all.serverId, it, if (tried) it.errors() else ServerErrors(), state.link != Link.Offline, state.myChannel())
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 

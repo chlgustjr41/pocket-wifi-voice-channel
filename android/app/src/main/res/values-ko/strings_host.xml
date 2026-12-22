@@ -89,4 +89,14 @@
     <string name="race_range">10 m에서 20 km까지</string>
     <string name="race_use">이 길이 쓰기</string>
     <string name="race_clear">길이 지우기</string>
+    <string name="host_chat">채팅 기록</string>
+    <string name="host_chat_always">계속 보관</string>
+    <string name="host_chat_day">24시간</string>
+    <string name="host_chat_day_hint">하루가 지난 메시지를 지워요.</string>
+    <string name="host_chat_session">이번 세션만</string>
+    <string name="host_chat_session_hint">호스트를 끝내면 채팅을 지워요.</string>
+    <string name="host_chat_clear">지금 채팅 지우기</string>
+    <string name="host_chat_clear_ask">모두의 채팅을 전부 지울까요? 되돌릴 수 없어요.</string>
+    <string name="host_chat_cleared">채팅을 지웠어요.</string>
+    <string name="host_chat_not_hosting">호스트일 때 채팅을 지울 수 있어요.</string>
 </resources>

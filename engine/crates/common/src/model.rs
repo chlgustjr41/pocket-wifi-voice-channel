@@ -57,6 +57,20 @@ pub struct Member {
     pub run: RunState,
 }
 
+/// How long the hub keeps the chat.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[serde(rename_all = "camelCase")]
+pub enum ChatKeep {
+    /// Until the host clears it.
+    #[default]
+    Always,
+    /// Each message goes after 24 hours.
+    Day,
+    /// Until the host stops. The next session starts empty.
+    Session,
+}
+
 /// Where somebody is between the top and the bottom, from their own words.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -532,6 +546,10 @@ pub enum ServerEvent {
     /// Not sent to guests.
     Chat {
         message: ChatMessage,
+    },
+    /// Not sent to guests. All messages up to this id are deleted.
+    ChatRemoved {
+        until: u64,
     },
     Queue {
         queue: Vec<QueueItem>,

@@ -53,6 +53,14 @@ describe('applyServerEvent', () => {
     expect(s.chat.unread).toBe(0);
   });
 
+  it('chatRemoved empties the chat up to an id', () => {
+    const chat = { ...initialState(prefs).chat, messages: [msg(1), msg(2), msg(3)], hasMore: true, unread: 3 };
+    let s = apply(base({ chat }), { type: 'chatRemoved', until: 2 });
+    expect(s.chat).toMatchObject({ messages: [msg(3)], hasMore: true, unread: 1 });
+    s = apply(s, { type: 'chatRemoved', until: 3 });
+    expect(s.chat).toMatchObject({ messages: [], hasMore: false, unread: 0 });
+  });
+
   it('queue and player replace their parts and stamp the time', () => {
     const item: QueueItem = { id: 1, track: { id: 't', title: 'A', artist: null, durationMs: 1000, uploaded: false }, addedBy: 'x', addedById: 'y' };
     const q = apply(base(), { type: 'queue', queue: [item] });
