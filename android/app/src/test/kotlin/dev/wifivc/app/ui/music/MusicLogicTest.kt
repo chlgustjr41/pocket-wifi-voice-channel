@@ -34,7 +34,7 @@ class MusicLogicTest {
         val room = connected {
             copy(
                 hub = hub(isMine = true, Role.HOST),
-                player = player(PlayerStatus.PAUSED, queueItem(1UL, "Wind"), volume = 70u, shuffle = true, repeat = Repeat.ALL, votes = 1u, needed = 3u),
+                player = player(PlayerStatus.PAUSED, queueItem(1UL, "Wind"), shuffle = true, repeat = Repeat.ALL, votes = 1u, needed = 3u),
                 queue = listOf(queueItem(2UL, "Snow", "Ari")),
             )
         }
@@ -43,7 +43,6 @@ class MusicLogicTest {
         assertTrue(ui.isMember)
         assertEquals(PlayerStatus.PAUSED, ui.status)
         assertEquals("Wind", ui.now?.title)
-        assertEquals(70, ui.volume)
         assertTrue(ui.shuffle)
         assertEquals(Repeat.ALL, ui.repeat)
         assertEquals(1, ui.votes)
@@ -75,7 +74,6 @@ class MusicLogicTest {
         val ui = musicUi(connected { copy(hub = hub()) }, AppSettings(), 0, false, false, false)
         assertEquals(PlayerStatus.IDLE, ui.status)
         assertNull(ui.now)
-        assertEquals(0, ui.volume)
     }
 
     // Counting the position

@@ -1,7 +1,10 @@
 package dev.wifivc.app.ui.host
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -10,7 +13,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -30,7 +32,7 @@ internal fun qrModules(text: String): List<List<Boolean>> {
 @Composable
 fun QrCode(text: String, description: String, modifier: Modifier = Modifier) {
     val modules = remember(text) { qrModules(text) }
-    Canvas(modifier.size(QR_SIZE).semantics { contentDescription = description }) {
+    Canvas(modifier.aspectRatio(1f).semantics { contentDescription = description }) {
         drawRect(Color.White)
         val cell = size.width / (modules.size + 2 * QUIET_MODULES)
         modules.forEachIndexed { y, row ->
@@ -40,5 +42,3 @@ fun QrCode(text: String, description: String, modifier: Modifier = Modifier) {
         }
     }
 }
-
-private val QR_SIZE = 240.dp

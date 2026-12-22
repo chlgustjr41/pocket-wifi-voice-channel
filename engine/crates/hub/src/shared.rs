@@ -450,7 +450,7 @@ impl Shared {
         }
     }
 
-    /// Looks for "go" and "goal" in what somebody has written.
+    /// Looks for "/go" and "/goal" in what somebody has written.
     fn hear(&self, name: &str, text: &str) {
         let now = Instant::now();
         let (changed, answer) = self.inner.lock().runs.hear(name, text, now);

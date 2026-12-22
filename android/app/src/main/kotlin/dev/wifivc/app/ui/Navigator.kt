@@ -12,17 +12,17 @@ import androidx.compose.runtime.setValue
 /** Every screen. [riding] screens are used with gloves and lock themselves in a pocket. A [tab] is one touch away from everywhere. */
 enum class Place(val riding: Boolean = false, val tab: Boolean = false) {
     Ride(riding = true, tab = true),
-    Menu(riding = true, tab = true),
+    Me(tab = true),
     Music(riding = true, tab = true),
     Riders(riding = true),
-    Sound(riding = true),
+    Sound,
+    Race(riding = true),
     Trouble,
     Songs,
     Chat(tab = true),
     Host(tab = true),
     Router,
     Server,
-    Settings,
     Diagnostics,
     Setup,
 }

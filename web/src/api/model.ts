@@ -19,7 +19,7 @@ export interface Member {
   run: RunState;
 }
 
-/** From the words "go" and "goal" in the chat. */
+/** From the words "/go" and "/goal" in the chat. */
 export type RunState = 'none' | 'running' | 'down';
 
 export interface Race {

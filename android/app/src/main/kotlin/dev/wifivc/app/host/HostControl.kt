@@ -15,6 +15,7 @@ import dev.wifivc.engine.HostStatus
 import dev.wifivc.engine.HubLimits
 import dev.wifivc.engine.MusicSettings
 import dev.wifivc.engine.ScanResult
+import dev.wifivc.engine.model.PlayerAction
 import java.security.SecureRandom
 import java.util.Locale
 import javax.inject.Inject
@@ -61,7 +62,11 @@ class HostControl @Inject constructor(
         val started = room.ask { startHost(engineSettings(all, address)) }
         _status.value = room.engine.hostStatus()
         _status.value?.let { _page.value = HubPage(it.url) }
-        if (started is AppResult.Done) scanMusic()
+        if (started is AppResult.Done) {
+            // The app of the host has no volume for everybody. Each rider has an own one.
+            room.ask { player(PlayerAction.Volume(GROUP_VOLUME)) }
+            scanMusic()
+        }
         return started
     }
 
@@ -87,6 +92,14 @@ class HostControl @Inject constructor(
         settings.change { it.copy(host = it.host.copy(shortAddress = on)) }
         applySettings()
     }
+
+    /** The rules go to everybody, in the language of the host. */
+    suspend fun startRace(korean: Boolean): AppResult<Unit> {
+        val length = settings.now().host.courseM
+        return result { room.engine.startRace(length.takeIf { it > 0 }?.toUInt(), korean) }
+    }
+
+    fun stopRace(): AppResult<Unit> = result { room.engine.stopRace() }
 
     suspend fun scanMusic() {
         _scan.value = ScanState.Running
@@ -126,6 +139,7 @@ class HostControl @Inject constructor(
 
     companion object {
         const val SHORT_URL = "http://slope.lan"
+        private const val GROUP_VOLUME: UByte = 80u
         private const val REFRESH_MS = 2_000L
 
         fun newPin(): String = "%04d".format(Locale.ROOT, SecureRandom().nextInt(10_000))

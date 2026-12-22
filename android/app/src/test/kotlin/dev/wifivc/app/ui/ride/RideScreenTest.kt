@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +23,10 @@ import dev.wifivc.engine.model.RunState
 import dev.wifivc.engine.model.Race
 import dev.wifivc.app.press
 import dev.wifivc.app.network.WifiProblem
+import dev.wifivc.app.network.WifiView
+import dev.wifivc.app.network.NameHidden
+import dev.wifivc.app.assertMissing
+import dev.wifivc.app.assertShows
 import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.channel
 import dev.wifivc.app.connected
@@ -70,10 +75,13 @@ class RideScreenTest {
         setMusicLevel = { did += "level:$it" },
         say = { did += "say:$it" },
         openRider = { did += "rider:$it" },
+        openWifi = { did += "wifi" },
+        startRace = { did += "race" },
+        stopRace = { did += "endRace" },
     )
 
     private fun ui(room: RoomState = connected(), chosen: AppSettings = settings, mayRecord: Boolean = true) =
-        rideUi(room, chosen, AudioView(), PhoneView(-60, 80, mayRecord), unread = 2)
+        rideUi(room, chosen, AudioView(), PhoneView(-60, mayRecord, WifiView("Slope Wi-Fi")), unread = 2)
 
     private val busyRoom: RoomState
         get() = connected {
@@ -94,10 +102,13 @@ class RideScreenTest {
         go: (Place) -> Unit = {},
     ) = rule.showApp(palette, language, fontScale = fontScale) { RideContent(ui, locked, onLock, go, fake.actions, actions) }
 
-    /** A word can be on the screen twice, for example in the status and in the zone. */
-    private fun shows(text: String) {
-        assertTrue("'$text' is not shown", rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty())
+    private fun openControls() {
+        rule.press(english(R.string.ride_controls))
+        rule.waitForIdle()
     }
+
+    /** A word can be on the screen twice, for example in the status and in the zone. */
+    private fun shows(text: String) = rule.assertShows(text)
 
     private fun english(id: Int, vararg args: Any) = words(Language.English, id, *args)
 
@@ -109,6 +120,15 @@ class RideScreenTest {
         val count = rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().size
         assertTrue("There should be several buttons", count >= 6)
         repeat(count) { index ->
+            rule.onAllNodes(hasClickAction())[index].assertWidthIsAtLeast(72.dp).assertHeightIsAtLeast(72.dp)
+        }
+    }
+
+    @Test
+    fun everyControlIsAtLeast72dpWide_andHigh() {
+        show(ui(busyRoom))
+        openControls()
+        repeat(rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().size) { index ->
             rule.onAllNodes(hasClickAction())[index].assertWidthIsAtLeast(72.dp).assertHeightIsAtLeast(72.dp)
         }
     }
@@ -135,8 +155,10 @@ class RideScreenTest {
     // Everything within one touch
 
     @Test
-    fun theMusicAndMyOwnVolumeAreOnTheHomeScreen() {
+    fun theMusicAndMyOwnVolumeAreInTheSecondView() {
         show(ui(busyRoom))
+        rule.assertMissing("Wind")
+        openControls()
         listOf(R.string.action_pause, R.string.action_next, R.string.ride_music_less, R.string.ride_music_more).forEach { rule.press(english(it)) }
         assertEquals(listOf("Pause", "Next", "level:4", "level:6"), did)
     }
@@ -151,6 +173,7 @@ class RideScreenTest {
     @Test
     fun microphoneAndSoundHaveTheirOwnButtons() {
         show(ui(busyRoom))
+        openControls()
         rule.press(english(R.string.ride_mic), exact = true)
         rule.press(english(R.string.ride_sound), exact = true)
         assertEquals(listOf("mute:true", "silence:true"), did)
@@ -170,26 +193,65 @@ class RideScreenTest {
         state.value = running(RunState.RUNNING, racing = true)
         rule.waitForIdle()
         rule.press(english(R.string.run_goal))
-        assertEquals(listOf("say:go", "say:goal"), did)
+        assertEquals(listOf("say:/go", "say:/goal"), did)
     }
 
     @Test
-    fun withoutARaceTheButtonTellsThatTheRiderIsDown() {
+    fun withoutARaceThereIsNoGo_andTheControlsTellThatTheRiderIsDown() {
         val state = mutableStateOf(running(RunState.NONE, racing = false))
         rule.showApp { RideContent(state.value, false, {}, {}, fake.actions, actions) }
+        rule.assertMissing(english(R.string.run_goal))
+        openControls()
+        rule.assertMissing(english(R.string.race_start))
         rule.press(english(R.string.run_down))
         state.value = running(RunState.DOWN, racing = false)
         rule.waitForIdle()
         shows(english(R.string.run_is_down))
-        assertEquals(listOf("say:goal"), did)
+        assertEquals(listOf("say:/goal"), did)
+    }
+
+    @Test
+    fun aSwipeOpensTheControlsToo() {
+        show(ui(busyRoom))
+        rule.onNodeWithText("Mina").performTouchInput { swipeLeft(startX = right, endX = left - 600) }
+        rule.waitForIdle()
+        shows("Wind")
+    }
+
+    @Test
+    fun theHostStartsARaceHereAndHasNoMusicVolume() {
+        val room = busyRoom.copy(hub = hub(isMine = true, Role.HOST))
+        val state = mutableStateOf(ui(room))
+        rule.showApp { RideContent(state.value, false, {}, { did += it.name }, fake.actions, actions) }
+        openControls()
+        rule.assertMissing(english(R.string.music_my_volume))
+        rule.press(english(R.string.race_measure))
+        rule.press(english(R.string.race_start))
+        state.value = ui(room.copy(race = Race(800u, emptyList())))
+        rule.waitForIdle()
+        rule.press(english(R.string.race_stop))
+        assertEquals(listOf("Race", "race"), did)
+        // Only after the question.
+        rule.press(english(R.string.race_stop))
+        assertEquals("endRace", did.last())
+    }
+
+    @Test
+    fun theStatusHelpsWithTheWifi() {
+        val room = connected()
+        show(rideUi(room, settings, AudioView(), PhoneView(wifi = WifiView(hidden = NameHidden.NotAllowed)), unread = 0))
+        rule.press(english(R.string.wifi_unnamed))
+        assertEquals(listOf("wifi"), did)
     }
 
     @Test
     fun onAnotherWifiTheZoneOpensTheWifiList() {
         val room = EMPTY_ROOM.copy(link = Link.Waiting)
-        show(rideUi(room, settings, AudioView(), PhoneView(wifi = WifiProblem.OtherWifi), unread = 0))
+        show(rideUi(room, settings, AudioView(), PhoneView(wifi = WifiView("Cafe", "Slope Wi-Fi", WifiProblem.OtherWifi)), unread = 0))
         rule.press(english(R.string.zone_other_wifi))
         assertEquals(listOf("openWifi"), fake.calls)
+        shows(english(R.string.wifi_wrong_name, "Cafe"))
+        shows(english(R.string.zone_wifi_hint_name, "Slope Wi-Fi"))
     }
 
     @Test
@@ -278,7 +340,7 @@ class RideScreenTest {
         check(ui(connected { copy(talking = true) }), R.string.zone_talking)
         check(ui(connected(), settings.copy(talk = TalkChoice(mode = TalkMode.TAP))), R.string.zone_tap)
         check(ui(connected(), settings.copy(talk = TalkChoice(mode = TalkMode.VOICE))), R.string.zone_voice, R.string.zone_voice_hint)
-        check(ui(connected { copy(channels = listOf(channel(1u, "Slope"))) }), R.string.ride_mic, R.string.lock, R.string.no_dj)
+        check(ui(connected { copy(channels = listOf(channel(1u, "Slope"))) }), R.string.lock, R.string.ride_controls)
     }
 
     @Test
@@ -303,6 +365,9 @@ class RideScreenTest {
         show(ui(busyRoom), palette = palette, language = language)
         rule.onNodeWithText(words(language, R.string.zone_hold)).assertIsDisplayed()
         shows("Mina")
+        shows("Slope Wi-Fi")
+        rule.press(words(language, R.string.ride_controls))
+        rule.waitForIdle()
         shows("Wind")
         shows(words(language, R.string.run_down))
     }

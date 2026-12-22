@@ -64,9 +64,9 @@ pub struct Member {
 pub enum RunState {
     #[default]
     None,
-    /// Has written "go".
+    /// Has written "/go".
     Running,
-    /// Has written "goal".
+    /// Has written "/goal".
     Down,
 }
 

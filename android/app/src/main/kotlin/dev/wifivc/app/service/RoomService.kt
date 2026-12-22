@@ -35,6 +35,7 @@ import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.SettingsStore
 import dev.wifivc.app.settings.levelToGain
+import dev.wifivc.engine.Link
 import dev.wifivc.engine.Notice
 import dev.wifivc.engine.ServerProfile
 import dev.wifivc.engine.SignalLimits
@@ -151,7 +152,8 @@ class RoomService : LifecycleService() {
         lifecycleScope.launch { room.notices.collect(::onNotice) }
         lifecycleScope.launch {
             val dj = room.state.map { state -> state.members.firstOrNull { it.kind == MemberKind.DJ }?.name }
-            combine(settings.settings, dj.distinctUntilChanged(), ::Pair).collect { (all, name) -> setVolumes(all, name) }
+            val hosting = room.state.map { it.hub?.isMine == true }.distinctUntilChanged()
+            combine(settings.settings, dj.distinctUntilChanged(), hosting, ::Triple).collect { (all, name, isMine) -> setVolumes(all, name, isMine) }
         }
         lifecycleScope.launch {
             // Also when the same address comes back after a break.
@@ -181,6 +183,7 @@ class RoomService : LifecycleService() {
                     old.player?.item?.id == new.player?.item?.id
             }.collect { notification.show(it, texts) }
         }
+        lifecycleScope.launch { rememberWifi() }
         lifecycleScope.launch {
             while (true) {
                 room.engine.report(wifi.batteryPercent()?.toUByte(), wifi.signal())
@@ -188,6 +191,18 @@ class RoomService : LifecycleService() {
             }
         }
         host.watch(lifecycleScope)
+    }
+
+    /** Later the app can say which Wi-Fi is the right one. A lost connection shows late, so the name must stay for a while. */
+    private suspend fun rememberWifi() {
+        var last: String? = null
+        while (true) {
+            val name = wifi.name().takeIf { room.state.value.link == Link.Connected }
+            val server = settings.now().server
+            if (name != null && name == last && name != server.wifi) settings.changeServer(server.id) { it.copy(wifi = name) }
+            last = name
+            delay(WIFI_NAME_EVERY_MS)
+        }
     }
 
     private suspend fun setMicrophone(path: SoundPath?) {
@@ -206,12 +221,13 @@ class RoomService : LifecycleService() {
         room.engine.setSignalLimits(SignalLimits(all.alerts.weakDbm, all.alerts.edgeDbm, SIGNAL_MARGIN_DB))
     }
 
-    private fun setVolumes(all: AppSettings, dj: String?) {
+    /** The host has no volume for the music in this app, so nothing old may make it silent. */
+    private fun setVolumes(all: AppSettings, dj: String?, hosting: Boolean) {
         // Somebody who is back to normal is no longer in the list.
         (changedRiders - all.riderLevels.keys).forEach { room.engine.setVolume(it, levelToGain(AppSettings.NORMAL_LEVEL)) }
         changedRiders = all.riderLevels.keys
         all.riderLevels.forEach { (name, level) -> room.engine.setVolume(name, levelToGain(level)) }
-        if (dj != null) room.engine.setVolume(dj, if (all.musicOn) levelToGain(all.musicLevel) else 0f)
+        if (dj != null) room.engine.setVolume(dj, if (hosting) levelToGain(AppSettings.NORMAL_LEVEL) else if (all.musicOn) levelToGain(all.musicLevel) else 0f)
     }
 
     private suspend fun onNotice(notice: Notice) {
@@ -302,6 +318,7 @@ class RoomService : LifecycleService() {
         private const val CONSENT = "consent"
         private const val FIND_WIFI_MS = 1_000L
         private const val REPORT_EVERY_MS = 2_000L
+        private const val WIFI_NAME_EVERY_MS = 15_000L
         private const val SIGNAL_MARGIN_DB = 4
 
         fun intent(context: Context, action: String): Intent = Intent(context, RoomService::class.java).setAction(action)

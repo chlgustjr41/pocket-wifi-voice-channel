@@ -30,7 +30,7 @@ internal class BottomBarTest(language: Language) : InBothLanguages(language) {
     @Test
     fun `every main place is one touch away`() {
         rule.showApp(language = language) { BottomBar(navigator.tab, isHost = true, unread = 3, navigator::switchTo) }
-        val tabs = mapOf(R.string.chat_title to Place.Chat, R.string.music_title to Place.Music, R.string.tab_me to Place.Menu, R.string.tab_host to Place.Host, R.string.tab_ride to Place.Ride)
+        val tabs = mapOf(R.string.chat_title to Place.Chat, R.string.music_title to Place.Music, R.string.tab_me to Place.Me, R.string.tab_host to Place.Host, R.string.tab_ride to Place.Ride)
         for ((word, place) in tabs) {
             rule.press(text(word), exact = true)
             assertEquals(place, navigator.place)

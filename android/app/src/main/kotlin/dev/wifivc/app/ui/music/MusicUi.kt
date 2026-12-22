@@ -1,6 +1,7 @@
 package dev.wifivc.app.ui.music
 
 import dev.wifivc.app.settings.AppSettings
+import dev.wifivc.engine.Link
 import dev.wifivc.engine.RoomState
 import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.OtherApp
@@ -9,9 +10,9 @@ import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.QueueItem
 import dev.wifivc.engine.model.Repeat
 import dev.wifivc.engine.model.Role
+import kotlinx.coroutines.flow.map
 
 internal const val SEEK_MS = 15_000L
-internal const val VOLUME_STEP = 10
 
 data class NowPlaying(val title: String, val artist: String?, val addedBy: String, val durationMs: Long)
 
@@ -26,8 +27,6 @@ data class MusicUi(
     val status: PlayerStatus,
     val now: NowPlaying?,
     val positionMs: Long,
-    /** 0 to 100, for everybody. */
-    val volume: Int,
     val shuffle: Boolean,
     val repeat: Repeat,
     val votes: Int,
@@ -44,6 +43,8 @@ data class MusicUi(
     val canCapture: Boolean,
     /** Only for the host: Android tells us what the other app plays. */
     val appAllowed: Boolean,
+    /** In the voice channel. Without it nobody can become the DJ. */
+    val connected: Boolean = true,
 ) {
     /** A member knows the group PIN. */
     val isMember: Boolean get() = role == Role.MEMBER || role == Role.HOST
@@ -59,7 +60,6 @@ internal fun musicUi(room: RoomState, settings: AppSettings, positionMs: Long, v
         status = player?.status ?: PlayerStatus.IDLE,
         now = player?.item?.toNow(),
         positionMs = positionMs,
-        volume = player?.volume?.toInt() ?: 0,
         shuffle = player?.shuffle == true,
         repeat = player?.repeat ?: Repeat.OFF,
         votes = player?.skipVotes?.toInt() ?: 0,
@@ -72,6 +72,7 @@ internal fun musicUi(room: RoomState, settings: AppSettings, positionMs: Long, v
         app = room.app,
         canCapture = canCapture,
         appAllowed = appAllowed,
+        connected = room.link == Link.Connected,
     )
 }
 

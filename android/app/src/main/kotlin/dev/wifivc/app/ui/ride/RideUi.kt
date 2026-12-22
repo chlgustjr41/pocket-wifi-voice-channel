@@ -1,8 +1,10 @@
 package dev.wifivc.app.ui.ride
 
+import androidx.compose.ui.semantics.role
 import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.audio.hasButtons
 import dev.wifivc.app.network.WifiProblem
+import dev.wifivc.app.network.WifiView
 import dev.wifivc.app.room.canChat
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.AudioMode
@@ -14,7 +16,9 @@ import dev.wifivc.engine.SignalLevel
 import dev.wifivc.engine.TalkMode
 import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.MemberKind
+import dev.wifivc.engine.model.Player
 import dev.wifivc.engine.model.PlayerStatus
+import dev.wifivc.engine.model.Race
 import dev.wifivc.engine.model.RunState
 
 /** The one word at the top. The first that fits, from bad to good. */
@@ -27,7 +31,7 @@ sealed interface Zone {
     data object Joining : Zone
 
     /** Nothing helps before the phone is on the Wi-Fi of the group. */
-    data class WrongWifi(val problem: WifiProblem) : Zone
+    data class WrongWifi(val problem: WifiProblem, val group: String?) : Zone
     data class Trouble(val problem: LinkProblem) : Zone
 
     /** Android does not let us use the microphone yet. */
@@ -36,7 +40,7 @@ sealed interface Zone {
     data class Talk(val mode: TalkMode, val onAir: Boolean) : Zone
 }
 
-/** The music on the home screen: what plays, the buttons for everybody, and the volume for these ears. */
+/** The music on the Ride screen: what plays, the buttons for everybody, and the volume for these ears. */
 sealed interface MusicBar {
     data object NoDj : MusicBar
 
@@ -45,20 +49,19 @@ sealed interface MusicBar {
         val title: String?,
         val buttons: MusicButtons,
         val playing: Boolean,
-        val on: Boolean,
-        val level: Int,
+        /** Null for the host, who plays the music and has the volume in the music app. */
+        val volume: Volume?,
     ) : MusicBar
+
+    data class Volume(val on: Boolean, val level: Int)
 }
 
 enum class MusicButtons {
     /** Play, pause and next, for everybody. */
     Player,
 
-    /** The queue is empty, and this is the host. */
-    Choose,
-
-    /** This rider may not control the music, or nobody can. Then there is an on and off for these ears. */
-    Mine,
+    /** Nothing plays, or this rider may not control the music, or nobody can. */
+    None,
 }
 
 /** My own way down. [since] is the time of the start on the clock of this phone. */
@@ -66,9 +69,10 @@ data class RunUi(val racing: Boolean, val state: RunState, val since: Long? = nu
 
 data class RideUi(
     val status: RideStatus,
-    val hostName: String?,
+    /** The voice channel that this rider is in. */
+    val channel: String?,
+    val wifi: WifiView,
     val signalDbm: Int?,
-    val battery: Int?,
     val audioMode: AudioMode,
     val audio: AudioView,
     val riders: List<Member>,
@@ -79,18 +83,24 @@ data class RideUi(
     val deafened: Boolean,
     /** Null while the chat, which carries the words, is not there. */
     val run: RunUi?,
+    val race: Race?,
+    val iAmHost: Boolean,
+    /** The length of the race course. 0 when it is not known. */
+    val courseM: Int,
 ) {
     val isConnected: Boolean get() = status >= RideStatus.SignalEdge
+    val rightWifi: Boolean get() = wifi.problem == null && (isConnected || wifi.name != null && wifi.name == wifi.group)
 }
 
 /** Values of the phone that do not come from the voice channel. */
-data class PhoneView(val signalDbm: Int? = null, val battery: Int? = null, val mayRecord: Boolean = true, val wifi: WifiProblem? = null)
+data class PhoneView(val signalDbm: Int? = null, val mayRecord: Boolean = true, val wifi: WifiView = WifiView())
 
 internal fun rideUi(room: RoomState, settings: AppSettings, audio: AudioView, phone: PhoneView, unread: Int) = RideUi(
     status = status(room),
-    hostName = room.hub?.hostName,
+    channel = room.channels.firstOrNull { it.id == room.channelId }?.name,
+    // Where the voice works, the Wi-Fi is right.
+    wifi = if (room.link == Link.Connected) phone.wifi.copy(problem = null) else phone.wifi,
     signalDbm = phone.signalDbm,
-    battery = phone.battery,
     audioMode = settings.audioMode,
     audio = audio,
     riders = room.members.filter { it.kind != MemberKind.DJ && it.id != room.myId && it.channelId != null && it.channelId == room.channelId },
@@ -100,6 +110,9 @@ internal fun rideUi(room: RoomState, settings: AppSettings, audio: AudioView, ph
     muted = room.muted,
     deafened = room.deafened,
     run = run(room),
+    race = room.race,
+    iAmHost = room.hub?.isMine == true,
+    courseM = settings.host.courseM,
 )
 
 private fun status(room: RoomState): RideStatus = when (room.link) {
@@ -118,14 +131,16 @@ private fun status(room: RoomState): RideStatus = when (room.link) {
 
 private fun zone(room: RoomState, settings: AppSettings, phone: PhoneView): Zone = when (val link = room.link) {
     Link.Offline -> Zone.Join(settings.server)
-    Link.Connecting, Link.Waiting -> phone.wifi?.let(Zone::WrongWifi) ?: Zone.Joining
-    is Link.Failed -> phone.wifi?.takeIf { link.problem == LinkProblem.NoAnswer }?.let(Zone::WrongWifi) ?: Zone.Trouble(link.problem)
+    Link.Connecting, Link.Waiting -> phone.wifi.zone() ?: Zone.Joining
+    is Link.Failed -> phone.wifi.zone()?.takeIf { link.problem == LinkProblem.NoAnswer } ?: Zone.Trouble(link.problem)
     Link.Connected -> when {
         !phone.mayRecord -> Zone.AllowMic
         room.muted || room.deafened -> Zone.Muted(room.deafened)
         else -> Zone.Talk(settings.talk.mode, room.talking)
     }
 }
+
+private fun WifiView.zone() = problem?.let { Zone.WrongWifi(it, group) }
 
 private fun run(room: RoomState): RunUi? {
     if (!room.hub?.role.canChat || room.link != Link.Connected) return null
@@ -138,11 +153,7 @@ private fun music(room: RoomState, settings: AppSettings): MusicBar {
     if (hub?.isMine != true && room.members.none { it.kind == MemberKind.DJ }) return MusicBar.NoDj
     val title = room.player?.item?.track?.title
     val mayControl = hub != null && (hub.isMine || hub.ridersControl && hub.role.canChat) && room.app.hasButtons
-    val buttons = when {
-        !mayControl -> MusicButtons.Mine
-        title != null -> MusicButtons.Player
-        hub.isMine && room.app == null -> MusicButtons.Choose
-        else -> MusicButtons.Mine
-    }
-    return MusicBar.Music(title, buttons, room.player?.status == PlayerStatus.PLAYING, settings.musicOn, settings.musicLevel)
+    val buttons = if (mayControl && title != null) MusicButtons.Player else MusicButtons.None
+    val volume = if (hub?.isMine == true) null else MusicBar.Volume(settings.musicOn, settings.musicLevel)
+    return MusicBar.Music(title, buttons, room.player?.status == PlayerStatus.PLAYING, volume)
 }

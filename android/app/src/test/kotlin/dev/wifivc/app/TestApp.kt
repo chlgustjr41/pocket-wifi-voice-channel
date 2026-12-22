@@ -76,9 +76,9 @@ internal abstract class InBothLanguages(protected val language: Language) {
     }
 }
 
-/** A word may be shown more than once, for example in a title and in a button. */
+/** A word may be shown more than once. Buttons with only an icon have it as their spoken name. */
 internal fun androidx.compose.ui.test.junit4.ComposeTestRule.hasText(text: String): Boolean =
-    onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    onAllNodes(androidx.compose.ui.test.hasText(text, substring = true) or androidx.compose.ui.test.hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
 internal fun androidx.compose.ui.test.junit4.ComposeTestRule.assertShows(text: String) =
     org.junit.Assert.assertTrue("'$text' is not shown", hasText(text))

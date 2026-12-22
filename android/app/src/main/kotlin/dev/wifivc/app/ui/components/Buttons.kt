@@ -66,7 +66,7 @@ fun GloveButton(
     CompositionLocalProvider(LocalContentColor provides paint.text) {
         Row(
             modifier
-                .alpha(if (enabled) 1f else DISABLED)
+                .shade(enabled)
                 .painted(paint)
                 .gloveClick(enabled, cue = cue, onClick = onClick)
                 .heightIn(min = height)
@@ -105,7 +105,7 @@ fun IconButton(
     CompositionLocalProvider(LocalContentColor provides paint.text) {
         Column(
             modifier
-                .alpha(if (enabled) 1f else DISABLED)
+                .shade(enabled)
                 .painted(paint)
                 .gloveClick(enabled, onClick = onClick)
                 .defaultMinSize(Sizes.touch, Sizes.touch)
@@ -164,6 +164,9 @@ fun Stepper(
         }
     }
 }
+
+/** Paler while it cannot be used. */
+internal fun Modifier.shade(enabled: Boolean) = alpha(if (enabled) 1f else DISABLED)
 
 private const val DISABLED = 0.45f
 private const val MAX_BADGE = 99

@@ -1,4 +1,4 @@
-//! Who is down, and the race. Riders write "go" at the start and "goal" at the
+//! Who is down, and the race. Riders write "/go" at the start and "/goal" at the
 //! bottom, in any chat, so an iPhone with a plain Mumble app can take part too.
 
 use std::collections::HashMap;
@@ -8,7 +8,7 @@ use wifivc_common::model::{Race, RaceResult, RunState};
 
 /// A rider who is down goes up again some time, often without a word.
 const DOWN_FOR: Duration = Duration::from_secs(15 * 60);
-/// Nobody races that long. Such a rider has forgotten to write "goal".
+/// Nobody races that long. Such a rider has forgotten to write "/goal".
 const LONGEST_RUN: Duration = Duration::from_secs(60 * 60);
 pub const COURSE_M: std::ops::RangeInclusive<u32> = 10..=20_000;
 
@@ -18,12 +18,12 @@ enum Word {
     Goal,
 }
 
-/// Only a message that is nothing but the word counts. "Let's go" is just chat.
+/// The slash makes it a command. A plain "go" or "goal" is just chat.
 fn word(text: &str) -> Option<Word> {
     let bare = text.trim().trim_end_matches(['!', '.', '~']).trim_end();
     match bare.to_lowercase().as_str() {
-        "go" | "출발" => Some(Word::Go),
-        "goal" | "도착" => Some(Word::Goal),
+        "/go" | "/출발" => Some(Word::Go),
+        "/goal" | "/도착" => Some(Word::Goal),
         _ => None,
     }
 }
@@ -66,11 +66,11 @@ impl Runs {
         let length = course_m.map_or_else(String::new, |m| format!(" ({m} m)"));
         if korean {
             format!(
-                "레이스를 시작합니다{length}. 출발할 때 \"go\", 도착하면 \"goal\"이라고 채팅에 쓰세요. 기록과 순위를 여기에 알려 드립니다. 멈춘 상태에서만 쓰세요."
+                "레이스를 시작합니다{length}. 출발할 때 /go, 도착하면 /goal이라고 채팅에 쓰세요. 기록과 순위를 여기에 알려 드립니다. 멈춘 상태에서만 쓰세요."
             )
         } else {
             format!(
-                "The race is on{length}. Write \"go\" in the chat when you start and \"goal\" when you are down. Your time and place appear here. Only write while you stand still."
+                "The race is on{length}. Write /go in the chat when you start and /goal when you are down. Your time and place appear here. Only write while you stand still."
             )
         }
     }
@@ -109,9 +109,9 @@ impl Runs {
                 Some(contest.finish(name, now.duration_since(start)))
             }
             (Some(contest), Word::Goal, None) => Some(if contest.korean {
-                format!("{name}: 먼저 출발할 때 \"go\"를 쓰세요.")
+                format!("{name}: 먼저 출발할 때 /go를 쓰세요.")
             } else {
-                format!("{name}: write \"go\" at the start first.")
+                format!("{name}: write /go at the start first.")
             }),
             _ => None,
         };
@@ -217,12 +217,21 @@ mod tests {
     }
 
     #[test]
-    fn only_the_bare_word_counts() {
-        assert_eq!(word(" Go! "), Some(Word::Go));
-        assert_eq!(word("GOAL"), Some(Word::Goal));
-        assert_eq!(word("출발"), Some(Word::Go));
-        assert_eq!(word("도착!!"), Some(Word::Goal));
-        for text in ["let's go", "goals", "go home", "", "!"] {
+    fn only_a_command_counts() {
+        assert_eq!(word(" /Go! "), Some(Word::Go));
+        assert_eq!(word("/GOAL"), Some(Word::Goal));
+        assert_eq!(word("/출발"), Some(Word::Go));
+        assert_eq!(word("/도착!!"), Some(Word::Goal));
+        for text in [
+            "go",
+            "goal",
+            "출발",
+            "let's /go",
+            "/goals",
+            "/go home",
+            "",
+            "/",
+        ] {
             assert_eq!(word(text), None, "{text}");
         }
     }
@@ -231,18 +240,18 @@ mod tests {
     fn a_race_ranks_the_best_runs() {
         let (mut runs, t) = (Runs::default(), Instant::now());
         assert!(runs.start(Some(1000), false).contains("(1000 m)"));
-        assert_eq!(runs.hear("Mina", "go", t), (true, None));
-        assert_eq!(runs.hear("Joon", "go", t + s(5)), (true, None));
+        assert_eq!(runs.hear("Mina", "/go", t), (true, None));
+        assert_eq!(runs.hear("Joon", "/go", t + s(5)), (true, None));
         assert_eq!(runs.of("mina"), RunState::Running);
-        let (_, text) = runs.hear("Mina", "goal", t + Duration::from_millis(100_450));
+        let (_, text) = runs.hear("Mina", "/goal", t + Duration::from_millis(100_450));
         assert_eq!(text.unwrap(), "Mina 1:40.4, 36 km/h. Place 1 of 1.");
-        let (_, text) = runs.hear("Joon", "goal", t + s(85));
+        let (_, text) = runs.hear("Joon", "/goal", t + s(85));
         assert_eq!(text.unwrap(), "Joon 1:20.0, 45 km/h. Place 1 of 2.");
         assert_eq!(runs.of("Joon"), RunState::Down);
 
         // A slower second run keeps the best time.
-        runs.hear("Mina", "go", t + s(200));
-        let (_, text) = runs.hear("MINA", "goal", t + s(320));
+        runs.hear("Mina", "/go", t + s(200));
+        let (_, text) = runs.hear("MINA", "/goal", t + s(320));
         assert_eq!(
             text.unwrap(),
             "MINA 2:00.0, 30 km/h. Place 2 of 2. Own best 1:40.4. First: Joon 1:20.0."
@@ -261,20 +270,20 @@ mod tests {
     fn a_goal_without_a_go_gets_one_hint() {
         let (mut runs, t) = (Runs::default(), Instant::now());
         runs.start(None, false);
-        assert!(runs.hear("Mina", "goal", t).1.unwrap().contains("\"go\""));
-        assert_eq!(runs.hear("Mina", "goal", t), (true, None));
+        assert!(runs.hear("Mina", "/goal", t).1.unwrap().contains("/go"));
+        assert_eq!(runs.hear("Mina", "/goal", t), (true, None));
         assert!(runs.race().unwrap().ranking.is_empty());
-        // A second "go" is a new start.
-        runs.hear("Mina", "go", t);
-        runs.hear("Mina", "go", t + s(10));
-        let (_, text) = runs.hear("Mina", "goal", t + s(40));
+        // A second "/go" is a new start.
+        runs.hear("Mina", "/go", t);
+        runs.hear("Mina", "/go", t + s(10));
+        let (_, text) = runs.hear("Mina", "/goal", t + s(40));
         assert_eq!(text.unwrap(), "Mina 0:30.0. Place 1 of 1.");
     }
 
     #[test]
     fn without_a_race_people_can_still_be_down() {
         let (mut runs, t) = (Runs::default(), Instant::now());
-        assert_eq!(runs.hear("Mina", "goal", t), (true, None));
+        assert_eq!(runs.hear("Mina", "/goal", t), (true, None));
         assert_eq!(runs.of("Mina"), RunState::Down);
         runs.forget_old(t + s(60));
         assert_eq!(runs.of("Mina"), RunState::Down);

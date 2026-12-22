@@ -54,11 +54,11 @@ internal fun TroubleContent(ui: TroubleUi, onRetry: () -> Unit, onTrust: (String
             LinkProblem.NameInUse -> {
                 Text(stringResource(R.string.trouble_name_in_use, ui.riderName))
                 MainButton(stringResource(R.string.try_again), R.drawable.ic_reload, onRetry)
-                GloveButton(stringResource(R.string.trouble_change_name), R.drawable.ic_settings, { go(Place.Settings) })
+                GloveButton(stringResource(R.string.trouble_change_name), R.drawable.ic_settings, { go(Place.Me) })
             }
             LinkProblem.NameRefused -> {
                 Text(stringResource(R.string.trouble_name_refused, ui.riderName))
-                MainButton(stringResource(R.string.trouble_change_name), R.drawable.ic_settings, { go(Place.Settings) })
+                MainButton(stringResource(R.string.trouble_change_name), R.drawable.ic_settings, { go(Place.Me) })
             }
             is LinkProblem.CertificateChanged -> {
                 Text(stringResource(R.string.trouble_certificate))

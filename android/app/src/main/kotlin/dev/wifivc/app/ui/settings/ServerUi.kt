@@ -49,6 +49,6 @@ internal fun ServerDraft.errors(): ServerErrors =
 
 /** The certificate stays with a new address. So the app asks before it sends the saved password to another server. */
 internal fun ServerDraft.toServer(saved: Server?) =
-    Server(id, label.trim().takeUnless { isPreset }.orEmpty(), host.trim(), port.toInt(), saved?.fingerprint.takeUnless { forgetCertificate })
+    Server(id, label.trim().takeUnless { isPreset }.orEmpty(), host.trim(), port.toInt(), saved?.fingerprint.takeUnless { forgetCertificate }, saved?.wifi.takeIf { saved?.host == host.trim() })
 
 private const val MAX_PORT = 65_535

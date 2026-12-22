@@ -910,9 +910,9 @@ async fn a_race_listens_to_every_chat() {
         let members = hub.state(hub.host()).members;
         members.into_iter().find(|m| m.name == name).unwrap().run
     };
-    hub.chat_from_voice("Joon", "Go!");
+    hub.chat_from_voice("Joon", "/Go!");
     assert_eq!(run("Joon"), RunState::Running);
-    for word in ["go", "goal"] {
+    for word in ["/go", "/goal"] {
         let body = json!({ "text": word });
         let (status, _) = s
             .call(Method::POST, "/api/chat", Some(&mina), Some(body))
@@ -920,7 +920,7 @@ async fn a_race_listens_to_every_chat() {
         assert_eq!(status, StatusCode::NO_CONTENT);
         hub.send_chat(&hub.host(), word).unwrap();
     }
-    hub.chat_from_voice("Joon", "goal");
+    hub.chat_from_voice("Joon", "/goal");
     assert_eq!(run("Joon"), RunState::Down);
     assert_eq!(run("Mina"), RunState::Down);
     assert_eq!(run("Jacob"), RunState::Down);

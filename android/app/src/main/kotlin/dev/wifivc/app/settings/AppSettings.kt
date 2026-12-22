@@ -52,6 +52,8 @@ data class Server(
     val port: Int = DEFAULT_PORT,
     /** The certificate that this phone has seen first. */
     val fingerprint: String? = null,
+    /** The name of the Wi-Fi where this server has answered the last time. */
+    val wifi: String? = null,
 ) {
     companion object {
         const val SLOPE = "slope"

@@ -1,6 +1,7 @@
 package dev.wifivc.app.ui.ride
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import dev.wifivc.app.ui.theme.Paint
 import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.LinkProblem
 import dev.wifivc.engine.TalkMode
+import kotlinx.coroutines.withTimeout
 
 class ZoneActions(
     val join: () -> Unit,
@@ -106,7 +108,7 @@ private fun Zone.face(): Face {
             palette.warn,
             R.drawable.ic_signal_off,
             stringResource(if (problem == WifiProblem.NoWifi) R.string.zone_no_wifi else R.string.zone_other_wifi),
-            stringResource(R.string.zone_wifi_hint),
+            if (group == null) stringResource(R.string.zone_wifi_hint) else stringResource(R.string.zone_wifi_hint_name, group),
         )
         is Zone.Trouble -> Face(palette.danger, R.drawable.ic_alert, problem.title(), stringResource(if (problem == LinkProblem.NoAnswer) R.string.zone_retry_hint else R.string.zone_trouble_hint))
         Zone.AllowMic -> Face(palette.warn, R.drawable.ic_mic, stringResource(R.string.zone_allow_mic), stringResource(R.string.reason_microphone))

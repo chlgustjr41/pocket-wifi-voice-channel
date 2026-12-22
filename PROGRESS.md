@@ -11,7 +11,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 | Hub server (Rust) | done, tested |
 | Web page (TypeScript) | done, tested in Chromium. Edge and Firefox show it. Safari is open |
 | Router scripts and router control (Rust, shell) | done, tested on a stand-in. Jacob set up the real router with the app on 2026-12-21; its voice server and `slope.lan` answer |
-| Android app (Kotlin) | done, tested on the emulator and on the S24 Ultra with the router Wi-Fi. The new home, the race and the new reconnect (2026-12-22) have only automated tests, see M-14 to M-16 |
+| Android app (Kotlin) | done, tested on the emulator and on the S24 Ultra with the router Wi-Fi. The new screens, the race, the slope measurement and the new reconnect (2026-12-22) have only automated tests, see M-14 to M-19 |
 | Guides | done, the Korean needs a check by Jacob |
 | Release build | builds and runs; the signature needs Jacob's keystore |
 | Tests with the real phone, iPhones, earwear and router | S24 Ultra and router partly done (see "Tests for Jacob"). iPhones and earwear open |
@@ -24,8 +24,12 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-19: The landing page shows how to install and connect first. The voice password shows only after the PIN.
 - 2026-12-19: The music app of the host phone is a second music source next to the folders (Jacob's request). Riders with the PIN may control the music, for both sources. The spec gives this only to the host. The host can turn it off, and the volume for everybody stays with the host. New player actions in the hub: `jump`, `shuffle`, `repeat`. New event: `app`.
 - 2026-12-22: New home of the app (Jacob's choice): the bottom bar of design A with the colors of design C. Ride, Chat, Music, Me, and Host in its own color. Music buttons, the own music volume, mic, sound and the volume of each rider are on the Ride screen. To make room, two numbers of section 9.1 of the spec changed for this screen: the talk zone is 36% (at least 240 dp) and not 45% (280 dp), and the space between buttons is 10 dp and not 16 dp. Every button is still 72 dp or more. M-4 has to show if gloves can live with it.
-- 2026-12-22: Arrival and race work with words in the chat: `go` and `goal`, also `출발` and `도착`. So iPhone riders in Mumble can take part. The hub measures the time. The speed is length divided by time, because GPS needs the location permission and Mumble cannot send it. The flag "down" stays 15 minutes, a run without a goal is forgotten after 60 minutes, and the best run of each rider counts.
-- 2026-12-22: After a lost connection the app tries for 5 minutes, then it rests. It goes on when the Wi-Fi comes back or when the rider touches the button. It compares the address of the phone with the address of the voice server to tell "other Wi-Fi". It does not read the name of the Wi-Fi, because Android gives it only with the location permission. With a server name in place of an address it cannot tell.
+- 2026-12-22: Arrival and race work with commands in the chat: `/go` and `/goal`, also `/출발` and `/도착`. Without the slash it is only chat. So iPhone riders in Mumble can take part. The hub measures the time. The speed is length divided by time, because Mumble cannot send a position. The flag "down" stays 15 minutes, a run without a goal is forgotten after 60 minutes, and the best run of each rider counts.
+- 2026-12-22: After a lost connection the app tries for 5 minutes, then it rests. It goes on when the Wi-Fi comes back or when the rider touches the button. It compares the address of the phone with the address of the voice server to tell "other Wi-Fi". With the location permission it also compares the name of the Wi-Fi with the one it remembered after a good connection. Without the permission only the address counts, and with a server name in place of an address it cannot tell.
+- 2026-12-22: The app may ask for the exact location (Jacob's request). It is for two things only: the name of the Wi-Fi, and the length of the slope for the host. It asks when somebody touches one of them, never at the start, and everything else works without it. Positions stay in the memory. Only the length is saved and shared. The name of the group's Wi-Fi is saved on the phone and is not in the diagnostics file.
+- 2026-12-22: The length of the slope is the straight line between two GPS places, with the height difference. Each place is a weighted average of 10 s of standing still, with an error of 15 m or better. The error on the screen does not get smaller with more samples, because GPS errors of the same minute are alike.
+- 2026-12-22: New order of the screens (Jacob's request). Ride has two views: riders, and controls. The Go button is only there during a race. Music has one button for the next step: Host DJ, then Play another app. It also has all music settings. Host has the channel page, router, race and riders. Me has the sound page, the profile and the app. Advanced settings are closed everywhere. The old menu and settings screens are gone.
+- 2026-12-22: The DJ host has no music volume in the app. The volume for the group is fixed at 80%, and each rider has an own volume.
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
@@ -234,17 +238,19 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 |---|---|---|---|
 | M-1 Talk both ways | Touch **Join** on the phone and in a second app (emulator or desktop Mumble). Talk on one, then on the other. | Both hear each other clearly. The name of the talker lights up. | |
 | M-2 Pocket | Join, turn the screen off, put the phone in a pocket for 10 minutes. Let the other side talk every minute. Answer with the talk key. | Every sentence is heard, in both directions. Say if the voice comes later than with the screen on. | |
-| M-3 Earwear | **Me**, **Sound**: try **Earwear**, **Phone mic, good sound** and **Automatic**. In each one talk, listen, play music, use the talk key and the button of the earwear. | Each does what its text says. You hear the alert sounds. | |
-| M-6 Music | **Me**, **Host**, **Become the host**, **Add a folder**. Play, pause, next, change the order. Let somebody talk during a song. | The music gets quieter while somebody talks and then comes back. No gaps. | |
+| M-3 Earwear | **Me**, **Sound and mic**: try **Earwear**, **Phone mic** and **Automatic**. In each one talk, listen, play music, use the talk key and the button of the earwear. | Each does what its text says. You hear the alert sounds. | |
+| M-6 Music | **Music**, **Host DJ**, then **Music folders**, **Add a folder**. Play, pause, next, change the order. Let somebody talk during a song. | The music gets quieter while somebody talks and then comes back. No gaps. | |
 | M-7 Web page | Open the page on the PC and on a second phone. Type the PIN. Chat, add a song, upload a song, touch **Listen**. | Both see the riders and who is talking. Chat arrives in the app and on the page. | |
 | M-9 Korean | Change the language to Korean. Read every screen of the app, the web page and `docs/USER_GUIDE.ko.md`. | Every text sounds natural. Write down each one that does not. | |
 | M-10 Plain Mumble | Join with Mumble on a PC, and with Mumble on an iPhone. | It hears voices and music, and sees the link to the page in the chat. It can mute the DJ. | |
 | M-11 Another music app | Section 4 of the host guide, with your own music app and a downloaded playlist. Flight mode on, Wi-Fi on. Then use the buttons on the web page. Then lock the phone for 2 minutes. | The others hear the song, also with the locked phone. They do not hear their own voices again. The page shows the playlist and its buttons work. | ok with YouTube Music, 2026-12-21. Slider of the page fixed after this test. Spotify not tried |
 | M-12 Battery | Charge to 100%. 1 hour as host with music, then 1 hour as rider. Screen off. | Host: less than 15% in the hour. Rider: less than 8%. | |
 
-| M-14 New home | Use the Ride screen: music buttons, minus and plus, mic, sound, touch a rider, each tab at the bottom. Then **Me**, **Settings** and back. | You find each thing without a search. Nothing is cut off. | |
-| M-15 Race | Host: start a race with 800 m. One rider uses the app, one the page, one the chat of Mumble. All write or touch go, then goal. End the race. | The chat shows the rules, each time, the speed and the place, and the ranking at the end. | |
+| M-14 New screens | Use both views of Ride, also with a swipe: mic, sound, music, touch a rider. Then each tab at the bottom. Open and close the hidden parts. | You find each thing without a search. Nothing is cut off. | |
+| M-15 Race | Host: start a race with 800 m. One rider uses the app, one the page, one the chat of Mumble. All write `/go`, then `/goal`, or touch the button. One writes a plain "go". End the race. | The chat shows the rules, each time, the speed and the place, and the ranking at the end. The plain "go" does nothing. The Go button is only there during the race. | |
 | M-16 Reconnect | Turn off the router for 6 minutes, then on. Also join another Wi-Fi once. | "No Wi-Fi" or "Other Wi-Fi" on the button. The app joins by itself when the right Wi-Fi is back. | |
+| M-17 Wi-Fi name | On Ride touch **Show the Wi-Fi name** and allow the location. Then join another Wi-Fi. | The name with a check, then "Wrong Wi-Fi" with the other name. | |
+| M-18 One-touch DJ | **Music**, **Host DJ**, **Play another app**, **Open the music app**, start a playlist. | Music plays for the others. The right music app opens. | |
 
 ### Outside, with the router
 
@@ -252,6 +258,7 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 |---|---|---|---|
 | M-13 Full run | Set up the router with `docs/HOST_GUIDE.md`, step by step. Then ride with everybody for 30 minutes. | Everybody can talk and hears the music. Nothing in the guide is wrong or missing. | |
 | M-4 Gloves | With ski gloves, also with a wet screen: talk, **Silence**, **Hear again**, **Lock**, unlock, next song, volume. | Every button works at the first try. Snow on the screen presses nothing while it is locked. | |
+| M-19 Length of the slope | Measure a slope two times. Compare with the slope map. | Both results are close to each other, within the error on the screen. Also write down how long the GPS took. | |
 | M-5 Bright light | Use the Snow theme in the sun. | You can read names and buttons without shade. | |
 | M-8 Range | Walk away until the connection is lost. Come back. | The app warns before the loss, and joins again by itself within 5 seconds when the Wi-Fi is back. | |
 | R-5 Join prompt, Android | Failed on the S24 Ultra with the old address. After the fix (finding 16): update the app, sign in to the router once, forget the Wi-Fi and join it again. | "Sign in" appears. One tap shows the group's page. | 2026-12-21, S24 Ultra, real router: the prompt appears. Open: the page behind it. |

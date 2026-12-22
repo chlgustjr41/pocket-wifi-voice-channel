@@ -1,6 +1,8 @@
 package dev.wifivc.app.network
 
+import android.Manifest
 import android.content.Context
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -8,8 +10,10 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
+import androidx.core.location.LocationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.Inet4Address
+import dev.wifivc.app.core.may
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +43,23 @@ fun WifiState?.problemFor(host: String): WifiProblem? {
     return WifiProblem.OtherWifi.takeIf { mine shr hidden != theirs shr hidden }
 }
 
+/** Why Android does not tell the name of the Wi-Fi. */
+enum class NameHidden { NotAllowed, LocationOff }
+
+/** The Wi-Fi in words. [group] is the one where the voice channel was the last time. */
+data class WifiView(
+    val name: String? = null,
+    val group: String? = null,
+    val problem: WifiProblem? = null,
+    val hidden: NameHidden? = null,
+)
+
+/** Two routers can use the same addresses. Then only the names show that this is the wrong one. */
+internal fun wifiView(state: WifiState?, name: String?, host: String, group: String?, hidden: NameHidden?): WifiView {
+    val otherName = name != null && group != null && name != group
+    return WifiView(name, group, state.problemFor(host) ?: WifiProblem.OtherWifi.takeIf { otherName }, hidden.takeIf { name == null })
+}
+
 private fun String.toIpv4(): Long? {
     val parts = trim().split('.').map { part -> part.toLongOrNull()?.takeIf { it in 0..255 } ?: return null }
     return if (parts.size == 4) parts.fold(0L) { all, part -> all * 256 + part } else null
@@ -52,6 +73,7 @@ private fun String.toIpv4(): Long? {
 class WifiLink @Inject constructor(@ApplicationContext private val context: Context) {
     private val networks = context.getSystemService(ConnectivityManager::class.java)
     private val wifi = context.getSystemService(WifiManager::class.java)
+    private val location = context.getSystemService(LocationManager::class.java)
     private val battery = context.getSystemService(BatteryManager::class.java)
     private val _state = MutableStateFlow<WifiState?>(null)
     private var users = 0
@@ -115,6 +137,20 @@ class WifiLink @Inject constructor(@ApplicationContext private val context: Cont
         }
     }
 
+    /** The name of the Wi-Fi, or null when Android keeps it to itself. See [nameHidden]. */
+    fun name(): String? {
+        if (_state.value == null || nameHidden() != null) return null
+        @Suppress("DEPRECATION") // The new way needs another callback for each permission change.
+        val name = wifi.connectionInfo.ssid ?: return null
+        return name.removeSurrounding("\"").takeUnless { it.isBlank() || it == UNKNOWN_NAME }
+    }
+
+    fun nameHidden(): NameHidden? = when {
+        !context.may(Manifest.permission.ACCESS_FINE_LOCATION) -> NameHidden.NotAllowed
+        !LocationManagerCompat.isLocationEnabled(location) -> NameHidden.LocationOff
+        else -> null
+    }
+
     /** The signal of the Wi-Fi in dBm. */
     fun signal(): Int? {
         if (_state.value == null) return null
@@ -132,5 +168,6 @@ class WifiLink @Inject constructor(@ApplicationContext private val context: Cont
 
     private companion object {
         const val FIND_MS = 5_000L
+        const val UNKNOWN_NAME = "<unknown ssid>"
     }
 }

@@ -4,9 +4,7 @@
     <string name="status_failed">참여 불가</string>
     <string name="status_edge">매우 약함</string>
     <string name="status_silent">조용히</string>
-    <string name="no_host">호스트 없음</string>
     <string name="signal_spoken">신호 %1$d dBm</string>
-    <string name="battery_spoken">배터리: %1$d%%</string>
 
     <!-- Riders -->
     <string name="nobody_here">아직 다른 사람이 없어요</string>
@@ -18,9 +16,7 @@
 
     <!-- Between the riders and the talk zone -->
     <string name="lock">잠금</string>
-    <string name="no_dj">DJ 없음</string>
     <string name="other_app">다른 앱 소리</string>
-    <string name="choose_songs">곡 고르기</string>
     <string name="music_on">음악 켜짐</string>
     <string name="music_off">음악 꺼짐</string>
     <string name="unlock">2초 동안 눌러 잠금 해제</string>
@@ -42,16 +38,13 @@
     <string name="zone_talking">말하는 중</string>
 
     <!-- The menu -->
-    <string name="silence_on">조용히 하기</string>
-    <string name="silence_off">다시 듣기</string>
     <string name="music_title">음악</string>
     <string name="chat_title">채팅</string>
     <string name="riders_title">라이더</string>
     <string name="host_title">호스트</string>
-    <string name="settings_title">설정</string>
 
     <!-- Sound -->
-    <string name="sound_title">소리</string>
+    <string name="sound_title">소리와 마이크</string>
     <string name="sound_earwear">이어웨어</string>
     <string name="sound_earwear_hint">이어웨어로 말하고 들어요. 음악은 통화 음질이에요.</string>
     <string name="sound_phone_mic">휴대폰 마이크, 좋은 음질</string>
@@ -59,7 +52,6 @@
     <string name="sound_auto">자동</string>
     <string name="sound_auto_hint">음질이 좋고, 말할 때만 이어웨어 마이크를 써요. 말을 시작할 때 조금 걸려요.</string>
     <string name="sound_no_earwear">이어웨어가 없어요. 휴대폰에서 소리가 나요.</string>
-    <string name="sound_now">지금</string>
     <string name="sound_you_hear">듣는 기기</string>
     <string name="sound_microphone">말하는 기기</string>
     <string name="sound_phone">휴대폰</string>
@@ -73,7 +65,6 @@
     <string name="ride_mic_off">마이크 꺼짐</string>
     <string name="ride_sound">소리</string>
     <string name="ride_sound_off">소리 꺼짐</string>
-    <string name="ride_my_volume">내 볼륨 %1$s</string>
     <string name="ride_music_less">내 음악 작게</string>
     <string name="ride_music_more">내 음악 크게</string>
     <string name="rider_down">도착</string>
@@ -86,4 +77,12 @@
     <string name="zone_other_wifi">다른 Wi-Fi</string>
     <string name="zone_wifi_hint">그룹 Wi-Fi에 연결하세요. 누르면 Wi-Fi 목록이 열려요.</string>
     <string name="zone_retry_hint">누르면 다시 시도해요</string>
+    <string name="ride_controls">조작</string>
+    <string name="ride_no_dj">아직 DJ가 없어요. 음악 열기</string>
+    <string name="wifi_open">Wi-Fi</string>
+    <string name="wifi_wrong_name">다른 Wi-Fi: %1$s</string>
+    <string name="wifi_wrong">다른 Wi-Fi</string>
+    <string name="wifi_unnamed">Wi-Fi 이름 보기</string>
+    <string name="wifi_right_spoken">맞는 Wi-Fi: %1$s</string>
+    <string name="zone_wifi_hint_name">%1$s에 연결하세요. 누르면 Wi-Fi 목록이 열려요.</string>
 </resources>

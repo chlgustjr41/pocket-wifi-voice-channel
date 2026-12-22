@@ -1,8 +1,10 @@
 package dev.wifivc.app.ui.music
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.wifivc.app.InBothLanguages
 import dev.wifivc.app.PHONE
@@ -13,14 +15,12 @@ import dev.wifivc.app.otherApp
 import dev.wifivc.app.settings.Language
 import dev.wifivc.app.press
 import dev.wifivc.app.showApp
-import dev.wifivc.app.tap
 import dev.wifivc.engine.model.OtherApp
 import dev.wifivc.engine.model.PlayerAction
 import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.Repeat
 import dev.wifivc.engine.model.Role
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +37,8 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     private val calls = mutableListOf<String>()
 
     private val actions = MusicActions(
+        hostDj = { calls += "host" },
+        openApp = { calls += "open" },
         player = { player += it },
         skipVote = { calls += "skip" },
         addSongs = { calls += "add" },
@@ -57,23 +59,64 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         role: Role? = Role.MEMBER,
         status: PlayerStatus = PlayerStatus.PLAYING,
         now: NowPlaying? = NowPlaying("Wind", "Band", "Joon", 180_000),
-        volume: Int = 50,
         voted: Boolean = false,
         queue: List<MusicRow> = emptyList(),
         musicOn: Boolean = true,
         mayControl: Boolean = isHost,
         app: OtherApp? = null,
         appAllowed: Boolean = true,
-    ) = MusicUi(available, isHost, role, status, now, 65_000, volume, false, Repeat.OFF, 1, 3, voted, queue, musicOn, 5, mayControl, app, canCapture = true, appAllowed)
+        connected: Boolean = true,
+    ) = MusicUi(available, isHost, role, status, now, 65_000, false, Repeat.OFF, 1, 3, voted, queue, musicOn, 5, mayControl, app, canCapture = true, appAllowed, connected)
 
-    private fun show(ui: MusicUi) = rule.showApp(language = language) { MusicContent(ui, actions) }
+    private fun show(ui: MusicUi) = rule.showApp(language = language) { MusicContent(ui, actions) { Text("Settings") } }
 
     @Test
-    fun `without a host or a DJ it says why there is no music`() {
-        show(ui(available = false))
-        rule.assertShows(text(R.string.no_dj))
-        rule.assertShows(text(R.string.music_no_dj_why))
+    fun `without a DJ one button makes this phone the DJ`() {
+        show(ui(available = false, role = null, now = null))
         rule.assertMissing(text(R.string.music_add_songs))
+        rule.assertMissing(text(R.string.music_my_volume))
+        rule.press(text(R.string.music_host_dj))
+        assertEquals(listOf("host"), calls)
+    }
+
+    @Test
+    fun `without the voice channel nobody can become the DJ`() {
+        show(ui(available = false, role = null, now = null, connected = false))
+        rule.assertShows(text(R.string.music_not_connected))
+        rule.onNodeWithText(text(R.string.music_host_dj)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `as soon as this phone is the DJ the same place plays another app`() {
+        show(ui(isHost = true, role = Role.HOST, status = PlayerStatus.IDLE, now = null))
+        rule.assertMissing(text(R.string.music_host_dj))
+        rule.press(text(R.string.music_capture))
+        assertEquals(listOf("capture"), calls)
+        rule.assertShows("Settings")
+    }
+
+    @Test
+    fun `the DJ opens the music app from here`() {
+        show(ui(isHost = true, role = Role.HOST, status = PlayerStatus.IDLE, now = null, app = otherApp(name = null, songs = 0)))
+        rule.press(text(R.string.music_open_app))
+        assertEquals(listOf("open"), calls)
+    }
+
+    @Test
+    fun `riders do not see the settings of the DJ`() {
+        show(ui())
+        rule.assertMissing("Settings")
+        rule.assertShows(text(R.string.music_my_volume))
+    }
+
+    @Test
+    fun `a long playlist is short until somebody wants all of it`() {
+        show(ui(app = otherApp(songs = 12, current = "3")))
+        rule.assertMissing("App song 2")
+        rule.assertShows("App song 7")
+        rule.assertMissing("App song 9")
+        rule.press(text(R.string.music_show_all, 12))
+        rule.assertShows("App song 11")
     }
 
     @Test
@@ -82,7 +125,7 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         rule.assertShows("Wind")
         rule.assertShows(text(R.string.music_added_by, "Joon"))
         rule.assertShows(text(R.string.music_time, "1:05", "3:00"))
-        rule.assertShows(text(R.string.music_state_playing))
+        rule.assertMissing(text(R.string.action_pause))
     }
 
     @Test
@@ -100,12 +143,11 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     }
 
     @Test
-    fun `seeking and the volume go in steps`() {
+    fun `the host seeks in steps and has no volume`() {
         show(ui(isHost = true, role = Role.HOST))
         rule.press(text(R.string.music_forward_15))
-        rule.press(text(R.string.more))
+        rule.assertMissing(text(R.string.music_my_volume))
         assertEquals(PlayerAction.Seek(80_000UL), player[0])
-        assertTrue(player[1] is PlayerAction.Volume)
     }
 
     @Test
@@ -156,7 +198,8 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     fun `a member removes only the songs that they have added`() {
         show(ui(queue = listOf(MusicRow(7UL, "Snow", null, "Ari", mine = false), MusicRow(8UL, "Rain", null, "Mina", mine = true))))
         rule.onNodeWithContentDescription(text(R.string.music_remove, "Snow")).assertDoesNotExist()
-        rule.onNodeWithContentDescription(text(R.string.music_remove, "Rain")).performScrollTo().tap()
+        rule.press("Rain")
+        rule.press(text(R.string.music_remove, "Rain"))
         assertEquals(listOf("remove:8"), calls)
     }
 
@@ -184,16 +227,13 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     @Test
     fun `the host removes and moves a row`() {
         show(ui(isHost = true, role = Role.HOST, queue = queue))
+        rule.assertMissing(text(R.string.music_remove, "Rain"))
+        rule.press("Rain")
         rule.press(text(R.string.music_remove, "Rain"))
         rule.press(text(R.string.music_move_up, "Rain"))
+        rule.press("Snow")
         rule.press(text(R.string.music_move_down, "Snow"))
         assertEquals(listOf("remove:8", "move:8:0", "move:7:1"), calls)
-    }
-
-    @Test
-    fun `an empty queue says so`() {
-        show(ui())
-        rule.assertShows(text(R.string.music_queue_empty))
     }
 
     @Test
@@ -207,14 +247,6 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     fun `nothing playing is told`() {
         show(ui(status = PlayerStatus.IDLE, now = null))
         rule.assertShows(text(R.string.music_idle))
-        rule.assertShows(text(R.string.music_idle_hint))
-    }
-
-    @Test
-    fun `waiting songs need no hint to add one`() {
-        show(ui(status = PlayerStatus.IDLE, now = null, queue = listOf(MusicRow(7UL, "Snow", null, "Mina", mine = false))))
-        rule.assertShows(text(R.string.music_idle))
-        rule.assertMissing(text(R.string.music_idle_hint))
     }
 
     @Test
@@ -222,7 +254,6 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         show(ui(mayControl = true))
         rule.press(text(R.string.action_next))
         assertEquals(listOf<PlayerAction>(PlayerAction.Next), player)
-        rule.assertMissing(text(R.string.music_group_volume))
         rule.assertMissing(text(R.string.music_skip, 1, 3))
     }
 
@@ -242,7 +273,6 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         rule.press(text(R.string.music_play_song, "App song 2"))
         assertEquals(listOf<PlayerAction>(PlayerAction.Jump("2")), player)
         rule.onNodeWithContentDescription(text(R.string.music_play_song, "App song 1")).assertDoesNotExist()
-        rule.assertMissing(text(R.string.music_queue_empty))
         rule.assertMissing(text(R.string.music_add_songs))
         rule.assertMissing(text(R.string.music_shuffle_off))
         rule.press(text(R.string.music_capture_stop))
@@ -282,6 +312,7 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     fun `without the access the host hears why it is needed`() {
         show(ui(isHost = true, role = Role.HOST, now = null, app = otherApp(name = null, songs = 0), appAllowed = false))
         rule.assertShows(text(R.string.music_state_capture))
+        rule.assertShows(text(R.string.music_access_short))
         rule.assertMissing(text(R.string.action_next))
         rule.press(text(R.string.music_access))
         assertEquals(listOf("allow"), calls)

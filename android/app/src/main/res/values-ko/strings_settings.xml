@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Me -->
-    <string name="settings_me">나</string>
     <string name="settings_name">라이더 이름</string>
     <string name="settings_name_hint">글자, 숫자, 공백, -, _를 20자까지 쓸 수 있어요.</string>
     <string name="settings_name_empty">이름을 입력해 주세요.</string>
@@ -14,9 +13,7 @@
     <string name="settings_korean">한국어</string>
     <string name="settings_theme">테마</string>
     <string name="settings_snow">스노우</string>
-    <string name="settings_snow_hint">눈 위의 밝은 햇빛용이에요.</string>
     <string name="settings_night">나이트</string>
-    <string name="settings_night_hint">밤, 안개, 실내용이에요.</string>
 
     <!-- Talking -->
     <string name="settings_talking">말하기</string>
@@ -34,9 +31,9 @@
     <string name="settings_preset_wind">바람</string>
     <string name="settings_hold">마지막 말 뒤에 마이크가 열려 있는 시간</string>
     <string name="settings_key">말하기 키</string>
-    <string name="settings_key_none">말하기 키 없음</string>
-    <string name="settings_key_up">볼륨 높이기 키</string>
-    <string name="settings_key_down">볼륨 낮추기 키</string>
+    <string name="settings_key_none">없음</string>
+    <string name="settings_key_up">볼륨 높이기</string>
+    <string name="settings_key_down">볼륨 낮추기</string>
     <string name="settings_key_hint">볼륨 키는 화면이 꺼져 있어도 돼요.</string>
     <string name="settings_earwear_button">이어웨어 버튼으로 말하기</string>
     <string name="settings_quality">음성 음질</string>
@@ -70,7 +67,13 @@
     <string name="settings_server">음성 서버</string>
     <string name="settings_diagnostics">진단</string>
     <string name="settings_setup">설정 다시 하기</string>
-    <string name="settings_about">정보</string>
-    <string name="settings_version">버전</string>
     <string name="settings_license">자유 소프트웨어, GPL v3.</string>
+    <string name="settings_advanced">고급</string>
+    <string name="me_riders">라이더마다 볼륨 조절</string>
+    <string name="me_profile">프로필</string>
+    <string name="me_app">앱</string>
+    <string name="me_alerts_tones">신호음만</string>
+    <string name="sound_device">마이크와 스피커</string>
+    <string name="sound_phone_mic_short">휴대폰 마이크</string>
+    <string name="sound_volumes">라이더마다 볼륨 조절</string>
 </resources>

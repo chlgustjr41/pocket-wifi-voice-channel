@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Me -->
-    <string name="settings_me">Me</string>
     <string name="settings_name">Rider name</string>
     <string name="settings_name_hint">Up to 20 letters, numbers, spaces, - or _.</string>
     <string name="settings_name_empty">Enter a name.</string>
@@ -14,9 +13,7 @@
     <string name="settings_korean">한국어</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_snow">Snow</string>
-    <string name="settings_snow_hint">For bright sun on snow.</string>
     <string name="settings_night">Night</string>
-    <string name="settings_night_hint">For night, fog and indoors.</string>
 
     <!-- Talking -->
     <string name="settings_talking">Talking</string>
@@ -34,9 +31,9 @@
     <string name="settings_preset_wind">Wind</string>
     <string name="settings_hold">Mic stays open after the last word</string>
     <string name="settings_key">Talk key</string>
-    <string name="settings_key_none">No talk key</string>
-    <string name="settings_key_up">Volume up key</string>
-    <string name="settings_key_down">Volume down key</string>
+    <string name="settings_key_none">None</string>
+    <string name="settings_key_up">Volume up</string>
+    <string name="settings_key_down">Volume down</string>
     <string name="settings_key_hint">A volume key works with the screen off too.</string>
     <string name="settings_earwear_button">The button of the earwear talks</string>
     <string name="settings_quality">Voice quality</string>
@@ -70,7 +67,13 @@
     <string name="settings_server">Voice server</string>
     <string name="settings_diagnostics">Diagnostics</string>
     <string name="settings_setup">Run the setup again</string>
-    <string name="settings_about">About</string>
-    <string name="settings_version">Version</string>
     <string name="settings_license">Free software, GPL v3.</string>
+    <string name="settings_advanced">Advanced</string>
+    <string name="me_riders">Volume of each rider</string>
+    <string name="me_profile">Profile</string>
+    <string name="me_app">App</string>
+    <string name="me_alerts_tones">Only tones</string>
+    <string name="sound_device">Microphone and speaker</string>
+    <string name="sound_phone_mic_short">Phone mic</string>
+    <string name="sound_volumes">Volume of each rider</string>
 </resources>

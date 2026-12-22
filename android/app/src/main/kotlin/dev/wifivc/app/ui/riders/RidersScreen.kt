@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,17 +33,20 @@ import dev.wifivc.app.ui.components.Card
 import dev.wifivc.app.ui.components.ConfirmCard
 import dev.wifivc.app.ui.components.Fact
 import dev.wifivc.app.ui.components.GloveButton
+import dev.wifivc.app.ui.components.MyVolume
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.Stepper
 import dev.wifivc.app.ui.components.gloveClick
 import dev.wifivc.app.ui.components.painted
-import dev.wifivc.app.ui.music.MyEars
+import dev.wifivc.app.ui.components.title
 import dev.wifivc.app.ui.ride.RiderTile
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.MemberKind
+import kotlin.math.min
+import kotlinx.coroutines.flow.first
 
 internal class RidersActions(
     val join: (UInt) -> Unit,
@@ -132,7 +136,8 @@ private fun RiderDetail(person: Member, ui: RidersUi, actions: RidersActions, on
             person.signalDbm?.let { Fact(stringResource(R.string.riders_signal), stringResource(R.string.riders_dbm, it)) }
         }
         if (person.kind == MemberKind.DJ) {
-            MyEars(ui.musicOn, ui.musicLevel, actions.setMusicOn, actions.setMusicLevel)
+            // The host has the volume in the music app.
+            if (!ui.iAmHost) Card { MyVolume(ui.musicOn, ui.musicLevel, actions.setMusicOn, actions.setMusicLevel) }
         } else if (person.kind != MemberKind.WEB) {
             Hearing(person, ui.levels[person.name] ?: AppSettings.NORMAL_LEVEL, actions.setLevel)
         }

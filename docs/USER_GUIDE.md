@@ -50,34 +50,37 @@ You can also use another Mumble app for Android, for example Mumla.
 | Do this | And this happens |
 |---|---|
 | Hold the big button | You talk. Let go to stop. |
-| Hold the talk key (a volume key) | The same, also with the screen off. Choose the key in **Settings**. |
+| Hold the talk key (a volume key) | The same, also with the screen off. Choose the key in **Me**, **Sound and mic**. |
+| Touch **Controls**, or swipe to the left | You see the second view: mic, sound, music and race. |
 | Touch **Mic** | Your microphone is off. Touch it again to come back. |
 | Touch **Sound** | You hear nothing and nobody hears you. Touch it again to come back. |
 | Touch the minus or plus | The music gets quieter or louder, only for you. |
 | Touch a rider | You change how loud you hear this rider. Nobody else hears the change. |
 | Touch **Tell them I am down** | The others see a flag at your name for 15 minutes. |
 | Touch **Lock** | Snow and sleeves cannot press buttons. Hold **Hold 2 s to unlock** to open. |
-| Touch the bar at the bottom | **Ride**, **Chat**, **Music** and **Me** (sound, riders, settings). Hosts also have **Host**. |
+| Touch the bar at the bottom | **Ride**, **Chat**, **Music** and **Me** (sound, volume of each rider, name, theme). Hosts also have **Host**. |
 
 ### Race
 
-When the host starts a race, the button says **Go**. Touch it at the start and touch **Goal** at the bottom. The chat
-shows your time and your place. On an iPhone use the same buttons on the page, or write `go` and `goal` in the chat.
+When the host starts a race, a **Go** button appears above the talk button. Touch it at the start and touch **Goal** at the bottom. The chat
+shows your time and your place. On an iPhone use the same buttons on the page, or write `/go` and `/goal` in the chat. The slash is important.
 
 With gloves, turn on the touch sensitivity setting of your phone. On a Galaxy it is under Settings, Display.
 
 ### Sound with earwear
 
-Open **Me**, then **Sound**.
+Open **Me**, then **Sound and mic**.
 
 - **Earwear**: you talk and listen with the earwear. Music sounds like a phone call.
-- **Phone mic, good sound**: music sounds best. Keep the phone in a chest pocket.
+- **Phone mic**: music sounds best. Keep the phone in a chest pocket.
 - **Automatic**: good sound, and the earwear microphone only while you talk. Starting to talk takes a moment.
 
 ### What the app tells you
 
 | You hear or see | Do this |
 |---|---|
+| Wrong Wi-Fi, with a name | Your phone is on that Wi-Fi. Touch the big button and choose the Wi-Fi of the group. |
+| **Show the Wi-Fi name** | Touch it and allow the location. Android needs this for the name. It is not needed to talk. |
 | Weak signal | Go closer to the host. The router is in the host's bag. |
 | Connection lost | Nothing. The app tries for 5 minutes, and again when the Wi-Fi is back. |
 | No answer | The app tried for 5 minutes. Touch the big button to try again. |

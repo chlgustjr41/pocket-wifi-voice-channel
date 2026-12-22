@@ -45,17 +45,17 @@ import dev.wifivc.app.ui.components.LocalCues
 import dev.wifivc.app.ui.components.LocalTouchGuard
 import dev.wifivc.app.ui.diagnostics.DiagnosticsScreen
 import dev.wifivc.app.ui.host.HostScreen
-import dev.wifivc.app.ui.menu.MenuScreen
 import dev.wifivc.app.ui.music.MusicScreen
 import dev.wifivc.app.ui.music.SongsScreen
 import dev.wifivc.app.ui.prompts.MessageBar
 import dev.wifivc.app.ui.prompts.PromptScreen
 import dev.wifivc.app.ui.prompts.TroubleScreen
+import dev.wifivc.app.ui.race.RaceScreen
 import dev.wifivc.app.ui.ride.RideScreen
 import dev.wifivc.app.ui.riders.RidersScreen
 import dev.wifivc.app.ui.router.RouterScreen
+import dev.wifivc.app.ui.settings.MeScreen
 import dev.wifivc.app.ui.settings.ServerScreen
-import dev.wifivc.app.ui.settings.SettingsScreen
 import dev.wifivc.app.ui.setup.SetupScreen
 import dev.wifivc.app.ui.sound.SoundScreen
 import dev.wifivc.app.ui.theme.Palette
@@ -103,17 +103,17 @@ private fun Places(navigator: Navigator, locked: Boolean, onLock: (Boolean) -> U
     val back = navigator::back
     when (navigator.place) {
         Place.Ride -> RideScreen(locked, onLock, navigator::go, navigator::openRider)
-        Place.Menu -> MenuScreen(navigator::go, onLeave = navigator::ride)
+        Place.Me -> MeScreen(navigator::go, onLeave = navigator::ride)
         Place.Music -> MusicScreen(navigator::go)
         Place.Riders -> RidersScreen(back, navigator.rider)
-        Place.Sound -> SoundScreen(back)
+        Place.Sound -> SoundScreen(navigator::go, back)
         Place.Trouble -> TroubleScreen(navigator::go, back)
         Place.Songs -> SongsScreen(back)
         Place.Chat -> ChatScreen()
         Place.Host -> HostScreen(navigator::go)
+        Place.Race -> RaceScreen(back)
         Place.Router -> RouterScreen(back)
         Place.Server -> ServerScreen(back)
-        Place.Settings -> SettingsScreen(navigator::go, back)
         Place.Diagnostics -> DiagnosticsScreen(back)
         Place.Setup -> SetupScreen(navigator::go, onDone = navigator::ride)
     }

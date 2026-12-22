@@ -146,7 +146,7 @@ class SetupViewModel @Inject constructor(
     private suspend fun saveServer(now: SetupForm) {
         val host = now.host.trim()
         val id = settings.now().serverId
-        settings.changeServer(id) { it.copy(host = host) }
+        settings.changeServer(id) { if (it.host == host) it else it.copy(host = host, wifi = null) }
         if (now.password.isNotEmpty()) {
             secrets.set(SecretStore.voice(id), now.password)
             hasPassword.value = true

@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- What a host does -->
-    <string name="host_what_1">The host phone plays the music for the group.</string>
-    <string name="host_what_2">It also opens a channel page where others chat and choose songs.</string>
-    <string name="host_what_3">Keep this phone charged and the app running.</string>
     <string name="host_not_ready">To become the host, first join the Wi-Fi and the voice channel.</string>
 
     <!-- Group PIN -->
@@ -30,8 +27,7 @@
     <string name="host_kbit" tools:ignore="PluralsCandidate">%1$d kbit/s</string>
     <string name="host_channel_page">Channel page</string>
     <string name="host_qr">QR code of the channel page address</string>
-    <string name="host_qr_hint">Others scan this code with the camera.</string>
-    <string name="host_short">Or type %1$s</string>
+    <string name="host_qr_hint">Scan with the camera. Touch to make it bigger.</string>
     <string name="host_open_music">Open music</string>
     <string name="host_open_page">Open the channel page</string>
     <string name="host_no_browser">This phone has no browser.</string>
@@ -47,9 +43,7 @@
     <string name="host_scan_unreadable">Files that cannot be read: %1$d</string>
 
     <!-- Host settings -->
-    <string name="host_settings">Host settings</string>
     <string name="host_riders_control">Riders may control the music</string>
-    <string name="host_riders_control_hint">Play, pause, next song and choosing a song. Riders need the PIN. Only you change the volume for everybody.</string>
     <string name="host_bitrate_label">Music quality</string>
     <string name="host_duck">Lower the music while somebody talks</string>
     <string name="host_duck_percent">Music level while somebody talks</string>
@@ -63,14 +57,31 @@
     <string name="host_clear_ask">Delete all songs that others uploaded? This cannot be undone.</string>
     <string name="host_router">Router</string>
     <string name="race_title">Race</string>
-    <string name="race_what">Riders write \"go\" at the start and \"goal\" at the bottom, or use the button. The chat shows the time and the place.</string>
-    <string name="race_course">Length of the course</string>
+    <string name="race_course">Length of the slope</string>
     <string name="race_course_none">Not set</string>
     <string name="race_metres">%1$d m</string>
-    <string name="race_course_hint">Only for the average speed. GPS is not used.</string>
     <string name="race_start">Start a race</string>
     <string name="race_stop">End the race</string>
     <string name="race_no_times">The race is on. Nobody has a time yet.</string>
     <string name="race_kmh">%1$d km/h</string>
-    <string name="host_volume_hint">Everybody hears this change. Your own volume is on the Ride and Music screens.</string>
+    <string name="host_what">Riders get a page for the chat and the songs. This phone also becomes the DJ.</string>
+    <string name="host_advanced">Advanced host settings</string>
+    <string name="race_measure">Measure the slope</string>
+    <string name="race_by_hand">Set the length by hand</string>
+    <string name="race_what_for">For the average speed.</string>
+    <string name="race_error">About %1$d m more or less</string>
+    <string name="race_measure_how">Stand still at the start and touch the button. Do the same at the finish.</string>
+    <string name="race_measure_next">Now ride down. Touch the second button at the finish.</string>
+    <string name="race_at_start">I am at the start</string>
+    <string name="race_at_finish">I am at the finish</string>
+    <string name="race_waiting">Waiting for GPS. This can take a few minutes.</string>
+    <string name="race_stand_still">Please stand still</string>
+    <string name="race_stand_seconds">Stand still: %1$d s</string>
+    <string name="race_no_permission">The app may not use the exact location. You can still set the length by hand.</string>
+    <string name="race_location_off">Location is off on this phone.</string>
+    <string name="race_no_signal">No good GPS signal. Try again under open sky.</string>
+    <string name="race_too_short">The two places are too close together.</string>
+    <string name="race_open_location">Open the location settings</string>
+    <string name="race_stop_ask">End the race? The result goes into the chat.</string>
+    <string name="host_change_pin">Change the group PIN</string>
 </resources>

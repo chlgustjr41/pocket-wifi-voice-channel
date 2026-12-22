@@ -13,8 +13,10 @@ import dev.wifivc.app.host.HostControl
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.app.ui.components.title
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.Notice
+import dev.wifivc.engine.RoomState
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,7 +35,9 @@ sealed interface Prompt {
     data class OtherHost(val hostName: String, val url: String, val iAmHost: Boolean) : Prompt
 }
 
-/** [isHost] is also true for a phone that has been the host before, so the way to host again stays short. */
+/** Also for a phone that has been the host before, so the way to host again stays short. */
+internal fun hasHostTab(room: RoomState, settings: AppSettings): Boolean = room.hub?.isMine == true || settings.host.pin.isNotEmpty()
+
 data class AppUi(val settings: AppSettings, val connected: Boolean, val talking: Boolean, val prompt: Prompt?, val message: Message?, val unread: Int, val isHost: Boolean)
 
 @HiltViewModel
@@ -48,7 +52,7 @@ class AppViewModel @Inject constructor(
 
     /** Null until the settings are read from the disk. */
     val ui: StateFlow<AppUi?> = combine(settings.settings, room.state, prompt, messages.current, room.chat.chat) { all, state, prompt, message, chat ->
-        AppUi(all, state.link == Link.Connected, state.talking, prompt, message, chat.unread, isHost = state.hub?.isMine == true || all.host.pin.isNotEmpty())
+        AppUi(all, state.link == Link.Connected, state.talking, prompt, message, chat.unread, isHost = hasHostTab(state, all))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {

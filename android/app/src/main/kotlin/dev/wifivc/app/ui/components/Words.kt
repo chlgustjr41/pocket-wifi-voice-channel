@@ -8,6 +8,7 @@ import dev.wifivc.app.core.Problem
 import dev.wifivc.app.settings.AudioMode
 import dev.wifivc.app.settings.Server
 import dev.wifivc.engine.LinkProblem
+import dev.wifivc.engine.TalkMode
 import dev.wifivc.engine.model.ErrorCode
 import dev.wifivc.engine.router.Field as RouterField
 
@@ -84,6 +85,15 @@ fun Server.title(): String = when {
     id == Server.HOME -> stringResource(R.string.server_home)
     else -> host
 }
+
+@Composable
+fun TalkMode.title(): String = stringResource(
+    when (this) {
+        TalkMode.HOLD -> R.string.zone_hold
+        TalkMode.TAP -> R.string.zone_tap
+        TalkMode.VOICE -> R.string.zone_voice
+    },
+)
 
 @Composable
 fun AudioMode.title(): String = stringResource(

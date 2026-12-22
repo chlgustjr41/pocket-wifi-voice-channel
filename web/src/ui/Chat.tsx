@@ -9,7 +9,7 @@ import { isYou } from './Riders';
 const MAX = 500;
 const NEAR_BOTTOM = 80;
 
-/** Writes "go" or "goal" for you. The hub reads these words in every chat. */
+/** Writes "/go" or "/goal" for you. The hub reads these commands in every chat. */
 function RunButton() {
   const c = useController();
   const s = useAppState();
@@ -18,7 +18,7 @@ function RunButton() {
   const run = s.hub?.members.find((m) => isYou(m, s.session))?.run ?? 'none';
   const racing = s.hub?.race != null;
   if (!racing && run === 'down') return null;
-  const word = racing && run !== 'running' ? 'go' : 'goal';
+  const word = racing && run !== 'running' ? '/go' : '/goal';
   const say = async () => {
     setSending(true);
     await c.sendChat(word);
@@ -28,7 +28,7 @@ function RunButton() {
     <div className="run">
       {racing && <p className="muted">{t('run.raceHint')}</p>}
       <button type="button" className={racing ? 'btn primary' : 'btn'} disabled={sending} onClick={() => void say()}>
-        <IconFlag /> {t(word === 'go' ? 'run.go' : racing ? 'run.goal' : 'run.down')}
+        <IconFlag /> {t(word === '/go' ? 'run.go' : racing ? 'run.goal' : 'run.down')}
       </button>
     </div>
   );

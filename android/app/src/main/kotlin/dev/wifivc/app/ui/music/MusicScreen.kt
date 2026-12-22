@@ -10,6 +10,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,42 +21,54 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifivc.app.R
 import dev.wifivc.app.audio.MusicAppAccess
+import dev.wifivc.app.audio.canCapture
 import dev.wifivc.app.audio.hasButtons
 import dev.wifivc.app.core.mayRecord
-import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.AppIcon
+import dev.wifivc.app.ui.components.BareButton
 import dev.wifivc.app.ui.components.Card
-import dev.wifivc.app.ui.components.Corner
 import dev.wifivc.app.ui.components.ConfirmCard
+import dev.wifivc.app.ui.components.Corner
 import dev.wifivc.app.ui.components.GloveButton
+import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.Hint
-import dev.wifivc.app.ui.components.IconButton
+import dev.wifivc.app.ui.components.MainButton
+import dev.wifivc.app.ui.components.MyVolume
 import dev.wifivc.app.ui.components.Notice
 import dev.wifivc.app.ui.components.Screen
-import dev.wifivc.app.ui.components.Stepper
-import dev.wifivc.app.ui.components.ToggleButton
+import dev.wifivc.app.ui.components.gloveClick
+import dev.wifivc.app.ui.components.icon
+import dev.wifivc.app.ui.components.title
+import dev.wifivc.app.ui.host.MusicSettingsGroup
 import dev.wifivc.app.ui.ride.rememberMicrophoneQuestion
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
@@ -63,8 +77,11 @@ import dev.wifivc.engine.model.OtherApp
 import dev.wifivc.engine.model.PlayerAction
 import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.Repeat
+import kotlin.math.min
+import kotlinx.coroutines.launch
 
 internal class MusicActions(
+    val hostDj: () -> Unit,
     val player: (PlayerAction) -> Unit,
     val skipVote: () -> Unit,
     val addSongs: () -> Unit,
@@ -75,6 +92,7 @@ internal class MusicActions(
     val startCapture: () -> Unit,
     val stopCapture: () -> Unit,
     val allowApp: () -> Unit,
+    val openApp: () -> Unit,
     val setMusicOn: (Boolean) -> Unit,
     val setMusicLevel: (Int) -> Unit,
 )
@@ -89,6 +107,7 @@ fun MusicScreen(go: (Place) -> Unit, model: MusicViewModel = hiltViewModel()) {
     val record = { projection.launch(context.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()) }
     val askMicrophone = rememberMicrophoneQuestion { if (context.mayRecord()) record() }
     val actions = MusicActions(
+        hostDj = model::hostDj,
         player = model::player,
         skipVote = model::skipVote,
         addSongs = { go(Place.Songs) },
@@ -99,10 +118,11 @@ fun MusicScreen(go: (Place) -> Unit, model: MusicViewModel = hiltViewModel()) {
         startCapture = { if (context.mayRecord()) record() else askMicrophone() },
         stopCapture = model::stopCapture,
         allowApp = context::openMusicAppAccess,
+        openApp = { if (!context.openMusicApp()) model.noMusicApp() },
         setMusicOn = model::setMusicOn,
         setMusicLevel = model::setMusicLevel,
     )
-    ui?.let { MusicContent(it, actions) }
+    ui?.let { MusicContent(it, actions) { MusicSettingsGroup() } }
 }
 
 /** The page of the phone where the host lets us see the player of other apps. */
@@ -121,50 +141,102 @@ private fun Context.openMusicAppAccess() {
     }
 }
 
+/** The music app that the phone has chosen, or a question which one. */
+private fun Context.openMusicApp(): Boolean = try {
+    startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+}
+
+/** [settings] is only there for the host. */
 @Composable
-internal fun MusicContent(ui: MusicUi, actions: MusicActions) {
+internal fun MusicContent(ui: MusicUi, actions: MusicActions, settings: @Composable () -> Unit) {
     Screen(stringResource(R.string.music_title), onBack = null) {
-        if (!ui.available) {
-            Notice(stringResource(R.string.no_dj), LocalPalette.current.card, R.drawable.ic_music)
-            Text(stringResource(R.string.music_no_dj_why))
-            return@Screen
+        if (ui.now != null || !ui.isHost && ui.available) NowPlaying(ui, actions.player)
+        if (ui.isHost || !ui.available) DjButton(ui, actions)
+        if (ui.available && !ui.isHost) {
+            if (ui.isMember && !ui.mayControl && ui.now != null) SkipButton(ui, actions.skipVote)
+            Card { MyVolume(ui.musicOn, ui.musicLevel, actions.setMusicOn, actions.setMusicLevel) }
+            if (!ui.isMember && ui.role != null) {
+                Hint(stringResource(R.string.music_need_pin))
+                GloveButton(stringResource(R.string.pin_enter), R.drawable.ic_unlock, actions.askForPin, Modifier.fillMaxWidth())
+            }
         }
-        NowPlayingCard(ui)
-        if (ui.mayControl && (ui.app.hasButtons || ui.isHost)) Controls(ui, actions)
-        if (ui.isHost && ui.canCapture) OtherAppCard(ui, actions)
-        MyEars(ui.musicOn, ui.musicLevel, actions.setMusicOn, actions.setMusicLevel)
-        if (ui.isMember) {
-            if (!ui.mayControl && ui.now != null) SkipButton(ui, actions.skipVote)
-            if (ui.app == null) GloveButton(stringResource(R.string.music_add_songs), R.drawable.ic_plus, actions.addSongs, Modifier.fillMaxWidth())
-        } else if (ui.role != null) {
-            Text(stringResource(R.string.music_need_pin))
-            GloveButton(stringResource(R.string.pin_enter), R.drawable.ic_unlock, actions.askForPin, Modifier.fillMaxWidth())
+        if (ui.available) {
+            if (ui.app == null) Queue(ui, actions) else if (ui.isMember) Playlist(ui.app, ui.mayControl, actions.player)
         }
-        if (ui.app == null) Queue(ui, actions) else if (ui.isMember) Playlist(ui.app, ui.mayControl, actions.player)
+        if (ui.isHost) settings()
     }
 }
 
+/** One button that always is the next step: become the DJ, play another app, stop it. */
 @Composable
-private fun NowPlayingCard(ui: MusicUi) {
-    val (icon, word) = when {
-        !ui.app.hasButtons -> R.drawable.ic_capture to R.string.music_state_capture
-        ui.status == PlayerStatus.PLAYING -> R.drawable.ic_play to R.string.music_state_playing
-        ui.status == PlayerStatus.PAUSED -> R.drawable.ic_pause to R.string.music_state_paused
-        else -> R.drawable.ic_music to R.string.music_idle
-    }
-    Card {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(icon)
-            Text(stringResource(word), style = Type.strong)
+private fun DjButton(ui: MusicUi, actions: MusicActions) {
+    val palette = LocalPalette.current
+    val wide = Modifier.fillMaxWidth()
+    when {
+        !ui.available -> {
+            MainButton(stringResource(R.string.music_host_dj), R.drawable.ic_host, actions.hostDj, paint = palette.host, enabled = ui.connected)
+            Hint(stringResource(if (ui.connected) R.string.music_host_dj_hint else R.string.music_not_connected))
         }
-        val now = ui.now
+        ui.app == null -> if (ui.canCapture) MainButton(stringResource(R.string.music_capture), R.drawable.ic_capture, actions.startCapture, paint = palette.host)
+        else -> {
+            if (!ui.app.hasButtons) {
+                // Nothing plays yet, or Android does not tell what.
+                if (ui.appAllowed) {
+                    MainButton(stringResource(R.string.music_open_app), R.drawable.ic_music, actions.openApp, paint = palette.host)
+                    Hint(stringResource(R.string.music_app_start))
+                } else {
+                    Notice(stringResource(R.string.music_state_capture), palette.card, R.drawable.ic_wave)
+                    GloveButton(stringResource(R.string.music_access), R.drawable.ic_unlock, actions.allowApp, wide, palette.main)
+                    Hint(stringResource(R.string.music_access_short))
+                }
+            }
+            GloveButton(stringResource(R.string.music_capture_stop), R.drawable.ic_close, actions.stopCapture, wide)
+        }
+    }
+}
+
+/** The song, how far it is, and the buttons for everybody. Only icons, because everybody knows them. */
+@Composable
+private fun NowPlaying(ui: MusicUi, onAction: (PlayerAction) -> Unit) {
+    val palette = LocalPalette.current
+    val now = ui.now
+    Card {
         if (now == null) {
-            if (ui.status == PlayerStatus.IDLE && ui.queue.isEmpty()) Hint(stringResource(R.string.music_idle_hint))
-        } else {
-            Text(now.title, style = Type.name)
-            if (!now.artist.isNullOrBlank()) Text(now.artist)
-            Hint(ui.app?.name ?: stringResource(R.string.music_added_by, now.addedBy))
-            Progress(ui.positionMs, now.durationMs)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(R.drawable.ic_music)
+                Text(stringResource(if (ui.app.hasButtons) R.string.music_idle else R.string.music_state_capture), style = Type.strong)
+            }
+            return@Card
+        }
+        Column {
+            Text(now.title, style = Type.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val source = ui.app?.name ?: stringResource(R.string.music_added_by, now.addedBy)
+            Hint(listOfNotNull(now.artist?.takeIf { it.isNotBlank() }, source).joinToString(" · "))
+        }
+        Progress(ui.positionMs, now.durationMs)
+        if (!ui.mayControl || !ui.app.hasButtons) return@Card
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+            val one = Modifier.weight(1f).fillMaxHeight()
+            val playing = ui.status == PlayerStatus.PLAYING
+            BareButton(stringResource(R.string.music_previous), R.drawable.ic_prev, { onAction(PlayerAction.Previous) }, one)
+            BareButton(
+                stringResource(if (playing) R.string.action_pause else R.string.action_play),
+                if (playing) R.drawable.ic_pause else R.drawable.ic_play,
+                { onAction(if (playing) PlayerAction.Pause else PlayerAction.Play) },
+                Modifier.weight(1.4f).fillMaxHeight(),
+                palette.main,
+            )
+            BareButton(stringResource(R.string.action_next), R.drawable.ic_next, { onAction(PlayerAction.Next) }, one)
+        }
+        if (ui.app == null || ui.app.canSeek) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                val half = Modifier.weight(1f)
+                GloveButton(stringResource(R.string.music_back_15), null, { onAction(PlayerAction.Seek(seekTarget(ui.positionMs, -SEEK_MS, now.durationMs).toULong())) }, half, height = Sizes.indoorTouch)
+                GloveButton(stringResource(R.string.music_forward_15), null, { onAction(PlayerAction.Seek(seekTarget(ui.positionMs, SEEK_MS, now.durationMs).toULong())) }, half, height = Sizes.indoorTouch)
+            }
         }
     }
 }
@@ -176,150 +248,71 @@ private fun Progress(positionMs: Long, lengthMs: Long) {
     val time = stringResource(R.string.music_time, clockText(positionMs), clockText(lengthMs))
     val share = if (lengthMs > 0) (positionMs.toFloat() / lengthMs).coerceIn(0f, 1f) else 0f
     val description = stringResource(R.string.music_progress)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(Corner)
-            .background(palette.quiet.copy(alpha = 0.35f))
-            .semantics {
-                contentDescription = description
-                stateDescription = time
-            },
-    ) {
-        Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(palette.screen.text))
-    }
-    Text(time, style = Type.strong)
-}
-
-/** What the host, and riders with the right to it, do for everybody. */
-@Composable
-private fun Controls(ui: MusicUi, actions: MusicActions) {
-    Card(title = stringResource(R.string.music_for_everybody)) {
-        if (ui.app.hasButtons) Transport(ui, actions.player)
-        if (ui.isHost) {
-            Stepper(
-                stringResource(R.string.music_group_volume),
-                stringResource(R.string.percent, ui.volume),
-                onLess = { actions.player(PlayerAction.Volume((ui.volume - VOLUME_STEP).coerceAtLeast(0).toUByte())) },
-                onMore = { actions.player(PlayerAction.Volume((ui.volume + VOLUME_STEP).coerceAtMost(100).toUByte())) },
-                canLess = ui.volume > 0,
-                canMore = ui.volume < 100,
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(Corner)
+                .background(palette.quiet.copy(alpha = 0.35f))
+                .semantics {
+                    contentDescription = description
+                    stateDescription = time
+                },
+        ) {
+            Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(palette.main.area))
         }
-        if (ui.app == null) QueueOrder(ui, actions.player)
+        Hint(time)
     }
 }
 
-@Composable
-private fun Transport(ui: MusicUi, onAction: (PlayerAction) -> Unit) {
-    val palette = LocalPalette.current
-    val length = ui.now?.durationMs ?: 0L
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(Sizes.gap)) {
-        IconButton(stringResource(R.string.music_previous), R.drawable.ic_prev, { onAction(PlayerAction.Previous) }, Modifier.weight(3f).fillMaxHeight())
-        if (ui.status == PlayerStatus.PLAYING) {
-            IconButton(stringResource(R.string.action_pause), R.drawable.ic_pause, { onAction(PlayerAction.Pause) }, Modifier.weight(4f).fillMaxHeight(), palette.main)
-        } else {
-            IconButton(stringResource(R.string.action_play), R.drawable.ic_play, { onAction(PlayerAction.Play) }, Modifier.weight(4f).fillMaxHeight(), palette.main)
-        }
-        IconButton(stringResource(R.string.action_next), R.drawable.ic_next, { onAction(PlayerAction.Next) }, Modifier.weight(3f).fillMaxHeight())
-    }
-    if (ui.app != null && !ui.app.canSeek) return
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(Sizes.gap)) {
-        val back = seekTarget(ui.positionMs, -SEEK_MS, length)
-        val forward = seekTarget(ui.positionMs, SEEK_MS, length)
-        GloveButton(stringResource(R.string.music_back_15), R.drawable.ic_minus, { onAction(PlayerAction.Seek(back.toULong())) }, Modifier.weight(1f).fillMaxHeight(), enabled = ui.now != null)
-        GloveButton(stringResource(R.string.music_forward_15), R.drawable.ic_plus, { onAction(PlayerAction.Seek(forward.toULong())) }, Modifier.weight(1f).fillMaxHeight(), enabled = ui.now != null)
-    }
-}
-
-@Composable
-private fun QueueOrder(ui: MusicUi, onAction: (PlayerAction) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(Sizes.gap)) {
-        ToggleButton(
-            stringResource(if (ui.shuffle) R.string.music_shuffle_on else R.string.music_shuffle_off),
-            R.drawable.ic_shuffle,
-            ui.shuffle,
-            { onAction(PlayerAction.Shuffle(!ui.shuffle)) },
-            Modifier.weight(1f).fillMaxHeight(),
-        )
-        val repeatText = when (ui.repeat) {
-            Repeat.OFF -> R.string.music_repeat_off
-            Repeat.ALL -> R.string.music_repeat_all
-            Repeat.ONE -> R.string.music_repeat_one
-        }
-        val nextRepeat = when (ui.repeat) {
-            Repeat.OFF -> Repeat.ALL
-            Repeat.ALL -> Repeat.ONE
-            Repeat.ONE -> Repeat.OFF
-        }
-        ToggleButton(stringResource(repeatText), R.drawable.ic_repeat, ui.repeat != Repeat.OFF, { onAction(PlayerAction.Repeat(nextRepeat)) }, Modifier.weight(1f).fillMaxHeight())
-    }
-}
-
-/** Where the host sends the sound of a music app to the group, and stops it. */
-@Composable
-private fun OtherAppCard(ui: MusicUi, actions: MusicActions) {
-    Card(title = stringResource(R.string.music_app)) {
-        if (ui.app == null) {
-            Text(stringResource(R.string.music_app_why))
-            GloveButton(stringResource(R.string.music_capture), R.drawable.ic_capture, actions.startCapture, Modifier.fillMaxWidth())
-            Hint(stringResource(R.string.music_capture_hint))
-        } else {
-            if (!ui.app.hasButtons) Text(stringResource(R.string.music_app_start))
-            if (!ui.appAllowed) {
-                Text(stringResource(R.string.music_access_why))
-                GloveButton(stringResource(R.string.music_access), R.drawable.ic_unlock, actions.allowApp, Modifier.fillMaxWidth())
-            }
-            GloveButton(stringResource(R.string.music_capture_stop), R.drawable.ic_close, actions.stopCapture, Modifier.fillMaxWidth(), LocalPalette.current.danger)
-        }
-    }
-}
-
-/** The songs that the music app of the host tells about. */
+/** The songs that the music app of the host tells about. A touch plays one. */
 @Composable
 private fun Playlist(app: OtherApp, mayControl: Boolean, onAction: (PlayerAction) -> Unit) {
     val name = app.name ?: return
-    Text(stringResource(R.string.music_playlist), style = Type.title)
-    if (app.playlist.isEmpty()) Text(stringResource(R.string.music_no_playlist, name))
-    app.playlist.forEach { song ->
-        val isCurrent = song.id == app.current
-        Card {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (isCurrent) AppIcon(R.drawable.ic_wave)
-                Column(Modifier.weight(1f).semantics { selected = isCurrent }) {
-                    Text(song.title, style = Type.title)
-                    song.artist?.let { Text(it) }
-                }
-                if (mayControl && !isCurrent) {
-                    val play = stringResource(R.string.music_play_song, song.title)
-                    IconButton(stringResource(R.string.action_play), R.drawable.ic_play, { onAction(PlayerAction.Jump(song.id)) }, Modifier.semantics { contentDescription = play })
-                }
-            }
+    if (app.playlist.isEmpty()) return Hint(stringResource(R.string.music_no_playlist, name))
+    var all by rememberSaveable { mutableStateOf(false) }
+    // The song of now and what comes after it matter most.
+    val from = app.playlist.indexOfFirst { it.id == app.current }.coerceAtLeast(0)
+    val shown = if (all) app.playlist else app.playlist.drop(from).take(SHORT_LIST)
+    Group(title = stringResource(R.string.music_playlist)) {
+        shown.forEach { song ->
+            val isCurrent = song.id == app.current
+            val play = stringResource(R.string.music_play_song, song.title)
+            SongRow(
+                song.title,
+                song.artist,
+                if (isCurrent) R.drawable.ic_wave else R.drawable.ic_play.takeIf { mayControl },
+                Modifier.semantics { selected = isCurrent },
+                play,
+                { onAction(PlayerAction.Jump(song.id)) }.takeIf { mayControl && !isCurrent },
+            )
         }
     }
+    if (shown.size < app.playlist.size) GloveButton(stringResource(R.string.music_show_all, app.playlist.size), R.drawable.ic_down, { all = true }, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
 }
 
-/** Music on or off, and how loud, for these ears only. */
 @Composable
-internal fun MyEars(on: Boolean, level: Int, onOn: (Boolean) -> Unit, onLevel: (Int) -> Unit) {
-    Card(title = stringResource(R.string.music_for_you)) {
-        ToggleButton(
-            stringResource(if (on) R.string.music_on else R.string.music_off),
-            if (on) R.drawable.ic_music else R.drawable.ic_volume,
-            on,
-            { onOn(!on) },
-            Modifier.fillMaxWidth(),
-        )
-        Stepper(
-            stringResource(R.string.music_my_volume),
-            stringResource(R.string.level_value, level, AppSettings.MAX_LEVEL),
-            onLess = { onLevel(level - 1) },
-            onMore = { onLevel(level + 1) },
-            canLess = level > 0,
-            canMore = level < AppSettings.MAX_LEVEL,
-        )
-        Hint(stringResource(R.string.music_ears_hint))
+private fun SongRow(title: String, line: String?, @DrawableRes icon: Int?, modifier: Modifier = Modifier, spoken: String? = null, onClick: (() -> Unit)? = null) {
+    val palette = LocalPalette.current
+    CompositionLocalProvider(LocalContentColor provides palette.card.text) {
+        Row(
+            modifier
+                .fillMaxWidth()
+                .background(palette.card.area)
+                .then(if (onClick != null) Modifier.gloveClick(label = spoken, onClick = onClick) else Modifier)
+                .then(if (onClick != null && spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier)
+                .heightIn(min = Sizes.touch)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = Type.strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!line.isNullOrBlank()) Hint(line)
+            }
+            if (icon != null) AppIcon(icon)
+        }
     }
 }
 
@@ -329,80 +322,73 @@ private fun SkipButton(ui: MusicUi, onVote: () -> Unit) {
     GloveButton(text, R.drawable.ic_next, onVote, Modifier.fillMaxWidth(), enabled = !ui.voted)
 }
 
+/** Song files of the host. A row opens its buttons only when somebody touches it. */
 @Composable
 private fun Queue(ui: MusicUi, actions: MusicActions) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    Text(stringResource(R.string.music_queue), style = Type.title)
-    if (ui.queue.isEmpty()) {
-        Text(stringResource(R.string.music_queue_empty))
-        return
+    var opened by rememberSaveable { mutableStateOf<Long?>(null) }
+    if (ui.isMember) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+            GloveButton(stringResource(R.string.music_add_songs), R.drawable.ic_plus, actions.addSongs, Modifier.weight(1f).fillMaxHeight())
+            if (ui.mayControl && ui.queue.isNotEmpty()) QueueOrder(ui, actions.player)
+        }
     }
-    ui.queue.forEachIndexed { index, row ->
-        Card {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("${index + 1}", Modifier.width(36.dp), style = Type.title)
-                Column(Modifier.weight(1f)) {
-                    Text(row.title, style = Type.title)
-                    if (!row.artist.isNullOrBlank()) Text(row.artist)
-                    Hint(stringResource(R.string.music_added_by, row.addedBy))
-                }
-            }
-            if (ui.isHost) {
-                QueueButtons(row, index, ui.queue.size, actions)
-            } else if (row.mine) {
-                RemoveButton(row, actions, Modifier.fillMaxWidth())
+    if (ui.queue.isEmpty()) return
+    Group(title = stringResource(R.string.music_queue)) {
+        ui.queue.forEachIndexed { index, row ->
+            val mayChange = ui.isHost || row.mine
+            val id = row.id.toLong()
+            Column(Modifier.background(LocalPalette.current.card.area)) {
+                SongRow(
+                    row.title,
+                    listOfNotNull(row.artist?.takeIf { it.isNotBlank() }, stringResource(R.string.music_added_by, row.addedBy)).joinToString(" · "),
+                    R.drawable.ic_down.takeIf { mayChange },
+                    onClick = { opened = if (opened == id) null else id }.takeIf { mayChange },
+                )
+                AnimatedVisibility(mayChange && opened == id) { QueueButtons(row, index, ui, actions) }
             }
         }
     }
-    if (ui.isHost) {
-        if (asking) {
-            ConfirmCard(
-                stringResource(R.string.music_clear_ask),
-                stringResource(R.string.music_clear),
-                onYes = {
-                    asking = false
-                    actions.clear()
-                },
-                onNo = { asking = false },
-            )
-        } else {
-            GloveButton(stringResource(R.string.music_clear), R.drawable.ic_trash, { asking = true }, Modifier.fillMaxWidth())
-        }
+    if (!ui.isHost) return
+    if (asking) {
+        ConfirmCard(
+            stringResource(R.string.music_clear_ask),
+            stringResource(R.string.music_clear),
+            onYes = {
+                asking = false
+                actions.clear()
+            },
+            onNo = { asking = false },
+        )
+    } else {
+        GloveButton(stringResource(R.string.music_clear), R.drawable.ic_trash, { asking = true }, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
     }
 }
 
 @Composable
-private fun QueueButtons(row: MusicRow, index: Int, size: Int, actions: MusicActions) {
-    val up = moveTarget(index, -1, size)
-    val down = moveTarget(index, 1, size)
-    val moveUp = stringResource(R.string.music_move_up, row.title)
-    val moveDown = stringResource(R.string.music_move_down, row.title)
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(Sizes.gap)) {
-        IconButton(
-            stringResource(R.string.music_up),
-            R.drawable.ic_up,
-            { up?.let { actions.move(row.id, it) } },
-            Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = moveUp },
-            enabled = up != null,
-        )
-        IconButton(
-            stringResource(R.string.music_down),
-            R.drawable.ic_down,
-            { down?.let { actions.move(row.id, it) } },
-            Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = moveDown },
-            enabled = down != null,
-        )
-        RemoveButton(row, actions, Modifier.weight(1f).fillMaxHeight())
+private fun QueueOrder(ui: MusicUi, onAction: (PlayerAction) -> Unit) {
+    val palette = LocalPalette.current
+    val (repeatText, next) = when (ui.repeat) {
+        Repeat.OFF -> R.string.music_repeat_off to Repeat.ALL
+        Repeat.ALL -> R.string.music_repeat_all to Repeat.ONE
+        Repeat.ONE -> R.string.music_repeat_one to Repeat.OFF
     }
+    BareButton(stringResource(if (ui.shuffle) R.string.music_shuffle_on else R.string.music_shuffle_off), R.drawable.ic_shuffle, { onAction(PlayerAction.Shuffle(!ui.shuffle)) }, paint = if (ui.shuffle) palette.main else palette.plain)
+    BareButton(stringResource(repeatText), if (ui.repeat == Repeat.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat, { onAction(PlayerAction.Repeat(next)) }, paint = if (ui.repeat == Repeat.OFF) palette.plain else palette.main)
 }
 
 @Composable
-private fun RemoveButton(row: MusicRow, actions: MusicActions, modifier: Modifier) {
-    val remove = stringResource(R.string.music_remove, row.title)
-    IconButton(
-        stringResource(R.string.music_remove_short),
-        R.drawable.ic_trash,
-        { actions.remove(row.id) },
-        modifier.semantics { contentDescription = remove },
-    )
+private fun QueueButtons(row: MusicRow, index: Int, ui: MusicUi, actions: MusicActions) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
+        val one = Modifier.weight(1f)
+        if (ui.isHost) {
+            val up = moveTarget(index, -1, ui.queue.size)
+            val down = moveTarget(index, 1, ui.queue.size)
+            BareButton(stringResource(R.string.music_move_up, row.title), R.drawable.ic_up, { up?.let { actions.move(row.id, it) } }, one, enabled = up != null)
+            BareButton(stringResource(R.string.music_move_down, row.title), R.drawable.ic_down, { down?.let { actions.move(row.id, it) } }, one, enabled = down != null)
+        }
+        BareButton(stringResource(R.string.music_remove, row.title), R.drawable.ic_trash, { actions.remove(row.id) }, one, LocalPalette.current.danger)
+    }
 }
+
+private const val SHORT_LIST = 5

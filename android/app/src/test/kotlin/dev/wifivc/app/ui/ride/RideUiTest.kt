@@ -4,7 +4,10 @@ import dev.wifivc.engine.model.RunState
 import dev.wifivc.engine.model.Race
 import dev.wifivc.app.network.problemFor
 import dev.wifivc.app.network.WifiState
+import dev.wifivc.app.network.NameHidden
 import dev.wifivc.app.network.WifiProblem
+import dev.wifivc.app.network.WifiView
+import dev.wifivc.app.network.wifiView
 import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.channel
 import dev.wifivc.app.connected
@@ -128,30 +131,29 @@ class RideUiTest {
     private val dj = member("DJ_Mina", kind = MemberKind.DJ)
 
     @Test
-    fun `the host plays and pauses for everybody`() {
+    fun `the host plays and pauses for everybody, and has the volume in the music app`() {
         val playing = connected { copy(hub = hub(isMine = true, Role.HOST), player = wind) }
-        assertEquals(MusicBar.Music("Wind", MusicButtons.Player, playing = true, on = true, level = 5), music(playing))
+        assertEquals(MusicBar.Music("Wind", MusicButtons.Player, playing = true, volume = null), music(playing))
         assertFalse(music(playing.copy(player = player(PlayerStatus.PAUSED, queueItem(1UL, "Wind")))).playing)
-        assertEquals(MusicButtons.Choose, music(playing.copy(player = null)).buttons)
+        assertEquals(MusicButtons.None, music(playing.copy(player = null)).buttons)
     }
 
     @Test
     fun `riders control the music only when they may`() {
         val room = connected { copy(members = listOf(dj), hub = hub(), player = wind) }
         assertEquals(MusicButtons.Player, music(room).buttons)
-        assertEquals(MusicButtons.Mine, music(room.copy(hub = hub(ridersControl = false))).buttons)
-        assertEquals(MusicButtons.Mine, music(room.copy(hub = hub(role = Role.GUEST))).buttons)
-        assertEquals(MusicButtons.Mine, music(room.copy(hub = null)).buttons)
+        assertEquals(MusicButtons.None, music(room.copy(hub = hub(ridersControl = false))).buttons)
+        assertEquals(MusicButtons.None, music(room.copy(hub = hub(role = Role.GUEST))).buttons)
+        assertEquals(MusicButtons.None, music(room.copy(hub = null)).buttons)
         val quiet = music(room, settings.copy(musicOn = false, musicLevel = 3))
-        assertFalse(quiet.on)
-        assertEquals(3, quiet.level)
+        assertEquals(MusicBar.Volume(on = false, level = 3), quiet.volume)
     }
 
     @Test
     fun `the host controls another app only when it tells what it plays`() {
         val known = connected { copy(hub = hub(isMine = true, Role.HOST), player = wind, app = otherApp()) }
         assertEquals(MusicButtons.Player, music(known).buttons)
-        assertEquals(MusicButtons.Mine, music(known.copy(player = player(item = null), app = otherApp(name = null, songs = 0))).buttons)
+        assertEquals(MusicButtons.None, music(known.copy(player = player(item = null), app = otherApp(name = null, songs = 0))).buttons)
     }
 
     // The way down
@@ -170,10 +172,10 @@ class RideUiTest {
 
     @Test
     fun `a missing or another Wi-Fi explains why it cannot connect`() {
-        val none = PhoneView(wifi = WifiProblem.NoWifi)
+        val none = PhoneView(wifi = WifiView(group = "Slope Wi-Fi", problem = WifiProblem.NoWifi))
         val waiting = EMPTY_ROOM.copy(link = Link.Waiting)
-        assertEquals(Zone.WrongWifi(WifiProblem.NoWifi), ui(waiting, phone = none).zone)
-        assertEquals(Zone.WrongWifi(WifiProblem.NoWifi), ui(waiting.copy(link = Link.Failed(LinkProblem.NoAnswer)), phone = none).zone)
+        assertEquals(Zone.WrongWifi(WifiProblem.NoWifi, "Slope Wi-Fi"), ui(waiting, phone = none).zone)
+        assertEquals(Zone.WrongWifi(WifiProblem.NoWifi, "Slope Wi-Fi"), ui(waiting.copy(link = Link.Failed(LinkProblem.NoAnswer)), phone = none).zone)
         // Other problems are about the server, and a connection that works is never questioned.
         assertEquals(Zone.Trouble(LinkProblem.WrongPassword), ui(waiting.copy(link = Link.Failed(LinkProblem.WrongPassword)), phone = none).zone)
         assertEquals(Zone.Talk(TalkMode.HOLD, onAir = false), ui(connected(), phone = none).zone)
@@ -189,6 +191,28 @@ class RideUiTest {
         // Nobody knows where a name leads, so there is no warning.
         assertEquals(null, wifi.problemFor("slope.lan"))
         assertEquals(null, wifi.problemFor("192.168.8.1.5"))
+    }
+
+    @Test
+    fun `the names tell two routers with the same addresses apart`() {
+        val state = WifiState("192.168.8.55", "192.168.8.1", 24)
+        fun view(name: String?, group: String?, hidden: NameHidden? = null) = wifiView(state, name, "192.168.8.1", group, hidden)
+        assertEquals(WifiProblem.OtherWifi, view("Cafe", "Group").problem)
+        assertEquals(null, view("Group", "Group").problem)
+        // The first time, or without the permission, only the address counts.
+        assertEquals(null, view("Cafe", null).problem)
+        assertEquals(null, view(null, "Group", NameHidden.NotAllowed).problem)
+        assertEquals(NameHidden.NotAllowed, view(null, "Group", NameHidden.NotAllowed).hidden)
+    }
+
+    @Test
+    fun `where the voice works, the Wi-Fi is right`() {
+        val other = PhoneView(wifi = WifiView("Cafe", "Group", WifiProblem.OtherWifi))
+        assertTrue(ui(connected(), phone = other).rightWifi)
+        assertFalse(ui(EMPTY_ROOM, phone = other).rightWifi)
+        assertTrue(ui(EMPTY_ROOM, phone = PhoneView(wifi = WifiView("Group", "Group"))).rightWifi)
+        // Nobody knows yet.
+        assertFalse(ui(EMPTY_ROOM, phone = PhoneView(wifi = WifiView("Cafe", null))).rightWifi)
     }
 
     // Riders and the rest
@@ -213,15 +237,14 @@ class RideUiTest {
 
     @Test
     fun `phone values and the unread count go through`() {
-        val result = ui(connected(), phone = PhoneView(signalDbm = -60, battery = 80), unread = 3)
+        val result = ui(connected(), phone = PhoneView(signalDbm = -60), unread = 3)
         assertEquals(-60, result.signalDbm)
-        assertEquals(80, result.battery)
         assertEquals(3, result.unread)
     }
 
     @Test
-    fun `the host name comes from the hub`() {
-        assertEquals("Mina", ui(connected { copy(hub = hub()) }).hostName)
-        assertEquals(null, ui(connected()).hostName)
+    fun `the name of my channel is shown`() {
+        assertEquals("Slope", ui(connected()).channel)
+        assertEquals(null, ui(EMPTY_ROOM).channel)
     }
 }

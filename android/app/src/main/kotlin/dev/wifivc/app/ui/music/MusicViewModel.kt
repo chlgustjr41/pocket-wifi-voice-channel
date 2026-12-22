@@ -7,12 +7,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.wifivc.app.R
 import dev.wifivc.app.audio.MusicApp
 import dev.wifivc.app.audio.canCapture
 import dev.wifivc.app.core.AppResult
+import dev.wifivc.app.core.Message
 import dev.wifivc.app.core.Messages
 import dev.wifivc.app.core.orTell
 import dev.wifivc.app.core.result
+import dev.wifivc.app.host.HostControl
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.service.RoomService
 import dev.wifivc.app.settings.SettingsStore
@@ -33,6 +36,7 @@ class MusicViewModel @Inject constructor(
     private val room: VoiceRoom,
     private val settings: SettingsStore,
     private val messages: Messages,
+    private val host: HostControl,
     musicApp: MusicApp,
 ) : ViewModel() {
     private val clock = ProgressClock(SystemClock::elapsedRealtime)
@@ -52,6 +56,13 @@ class MusicViewModel @Inject constructor(
         val song = state.player?.item?.id
         musicUi(state, all, clock.positionMs(state.player), voted != null && voted == song, canCapture, appAllowed)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
+
+    /** The short way: everything else keeps its last setting, and a missing group PIN is made. */
+    fun hostDj() {
+        viewModelScope.launch { host.start().orTell(messages) }
+    }
+
+    fun noMusicApp() = messages.show(Message.News(R.string.music_no_app))
 
     fun player(action: PlayerAction) {
         viewModelScope.launch { room.ask { player(action) }.orTell(messages) }

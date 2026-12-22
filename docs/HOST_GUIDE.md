@@ -10,7 +10,7 @@ You need the GL-AR300M16-Ext router, a USB battery, and a cable to your home rou
 2. Join the Wi-Fi that is printed on the router. Open `http://192.168.8.1` and choose an admin password.
    Write down the firmware version that the page shows.
 3. Install WiFiVC on your phone and go through its 6 steps.
-4. Open **Me**, **Host**, **Router**. Sign in with the admin password. It stays encrypted on this phone.
+4. Open **Me**, **Become the host**, **Router**. Sign in with the admin password. It stays encrypted on this phone.
 5. Tap **Set up the router**, then **Start the setup**. The app does five things, and you can run them again at any time:
    1. Saves the old settings on this phone
    2. Adds the WiFiVC files
@@ -35,9 +35,12 @@ The app puts the voice password on your phone by itself.
 1. Power on the router. Wait 1 to 2 minutes.
 2. Join its Wi-Fi with your phone. If Android says that there is no internet, choose to stay connected.
 3. Open WiFiVC and touch **Join**.
-4. Open **Me**, **Host**. Choose the **Group PIN** and touch **Become the host**.
-5. Start the music. See section 4.
-6. Others scan the QR code on this screen, or open `slope.lan`.
+4. Open **Music** and touch **Host DJ**. Your phone is now the host and the DJ. If you never chose a group PIN, the app makes one.
+5. Touch **Play another app** and start your playlist. See section 4.
+6. Open **Host**. Others scan the QR code there, or open `slope.lan`. The group PIN is next to the code.
+
+The top of the Ride screen shows the name of your Wi-Fi, and whether it is the Wi-Fi of the group. Touch it once to allow
+the location. Android tells an app the Wi-Fi name only with this permission.
 
 Carry the router high and outside the bag if you can. Your body and other people make the signal weaker.
 
@@ -49,7 +52,7 @@ There are two ways, and you can change between them at any time.
 
 The group hears what the app plays, also without internet when the playlist is downloaded.
 
-1. **Host**, **Open music**, **Play another app**. Android asks for the microphone the first time, and
+1. **Music**, **Host DJ**, then **Play another app** in the same place. Android asks for the microphone the first time, and
    for a recording every time. Choose the whole screen. WiFiVC takes only the sound, never the picture.
 2. Touch **Allow access** and turn on **WiFiVC**. Only the first time. Then you and the riders see the songs and
    can control them. Without it the group only hears the music.
@@ -65,41 +68,46 @@ The group hears what the app plays, also without internet when the playlist is d
 
 ### Songs that are files on your phone
 
-1. **Host**, **Add a folder**. Choose the folder with your songs. Only the first time.
+1. **Music**, **Music settings**, **Music folders**, **Add a folder**. Choose the folder with your songs. Only the first time.
 2. **Music**, **Add songs**.
 
-To change the order, touch **Up** and **Down** next to a song. Riders with the PIN can add and upload songs.
+To change the order or remove a song, touch the song. Its buttons open below it. Riders with the PIN can add and upload songs.
 
 ### Who controls the music
 
 You control it on the Ride screen, in the notification, or in **Music**. Riders with the PIN can also
-play, pause, go to the next song and choose a song, in the app and on the channel page. Only you can change the
-volume for everybody.
+play, pause, go to the next song and choose a song, in the app and on the channel page.
 
-To keep the music to yourself, turn off **Host**, **Host settings**, **Riders may control the music**. Riders can
+To keep the music to yourself, turn off **Music**, **Riders may control the music**. Riders can
 then only vote to skip a song. Quieter music while somebody talks is in the same place.
 
-There are two volumes. **Host**, **Music volume for everybody** changes it for the whole group. The minus and plus
-on the Ride screen change it only for you.
+Each rider sets the music volume for their own ears. You have no volume in WiFiVC while you are the DJ: use your music
+app and the volume keys of the phone.
 
 ## 5. People
 
 - **Riders** shows everybody with battery and signal.
 - To remove a person, touch them and then **Remove from the channel**. This needs the admin password of the
   voice server. The app knows it when it has set up the router itself.
-- Touch **New PIN** when the group changes. Everybody then needs the new PIN.
+- Touch **Host**, **Change the group PIN**, **New PIN** when the group changes. Everybody then needs the new PIN.
 
 ### Race
 
-1. Open **Host**, **Race**. Set the length of the course if you know it. The app needs it for the speed.
-2. Touch **Start a race**. The rules appear in the chat, in the language of your app.
-3. Each rider writes `go` at the start and `goal` at the bottom, or uses the button in the app or on the page.
-   In Mumble they write it in the channel chat.
+1. Measure the slope, once per slope. Open **Host**, **Race**. Stand still at the start and touch **I am at the start**.
+   Ride down, stand still at the finish and touch **I am at the finish**. Each takes about 10 seconds with a good
+   signal, and up to 4 minutes without one. Or set the length by hand.
+2. Touch **Start a race**, there or in the second view of the Ride screen (**Controls**). The rules appear in the chat.
+3. Each rider writes `/go` at the start and `/goal` at the bottom, or uses the button in the app or on the page.
+   In Mumble they write it in the channel chat. The slash is important: a plain "go" is only chat.
 4. The chat shows the time, the average speed and the place. The best run of each rider counts.
-5. Touch **End the race**. The chat shows the final ranking.
+5. Touch **End the race** two times. The chat shows the final ranking.
 
-Your phone measures the time when the word arrives. So a rider who is out of range at the start or at the bottom gets
-no exact time. The speed is an average: length divided by time. The app does not use GPS.
+Your phone measures the time when the command arrives. So a rider who is out of range at the start or at the bottom gets
+no exact time. The speed is an average: length divided by time.
+
+The length is a straight line through the air, with the height difference in it. Curves are not in it, so the real way
+is longer. The app shows how many metres the length can be wrong. It uses GPS only while you measure. It keeps the two
+places only until the app closes, and it saves and shares only the length.
 
 ## 6. Another host
 
@@ -143,9 +151,9 @@ normal, because there is no internet.
 | Nothing helps | Hold the reset button of the router for 10 seconds. Then run step 1 again, or **Backup**, **Restore**. |
 | Nobody hears your music app | Does it play on the phone? Try YouTube Music to compare. Some apps do not let others record their sound. |
 | The songs of your music app do not show | **Music**, **Allow access**. Then start the song again. |
-| Music has gaps | Use a lower **Music quality** in the host settings. Go closer to the riders. |
+| Music has gaps | Use a lower **Music quality** under **Music**, **Advanced**. Go closer to the riders. |
 
-To get help, open **Settings**, **Diagnostics**, **Save as a file**. The file has no passwords.
+To get help, open **Me**, **Advanced**, **Diagnostics**, **Save as a file**. The file has no passwords.
 
 ## Try it at home without the router
 
@@ -191,9 +199,9 @@ Phone and PC must be on the same home network. Do not use a guest Wi-Fi. Run all
 
 ### Host
 
-1. On the phone: **Host**. Choose a **Group PIN** and touch **Become the host**.
+1. On the phone: **Music**, **Host DJ**.
 2. Start the music with section 4: your music app, or a folder with songs.
-3. On the PC open the address that the phone shows under **Channel page**. Type a name and the PIN.
+3. On the PC open the address that the phone shows on the **Host** tab. Type a name and the PIN.
 4. Touch **Listen here**. Then open **Music** on the page: pause, go to the next song, choose a song of the playlist.
 5. Lock the phone for 2 minutes. The PC must still hear the music.
 
@@ -208,4 +216,4 @@ Phone and PC must be on the same home network. Do not use a guest Wi-Fi. Run all
 | The PC does not find the phone by cable | Copy `app-debug.apk` to the phone and open it there in **My Files**. |
 
 When you finish: `docker compose -f tools/test-server/compose.yaml stop`, and turn **Auto Blocker** on again.
-On the slope change back: **Me**, **Settings**, **Voice server**, **Slope**, **Save**.
+On the slope change back: **Me**, **Voice server**, **Slope**, **Save**.

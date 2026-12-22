@@ -119,10 +119,18 @@ internal class RidersContentTest(language: Language) : InBothLanguages(language)
 
     @Test
     fun `the DJ has ears for the music and cannot be removed`() {
-        show(ui(iAmHost = true))
+        show(ui(iAmHost = false))
         rule.press("DJ_Host")
         rule.assertMissing(text(R.string.riders_remove))
         rule.press(text(R.string.music_on))
         assertEquals(listOf("on:false"), calls)
+    }
+
+    @Test
+    fun `the host has the volume in the music app and not here`() {
+        show(ui(iAmHost = true))
+        rule.press("DJ_Host")
+        rule.assertMissing(text(R.string.music_my_volume))
+        rule.assertMissing(text(R.string.riders_remove))
     }
 }

@@ -4,9 +4,7 @@
     <string name="status_failed">Cannot join</string>
     <string name="status_edge">Very weak</string>
     <string name="status_silent">Silent</string>
-    <string name="no_host">No host</string>
     <string name="signal_spoken">Signal %1$d dBm</string>
-    <string name="battery_spoken">Battery: %1$d%%</string>
 
     <!-- Riders -->
     <string name="nobody_here">Nobody else is here yet</string>
@@ -18,9 +16,7 @@
 
     <!-- Between the riders and the talk zone -->
     <string name="lock">Lock</string>
-    <string name="no_dj">No DJ</string>
     <string name="other_app">Another app</string>
-    <string name="choose_songs">Choose songs</string>
     <string name="music_on">Music is on</string>
     <string name="music_off">Music is off</string>
     <string name="unlock">Hold 2 s to unlock</string>
@@ -42,16 +38,13 @@
     <string name="zone_talking">Talking</string>
 
     <!-- The menu -->
-    <string name="silence_on">Silence</string>
-    <string name="silence_off">Hear again</string>
     <string name="music_title">Music</string>
     <string name="chat_title">Chat</string>
     <string name="riders_title">Riders</string>
     <string name="host_title">Host</string>
-    <string name="settings_title">Settings</string>
 
     <!-- Sound -->
-    <string name="sound_title">Sound</string>
+    <string name="sound_title">Sound and mic</string>
     <string name="sound_earwear">Earwear</string>
     <string name="sound_earwear_hint">Talk and listen with the earwear. Music sounds like a phone call.</string>
     <string name="sound_phone_mic">Phone mic, good sound</string>
@@ -59,7 +52,6 @@
     <string name="sound_auto">Automatic</string>
     <string name="sound_auto_hint">Good sound, and the mic of the earwear while you talk. Starting to talk takes a moment.</string>
     <string name="sound_no_earwear">No earwear found. The phone itself plays the sound.</string>
-    <string name="sound_now">Right now</string>
     <string name="sound_you_hear">You hear with</string>
     <string name="sound_microphone">You talk into</string>
     <string name="sound_phone">Phone</string>
@@ -73,7 +65,6 @@
     <string name="ride_mic_off">Mic off</string>
     <string name="ride_sound">Sound</string>
     <string name="ride_sound_off">Sound off</string>
-    <string name="ride_my_volume">My volume %1$s</string>
     <string name="ride_music_less">Music quieter for you</string>
     <string name="ride_music_more">Music louder for you</string>
     <string name="rider_down">Down</string>
@@ -86,4 +77,12 @@
     <string name="zone_other_wifi">Other Wi-Fi</string>
     <string name="zone_wifi_hint">Join the Wi-Fi of the group. Touch to open the Wi-Fi list.</string>
     <string name="zone_retry_hint">Touch to try again</string>
+    <string name="ride_controls">Controls</string>
+    <string name="ride_no_dj">No DJ yet. Open Music</string>
+    <string name="wifi_open">Wi-Fi</string>
+    <string name="wifi_wrong_name">Wrong Wi-Fi: %1$s</string>
+    <string name="wifi_wrong">Wrong Wi-Fi</string>
+    <string name="wifi_unnamed">Show the Wi-Fi name</string>
+    <string name="wifi_right_spoken">Right Wi-Fi: %1$s</string>
+    <string name="zone_wifi_hint_name">Join %1$s. Touch to open the Wi-Fi list.</string>
 </resources>
