@@ -9,10 +9,11 @@ import { Music } from './Music';
 import { PlayerBar } from './Player';
 import { ChannelList, RiderGroups } from './Riders';
 import { Sheet } from './Settings';
+import { PortalBox } from './Start';
 import { PlatformSwitch, Step, StepConnect, StepGet, useInVoice } from './Steps';
 import type { Key } from '../i18n';
 
-type Tab = 'riders' | 'chat' | 'music' | 'connect';
+type Tab = 'music' | 'chat' | 'riders' | 'connect';
 
 function ConnectPanel() {
   const c = useController();
@@ -36,9 +37,11 @@ function ConnectPanel() {
 
 function Banners() {
   const s = useAppState();
+  const { portal } = useController().env;
   const { t } = useT();
   return (
     <>
+      {portal && <PortalBox />}
       {s.hub && !s.hub.hub.online && (
         <div className="banner warn" role="status"><IconAlert /> <span>{t('banner.voiceOffline')}</span></div>
       )}
@@ -54,20 +57,21 @@ export function AppView(props: { onSettings: () => void }) {
   const s = useAppState();
   const { t, tn } = useT();
   const desktop = useMedia('(min-width: 900px)');
-  const [tab, setTab] = useState<Tab>('riders');
+  const [tab, setTab] = useState<Tab>('music');
   const hub = s.hub;
 
-  const centre = tab === 'music' ? 'music' : 'chat';
-  const chatShown = desktop ? tab !== 'music' && tab !== 'connect' : tab === 'chat';
+  const centre = tab === 'chat' ? 'chat' : 'music';
+  const chatShown = tab === 'chat';
+  const music = <Music onVoice={() => setTab('connect')} />;
   useEffect(() => {
     c.setChatVisible(chatShown);
     return () => c.setChatVisible(false);
   }, [c, chatShown]);
 
   const tabs: { id: Tab; label: Key; icon: ReactNode }[] = [
-    { id: 'riders', label: 'tab.riders', icon: <IconUsers /> },
-    { id: 'chat', label: 'tab.chat', icon: <IconChat /> },
     { id: 'music', label: 'tab.music', icon: <IconMusic /> },
+    { id: 'chat', label: 'tab.chat', icon: <IconChat /> },
+    { id: 'riders', label: 'tab.riders', icon: <IconUsers /> },
     { id: 'connect', label: 'tab.connect', icon: <IconPlug /> },
   ];
 
@@ -101,14 +105,14 @@ export function AppView(props: { onSettings: () => void }) {
           </aside>
           <main className="col-centre">
             <div className="seg" role="group" aria-label={t('tab.view')}>
-              <button type="button" className="seg-btn" aria-pressed={centre === 'chat'} onClick={() => setTab('chat')}>
-                <IconChat /> {t('tab.chat')}{s.chat.unread > 0 && centre !== 'chat' && <span className="dot" role="img" aria-label={t('chat.unread')} />}
-              </button>
               <button type="button" className="seg-btn" aria-pressed={centre === 'music'} onClick={() => setTab('music')}>
                 <IconMusic /> {t('tab.music')}
               </button>
+              <button type="button" className="seg-btn" aria-pressed={centre === 'chat'} onClick={() => setTab('chat')}>
+                <IconChat /> {t('tab.chat')}{s.chat.unread > 0 && centre !== 'chat' && <span className="dot" role="img" aria-label={t('chat.unread')} />}
+              </button>
             </div>
-            {centre === 'chat' ? <Chat /> : <Music />}
+            {centre === 'chat' ? <Chat /> : music}
           </main>
           <aside className="col-right">
             <h2>{t('tab.riders')}</h2>
@@ -117,7 +121,7 @@ export function AppView(props: { onSettings: () => void }) {
         </div>
         <PlayerBar />
         {tab === 'connect' && (
-          <Sheet title={t('tab.connect')} onClose={() => setTab('chat')}><ConnectPanel /></Sheet>
+          <Sheet title={t('tab.connect')} onClose={() => setTab('music')}><ConnectPanel /></Sheet>
         )}
       </div>
     );
@@ -136,7 +140,7 @@ export function AppView(props: { onSettings: () => void }) {
           </div>
         )}
         {tab === 'chat' && <Chat />}
-        {tab === 'music' && <Music />}
+        {tab === 'music' && music}
         {tab === 'connect' && <ConnectPanel />}
       </main>
       {showMini && tab !== 'music' && <PlayerBar compact onOpen={() => setTab('music')} />}

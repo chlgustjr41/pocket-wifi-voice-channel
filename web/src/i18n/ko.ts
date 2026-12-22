@@ -7,8 +7,11 @@ export const ko: Record<keyof typeof en, string> = {
   'splash.loading': '불러오는 중…',
   'guest.name': '손님',
 
-  'start.headline': '슬로프에서 대화해요',
-  'start.lead': '이 Wi-Fi에서 우리 그룹만 쓰는 음성 채널이에요. 인터넷은 필요 없어요.',
+  'start.headline': '음악을 조작해요',
+  'start.lead': '재생목록을 보고, 곡을 고르고, 그룹과 채팅해요. 대화는 음성 앱에서 해요.',
+  'start.voice': '음성 앱: Mumble 받기',
+  'voice.missing': '아직 음성 채널에 없어요.',
+  'voice.open': '연결',
   'status.looking': '허브를 찾는 중…',
   'status.unreachable': '허브에 연결할 수 없어요. 휴대폰이 WiFiVC Wi-Fi에 연결되어 있는지 확인해 주세요.',
   'status.riders.one': '{n}명 접속 중',
@@ -24,10 +27,7 @@ export const ko: Record<keyof typeof en, string> = {
 
   'step1.title': '음성 앱 받기',
   'step2.title': '연결하기',
-  'step3.title': '채널 화면 열기',
-  'step3.body': '접속자를 보고, 채팅하고, 음악을 추가할 수 있어요. 대화는 음성 앱에서 해요.',
-  'step3.open': '채널 화면 열기',
-  'step3.look': '둘러보기만 할게요',
+  'start.look': '둘러보기만 할게요',
 
   'ios.intro': 'Mikkel Krautz의 Mumble을 설치해 주세요. App Store에서 무료예요.',
   'ios.noInternet': '이 Wi-Fi에는 인터넷이 없어요. 지금 설치하려면 Wi-Fi를 끄고 모바일 데이터로 설치한 뒤 돌아오세요. 집에서 미리 하는 게 좋아요.',
@@ -38,7 +38,7 @@ export const ko: Record<keyof typeof en, string> = {
   'ios.showAgain': '다시 보기',
 
   'android.intro': 'WiFiVC 앱을 받아 주세요. 음성 서버를 자동으로 찾아요.',
-  'android.needPin': '2단계에서 PIN을 입력하면 다운로드가 여기에 나타나요.',
+  'android.needPin': '먼저 PIN으로 참여하세요. 그러면 음성 메뉴에서 받을 수 있어요.',
   'android.unavailable': '호스트가 앱 다운로드를 켜지 않았어요. 호스트에게 물어보세요.',
   'android.portal': '앱을 받으려면 이 페이지를 브라우저에서 열어 주세요.',
   'android.s1': '다운로드를 누르고 파일이 저장될 때까지 기다려 주세요.',
@@ -80,18 +80,18 @@ export const ko: Record<keyof typeof en, string> = {
   'connect.m6': '인증서를 물으면 수락해요.',
 
   'portal.continue': '계속',
-  'portal.hint': '휴대폰이 이 Wi-Fi를 유지하도록 계속을 눌러 주세요. 그다음 완료를 누르고 Safari에서 slope.lan으로 가세요.',
-  'portal.hintOther': '휴대폰이 이 Wi-Fi를 유지하도록 계속을 눌러 주세요. 그다음 브라우저를 열고 slope.lan으로 가세요.',
+  'portal.hint': '이 창을 닫기 전에 계속을 누르고 완료를 누르세요. 나중에는 Safari에서 slope.lan을 열면 돼요.',
+  'portal.hintOther': '이 창을 닫기 전에 계속을 누르세요. 나중에는 브라우저에서 slope.lan을 열면 돼요.',
   'portal.releasedTitle': '연결되었어요',
-  'portal.releasedBody': '완료를 누른 뒤 Safari에서 slope.lan을 열어 주세요.',
-  'portal.releasedBodyOther': '이 페이지를 닫은 뒤 브라우저에서 slope.lan을 열어 주세요.',
+  'portal.releasedBody': '여기 계속 있어도 되고, 완료를 누른 뒤 Safari에서 slope.lan을 열어도 돼요.',
+  'portal.releasedBodyOther': '여기 계속 있어도 되고, 브라우저에서 slope.lan을 열어도 돼요.',
 
   'tab.nav': '메뉴',
   'tab.view': '화면',
   'tab.riders': '라이더',
   'tab.chat': '채팅',
   'tab.music': '음악',
-  'tab.connect': '연결',
+  'tab.connect': '음성',
 
   'banner.voiceOffline': '호스트가 음성 서버에 연결되어 있지 않아요. 음성이 꺼져 있어요. 채팅과 음악은 될 수도 있어요.',
   'banner.reconnecting': '연결이 끊겼어요. 다시 시도하는 중…',

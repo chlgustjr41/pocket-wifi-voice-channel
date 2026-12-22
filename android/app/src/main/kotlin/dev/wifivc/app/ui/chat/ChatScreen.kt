@@ -2,28 +2,39 @@ package dev.wifivc.app.ui.chat
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -40,6 +51,7 @@ import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.Hint
 import dev.wifivc.app.ui.components.Notice
 import dev.wifivc.app.ui.components.Screen
+import dev.wifivc.app.ui.components.icon
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
@@ -85,7 +97,7 @@ private fun Lines(ui: ChatUi, onOlder: () -> Unit, modifier: Modifier) {
     LaunchedEffect(newest) {
         if (following && ui.lines.isNotEmpty()) state.scrollToItem((if (ui.hasOlder) 1 else 0) + ui.lines.size - 1)
     }
-    LazyColumn(modifier.fillMaxWidth(), state, verticalArrangement = Arrangement.spacedBy(Sizes.gap)) {
+    LazyColumn(modifier.fillMaxWidth(), state, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (ui.hasOlder) {
             item(key = "older") {
                 GloveButton(
@@ -99,32 +111,64 @@ private fun Lines(ui: ChatUi, onOlder: () -> Unit, modifier: Modifier) {
             }
         }
         if (ui.lines.isEmpty()) item(key = "empty") { Text(stringResource(R.string.chat_empty), color = LocalPalette.current.quiet) }
-        items(ui.lines, key = { it.key }) { Line(it, ui.myName) }
+        itemsIndexed(ui.lines, key = { _, line -> line.key }) { index, line -> Line(line, ui.lines.getOrNull(index - 1), ui.myName) }
+    }
+}
+
+/** My messages are on the right in the main color. Everybody else is on the left, with a name. */
+@Composable
+private fun Line(line: ChatLine, before: ChatLine?, myName: String) {
+    val palette = LocalPalette.current
+    when (line.kind) {
+        LineKind.Listening -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            AppIcon(R.drawable.ic_headphones, size = 20.dp)
+            Hint(stringResource(R.string.chat_listening, line.from))
+        }
+        // From the app itself, so it is on nobody's side.
+        LineKind.Race -> Card {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(R.drawable.ic_flag)
+                Text(line.text, Modifier.weight(1f))
+                Hint(clockTime(line.at))
+            }
+        }
+        LineKind.Voice, LineKind.Web, LineKind.Private -> {
+            val mine = line.isMine(myName)
+            val you = stringResource(R.string.chat_you)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = if (mine) SIDE else 0.dp, end = if (mine) 0.dp else SIDE)
+                    .semantics(mergeDescendants = true) { if (mine) stateDescription = you },
+                Arrangement.spacedBy(4.dp),
+                if (mine) Alignment.End else Alignment.Start,
+            ) {
+                if (!mine && !line.goesOnAfter(before)) {
+                    Row(Modifier.padding(start = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Text(line.from, Modifier.weight(1f, fill = false), color = palette.quiet, style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (line.kind == LineKind.Web) Marker(R.drawable.ic_globe, R.string.chat_web)
+                        if (line.kind == LineKind.Private) Marker(R.drawable.ic_lock, R.string.chat_private)
+                    }
+                }
+                Bubble(line, mine)
+            }
+        }
     }
 }
 
 @Composable
-private fun Line(line: ChatLine, myName: String) {
-    if (line.kind == LineKind.Listening) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            AppIcon(R.drawable.ic_headphones)
-            Hint(stringResource(R.string.chat_listening, line.from), Modifier.weight(1f))
-        }
-        return
-    }
-    Card(paint = if (line.kind == LineKind.Race) LocalPalette.current.main else LocalPalette.current.card) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val mine = line.kind == LineKind.Voice && line.from == myName
-            Text(if (mine) stringResource(R.string.chat_you) else line.from, Modifier.weight(1f, fill = false), style = Type.strong)
+private fun Bubble(line: ChatLine, mine: Boolean) {
+    val palette = LocalPalette.current
+    val paint = if (mine) palette.main else palette.card
+    val shape = if (mine) RoundedCornerShape(ROUND, ROUND, TAIL, ROUND) else RoundedCornerShape(ROUND, ROUND, ROUND, TAIL)
+    CompositionLocalProvider(LocalContentColor provides paint.text) {
+        Column(
+            Modifier.clip(shape).background(paint.area).border(1.dp, if (mine) paint.area else palette.line, shape).padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(line.text, Modifier.align(Alignment.Start))
             Text(clockTime(line.at), style = Type.hint)
-            when (line.kind) {
-                LineKind.Web -> Marker(R.drawable.ic_globe, R.string.chat_web)
-                LineKind.Private -> Marker(R.drawable.ic_lock, R.string.chat_private)
-                LineKind.Race -> AppIcon(R.drawable.ic_flag, size = 20.dp)
-                LineKind.Voice, LineKind.Listening -> Unit
-            }
         }
-        Text(line.text)
     }
 }
 
@@ -154,3 +198,8 @@ private fun Input(ui: ChatUi, onType: (String) -> Unit, onSend: () -> Unit) {
 }
 
 private const val COUNTER_FROM = 100
+
+/** Free on the other side, so that the sides are easy to see. */
+private val SIDE = 56.dp
+private val ROUND = 18.dp
+private val TAIL = 4.dp

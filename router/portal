@@ -8,6 +8,8 @@ read -r up _ </proc/uptime
 now=${up%%.*}
 host=$(printf %s "${HTTP_HOST%%:*}" | tr A-Z a-z)
 path=${REQUEST_URI%%\?*}
+# Whether this is the small sign-in window of the phone and not a real browser.
+case "$host $REQUEST_URI" in "slope.lan "*portal=1* | "slope.lan /release"*) window=1 ;; "slope.lan "*) window='' ;; *) window=1 ;; esac
 mode=$(uci -q get wifivc.prompt.mode)
 hub=$(cat $STATE/hub 2>/dev/null)
 
@@ -78,7 +80,9 @@ fi
 if hub_answers; then
 	[ -n "$just_released" ] && go_to "$hub/?portal=1&released=1"
 	# People type this name in a real browser, which can do more than the sign-in window.
-	[ "$host" = slope.lan ] && go_to "$hub/"
+	[ -z "$window" ] && go_to "$hub/"
+	# The page below came here again after "Continue".
+	[ "$host" = slope.lan ] && released && go_to "$hub/?portal=1&released=1"
 	go_to "$hub/?portal=1"
 fi
 
@@ -89,7 +93,7 @@ cat <<END
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="10;url=http://slope.lan/">
+<meta http-equiv="refresh" content="5;url=http://slope.lan/${window:+?portal=1}">
 <title>WiFiVC</title>
 <style>
 body{margin:0;background:#0a1420;color:#f2f7fb;font:18px/1.5 system-ui,sans-serif;word-break:keep-all}

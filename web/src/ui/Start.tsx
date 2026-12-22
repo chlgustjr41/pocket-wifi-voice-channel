@@ -3,7 +3,8 @@ import { ridersOnline } from '../lib/channels';
 import { checkName } from '../lib/validate';
 import { useAppState, useController } from './hooks';
 import { IconAlert, IconCheck, IconSettings, IconWave, Logo } from './Icons';
-import { PlatformSwitch, Step, StepConnect, useInVoice, StepGet } from './Steps';
+import { NowPlaying } from './Player';
+import { JoinForm, PlatformSwitch, StepGet } from './Steps';
 import { useT } from '../i18n/react';
 
 const RELEASE_URL = 'http://slope.lan/release';
@@ -26,10 +27,12 @@ export function HubStatus() {
   );
 }
 
-function PortalBox(props: { released: boolean }) {
+/** Only in the sign-in window of the phone: keeps the Wi-Fi, and says where this page is later. */
+export function PortalBox() {
   const { t } = useT();
-  const ios = useController().env.platform === 'ios';
-  if (props.released) {
+  const { platform, released } = useController().env;
+  const ios = platform === 'ios';
+  if (released) {
     return (
       <section className="portal-box ok" aria-live="polite">
         <h2><IconCheck /> {t('portal.releasedTitle')}</h2>
@@ -39,26 +42,25 @@ function PortalBox(props: { released: boolean }) {
   }
   return (
     <section className="portal-box">
-      <a className="btn primary big" href={RELEASE_URL}>{t('portal.continue')}</a>
       <p>{t(ios ? 'portal.hint' : 'portal.hintOther')}</p>
+      <a className="btn primary" href={RELEASE_URL}>{t('portal.continue')}</a>
     </section>
   );
 }
 
+/** What plays now, and the way in. Talking is the job of the voice app, so its help comes last. */
 export function StartScreen(props: { onSettings: () => void }) {
   const c = useController();
   const s = useAppState();
   const { t } = useT();
+  const { portal } = c.env;
   const [platform, setPlatform] = useState(c.env.platform);
-  const portal = c.env.portal;
 
   useEffect(() => {
     c.startPolling();
     return () => c.stopPolling();
   }, [c]);
 
-  const inVoice = useInVoice();
-  const hasSession = s.session !== null;
   const lookAround = async () => {
     const typed = c.saved.name;
     const name = checkName(typed) === 'ok' ? typed.trim() : t('guest.name');
@@ -66,7 +68,7 @@ export function StartScreen(props: { onSettings: () => void }) {
   };
 
   return (
-    <main className={portal ? 'start portal' : 'start'}>
+    <main className="start">
       <header className="brand">
         <Logo size={36} />
         <span className="wordmark">WiFiVC</span>
@@ -74,29 +76,22 @@ export function StartScreen(props: { onSettings: () => void }) {
           <IconSettings />
         </button>
       </header>
-      {portal && <PortalBox released={c.env.released} />}
-      <h1>{t('start.headline')}</h1>
-      <p className="lead">{t('start.lead')}</p>
+      {portal && <PortalBox />}
       <HubStatus />
-      <PlatformSwitch value={platform} onChange={setPlatform} />
-      <ol className="steps">
-        <Step n={1} title={t('step1.title')} done={platform === 'ios' && s.prefs.hasMumble}>
+      {s.hub && <section className="card"><NowPlaying /></section>}
+      <section className="card stack">
+        <h1>{t('start.headline')}</h1>
+        <p className="muted">{t('start.lead')}</p>
+        <JoinForm />
+        <button type="button" className="btn quiet" onClick={() => void lookAround()} disabled={s.joining}>{t('start.look')}</button>
+      </section>
+      <details className="card manual" open={!portal && platform === 'ios' && !s.prefs.hasMumble}>
+        <summary>{t('start.voice')}</summary>
+        <div className="stack">
+          <PlatformSwitch value={platform} onChange={setPlatform} />
           <StepGet platform={platform} portal={portal} />
-        </Step>
-        <Step n={2} title={t('step2.title')} done={inVoice}>
-          <StepConnect platform={platform} />
-        </Step>
-        <Step n={3} title={t('step3.title')}>
-          <div className="stack">
-            <p>{t('step3.body')}</p>
-            {hasSession ? (
-              <button type="button" className="btn primary big" onClick={() => c.enterApp()}>{t('step3.open')}</button>
-            ) : (
-              <button type="button" className="btn big" onClick={() => void lookAround()} disabled={s.joining}>{t('step3.look')}</button>
-            )}
-          </div>
-        </Step>
-      </ol>
+        </div>
+      </details>
     </main>
   );
 }

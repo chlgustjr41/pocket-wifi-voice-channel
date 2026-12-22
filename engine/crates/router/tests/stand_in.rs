@@ -358,6 +358,13 @@ async fn the_join_prompt_leads_to_the_hub() {
         "{page}"
     );
     assert!(page.contains("Meet at the &lt;top&gt; lift"), "{page}");
+    // It asks again by itself, and stays the page for the small window there.
+    let again = |url: &str| format!("5;url={url}\"");
+    assert!(
+        page.contains(&again("http://slope.lan/?portal=1")),
+        "{page}"
+    );
+    assert!(get("http://slope.lan/").contains(&again("http://slope.lan/")));
 
     // The host starts, and then leaves without a goodbye.
     inside(PHONE, "busybox-extras httpd -p 8080 -h /hub");
@@ -366,11 +373,14 @@ async fn the_join_prompt_leads_to_the_hub() {
     assert!(get(APPLE).ends_with(&light_page));
     assert!(get("http://www.naver.com/some/page?x=1").ends_with(&light_page));
     assert!(get("http://slope.lan/").ends_with(&format!("302 {HUB}/")));
+    assert!(get("'http://slope.lan/?portal=1'").ends_with(&light_page));
     // The admin page is still where it was.
     assert!(!get("http://172.30.64.2/").contains("WiFiVC"));
 
     // "Continue" lets this phone go, in this mode only.
     assert!(get("http://slope.lan/release").ends_with(&format!("302 {HUB}/?portal=1&released=1")));
+    assert!(get("'http://slope.lan/?portal=1'").ends_with("/?portal=1&released=1"));
+    assert!(get("http://slope.lan/").ends_with(&format!("302 {HUB}/")));
     assert!(get(APPLE).contains("Success"));
     assert!(get(GOOGLE).ends_with("204"));
     assert!(get("http://www.naver.com/").ends_with(&light_page));

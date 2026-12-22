@@ -127,6 +127,7 @@ private fun ChannelPage(ui: HostUi, status: HostStatus, actions: HostActions) {
             }
         }
         Text(if (ui.choice.shortAddress) HostControl.SHORT_URL else status.url, style = Type.strong)
+        if (ui.hasRouter && !ui.choice.shortAddress) Hint(stringResource(R.string.host_no_short))
         GloveButton(stringResource(R.string.host_open_page), R.drawable.ic_globe, actions.openPage, Modifier.fillMaxWidth())
     }
 }

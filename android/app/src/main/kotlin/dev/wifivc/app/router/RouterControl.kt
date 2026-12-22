@@ -10,6 +10,8 @@ import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.Server
 import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.engine.router.PromptMode
+import dev.wifivc.engine.router.PromptSettings
 import dev.wifivc.engine.router.Router
 import dev.wifivc.engine.router.RouterException
 import dev.wifivc.engine.router.RouterStatus
@@ -24,9 +26,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,6 +72,9 @@ class RouterControl @Inject constructor(
     private val _change = MutableStateFlow<WifiChange?>(null)
     private val _webPage = MutableStateFlow<WebPage?>(null)
 
+    /** Counts what makes it worth telling the router about the host again. */
+    private val news = MutableStateFlow(0)
+
     val link: StateFlow<RouterLink> = _link
     val change: StateFlow<WifiChange?> = _change
 
@@ -97,6 +104,7 @@ class RouterControl @Inject constructor(
         when (opened) {
             is AppResult.Done -> {
                 secrets.set(SecretStore.ROUTER, password)
+                news.update { it + 1 }
                 refresh()
             }
             is AppResult.Failed -> {
@@ -198,6 +206,16 @@ class RouterControl @Inject constructor(
 
     suspend fun setUpVoice(voice: VoiceSettings): AppResult<Unit> = ask { setUp(SetupStep.Voice(voice)) }.alsoRemember(voice)
 
+    suspend fun setUpPrompt(): AppResult<Unit> {
+        val answer = ask {
+            // A second run keeps what the host has chosen.
+            val prompt = if (status().hasPrompt) prompt() else PromptSettings(PromptMode.ONCE, note = "")
+            setUp(SetupStep.Prompt(prompt))
+        }
+        if (answer is AppResult.Done) news.update { it + 1 }
+        return answer
+    }
+
     /** This phone joins the voice server on the router, so it needs the new passwords too. */
     private suspend fun AppResult<Unit>.alsoRemember(voice: VoiceSettings): AppResult<Unit> {
         if (this is AppResult.Done) {
@@ -215,28 +233,33 @@ class RouterControl @Inject constructor(
                 if (page.url == null) {
                     tellPage(null)
                 } else {
-                    // A router that was off has forgotten it.
-                    wifi.state.map { it?.router }.distinctUntilChanged().collectLatest { if (it != null) tellPage(page.url) }
+                    // A router that was off has forgotten it. And the host may sign in to it after the start.
+                    combine(wifi.state.map { it?.router }.distinctUntilChanged(), news) { router, _ -> router }
+                        .collectLatest { if (it != null) tellPage(page.url) }
                 }
             }
         }
     }
 
     private suspend fun tellPage(url: String?) {
-        if (secrets.get(SecretStore.ROUTER).isEmpty()) return
+        val isTold = secrets.get(SecretStore.ROUTER).isNotEmpty() && sendPage(url)
+        // Never show riders a short address that leads nowhere.
+        if (url != null) host.useShortAddress(isTold)
+    }
+
+    /** True when the router now sends everybody to [url]. */
+    private suspend fun sendPage(url: String?): Boolean {
         repeat(TRIES) {
             val told = wifi.use {
                 ask { status().hasPrompt.also { if (it) setHub(url) } }
             }
             closeWhenUnused()
-            if (told is AppResult.Done) {
-                if (url != null) host.useShortAddress(told.value)
-                return
-            }
+            if (told is AppResult.Done) return told.value
             // Only time helps against a router that does not answer.
-            if (told != AppResult.Failed(Problem.NoRouter)) return
+            if (told != AppResult.Failed(Problem.NoRouter)) return false
             delay(RETRY_PAGE_MS)
         }
+        return false
     }
 
     private suspend fun connection(password: String): Router {

@@ -34,6 +34,9 @@ type Done = Result<StatusCode, Failure>;
 
 pub fn router(shared: Arc<Shared>) -> Router {
     Router::new()
+        // The router asks this before it sends anybody here. Its script (`router/portal`)
+        // stays on the router when the app is updated, so this address must not change.
+        .route("/api/hub", get(async || "on"))
         .route("/api/identity", get(identity))
         .route("/api/session", post(open_session))
         .route("/api/state", get(state))

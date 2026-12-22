@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import type { ChatMessage } from '../api/model';
 import { dayKey, formatDay, formatTime } from '../lib/format';
 import { useT } from '../i18n/react';
 import { useAppState, useController } from './hooks';
@@ -8,6 +9,10 @@ import { isYou } from './Riders';
 
 const MAX = 500;
 const NEAR_BOTTOM = 80;
+const SAME_TALK_MS = 5 * 60_000;
+
+/** Also what I wrote in Mumble. The same name there and here is the same rider, see `isYou`. */
+const isMine = (m: ChatMessage, me: string | undefined): boolean => m.from === me && (m.source === 'web' || m.source === 'voice');
 
 /** Writes "/go" or "/goal" for you. The hub reads these commands in every chat. */
 function RunButton() {
@@ -57,7 +62,8 @@ export function Chat() {
       anchor.current = null;
     } else if (prevLen.current === 0 || newest !== lastId.current) {
       const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-      const own = messages[messages.length - 1]?.from === s.session?.name;
+      const last = messages[messages.length - 1];
+      const own = last !== undefined && isMine(last, s.session?.name);
       if (prevLen.current === 0 || distance < NEAR_BOTTOM || own) {
         el.scrollTop = el.scrollHeight;
         setPill(false);
@@ -108,11 +114,13 @@ export function Chat() {
           </button>
         )}
         {s.chat.loaded && messages.length === 0 && <p className="muted center">{t('chat.empty')}</p>}
-        {messages.map((m) => {
+        {messages.map((m, i) => {
           const key = dayKey(m.at);
           const showDay = key !== lastDay;
           lastDay = key;
-          const own = m.source === 'web' && m.from === s.session?.name;
+          const own = isMine(m, s.session?.name);
+          const before = messages[i - 1];
+          const goesOn = !showDay && before !== undefined && before.from === m.from && before.source === m.source && m.at - before.at < SAME_TALK_MS;
           return (
             <div key={m.id} className="msg-wrap">
               {showDay && <div className="day">{formatDay(m.at, locale)}</div>}
@@ -121,7 +129,7 @@ export function Chat() {
               ) : (
                 <div className={m.source === 'race' ? 'msg race' : own ? 'msg own' : 'msg'}>
                   <div className="msg-head">
-                    <strong>{own ? t('chat.you') : m.from}</strong>
+                    {own ? <span className="sr-only">{t('chat.you')}</span> : !goesOn && <strong>{m.from}</strong>}
                     <time>{formatTime(m.at, locale)}</time>
                   </div>
                   <p>{m.text}</p>

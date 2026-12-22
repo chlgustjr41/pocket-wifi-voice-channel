@@ -2,6 +2,7 @@ package dev.wifivc.app.ui.chat
 
 import dev.wifivc.app.room.Chat
 import dev.wifivc.app.room.ChatLine
+import dev.wifivc.app.room.LineKind
 import dev.wifivc.app.room.canChat
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.RoomState
@@ -48,6 +49,18 @@ internal fun chatAccess(room: RoomState): ChatAccess {
 
 internal fun chatUi(room: RoomState, chat: Chat, draft: String, sending: Boolean, loadingOlder: Boolean, myName: String) =
     ChatUi(chat.lines, chat.hasOlder, loadingOlder, chat.unread, chatAccess(room), draft, sending, myName)
+
+/**
+ * Also what I wrote on the web page. The same name there and here is the same rider.
+ * Private words come from the voice server, and there a name alone proves nothing.
+ */
+internal fun ChatLine.isMine(myName: String): Boolean = from == myName && (kind == LineKind.Voice || kind == LineKind.Web)
+
+/** The name shows once for several messages in a row. */
+internal fun ChatLine.goesOnAfter(before: ChatLine?): Boolean =
+    before != null && before.from == from && before.kind == kind && at - before.at < SAME_TALK_MS
+
+private const val SAME_TALK_MS = 5 * 60_000L
 
 /** For example "14:05". */
 internal fun clockTime(at: Long, zone: TimeZone = TimeZone.getDefault()): String =

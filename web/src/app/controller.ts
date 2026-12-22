@@ -33,7 +33,7 @@ export class Controller {
   private renewTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(readonly env: Env, storage?: Store) {
-    this.storage = storage ?? new Store(env.portal);
+    this.storage = storage ?? new Store(false, env.portal ? 'sessionStorage' : 'localStorage');
     const saved = this.storage.load();
     this.state = initialState({ lang: saved.lang, theme: saved.theme, hasMumble: saved.hasMumble });
     this.listener = new Listener((delayMs) => {
@@ -182,7 +182,7 @@ export class Controller {
   async refreshPublic(): Promise<void> {
     try {
       const hub = await this.api.state();
-      this.set((s) => ({ ...s, hub: s.view === 'app' ? s.hub : hub, hubReachable: true }));
+      this.set((s) => ({ ...s, ...(s.view === 'app' ? {} : { hub, playerAt: Date.now() }), hubReachable: true }));
     } catch {
       this.set((s) => ({ ...s, hubReachable: false }));
     }
@@ -247,10 +247,6 @@ export class Controller {
       if (!this.state.voice) void this.loadVoice();
       void this.loadChat();
     }
-  }
-
-  showStart(): void {
-    this.set((s) => ({ ...s, view: 'start' }));
   }
 
   confirmMumble(value: boolean): void {

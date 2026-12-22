@@ -84,4 +84,5 @@
     <string name="race_open_location">Open the location settings</string>
     <string name="race_stop_ask">End the race? The result goes into the chat.</string>
     <string name="host_change_pin">Change the group PIN</string>
+    <string name="host_no_short">slope.lan does not lead here yet. Open Router and sign in.</string>
 </resources>

@@ -18,6 +18,7 @@ import dev.wifivc.app.host.ScanState
 import dev.wifivc.app.network.WifiLink
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.settings.HostChoice
+import dev.wifivc.app.settings.Server
 import dev.wifivc.app.settings.SettingsStore
 import dev.wifivc.engine.HostStatus
 import dev.wifivc.engine.Link
@@ -40,6 +41,8 @@ data class HostUi(
     val choice: HostChoice,
     val folders: List<Folder>,
     val scan: ScanState,
+    /** The voice server is on the router, so the router can also lead riders to this phone. */
+    val hasRouter: Boolean = false,
 )
 
 @HiltViewModel
@@ -58,6 +61,7 @@ class HostViewModel @Inject constructor(
             choice = all.host,
             folders = all.host.folders.map { Folder(it, folderName(it)) },
             scan = scan,
+            hasRouter = all.serverId == Server.SLOPE,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 

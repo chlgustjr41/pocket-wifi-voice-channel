@@ -28,16 +28,17 @@ async function mount(env: Partial<Env> = {}) {
 }
 
 describe('start screen', () => {
-  it('shows the iPhone steps and the live status', async () => {
+  it('starts with what plays, the PIN and the live status, and has the voice app below', async () => {
+    hub.nowPlaying();
     await mount();
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Control the music');
     expect(await screen.findByText('2 riders online')).toBeInTheDocument();
     expect(screen.getByText('Voice server online')).toBeInTheDocument();
+    expect(screen.getByText('Powder Day')).toBeInTheDocument();
+    expect(screen.getByLabelText('Group PIN')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open Mumble in the App Store/ })).toHaveAttribute('href', 'https://apps.apple.com/app/mumble/id443472808');
     expect(screen.getByText(/no internet/)).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'Get the voice app', 'Connect', 'Open the channel view',
-    ]);
+    expect(screen.getByRole('group', { name: '' })).toHaveAttribute('open');
   });
 
   it('skips the install step once the rider has the app', async () => {
@@ -51,7 +52,7 @@ describe('start screen', () => {
     await mount({ platform: 'android' });
     expect(screen.getByText(/GPL v3/)).toBeInTheDocument();
     expect(screen.getByText(/allow installs from this browser/)).toBeInTheDocument();
-    expect(await screen.findByText(/Enter the PIN in step 2/)).toBeInTheDocument();
+    expect(await screen.findByText(/Join with the PIN first/)).toBeInTheDocument();
   });
 
   it('shows the computer steps and switches platform on request', async () => {
@@ -79,9 +80,22 @@ describe('start screen', () => {
     expect(screen.getByText(/search for “Mumble”/)).toBeInTheDocument();
   });
 
+  it('the sign-in window becomes the music dashboard and keeps Continue', async () => {
+    hub.state = { ...hub.state, hub: { ...hub.state.hub, ridersControl: true } };
+    hub.playApp();
+    const user = userEvent.setup();
+    await mount({ portal: true });
+    await user.type(screen.getByLabelText('Rider name'), 'Mina');
+    await user.type(screen.getByLabelText('Group PIN'), '1234');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(await screen.findByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Playlist' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', 'http://slope.lan/release');
+  });
+
   it.each([
-    ['ios', 'Tap Done, then open slope.lan in Safari.'],
-    ['android', 'Close this page, then open slope.lan in your browser.'],
+    ['ios', 'You can stay here, or tap Done and open slope.lan in Safari.'],
+    ['android', 'You can stay here, or open slope.lan in your browser.'],
   ] as const)('portal mode after release tells %s riders where to go', async (platform, body) => {
     await mount({ portal: true, released: true, platform });
     expect(screen.getByText('You are connected')).toBeInTheDocument();
@@ -100,13 +114,16 @@ describe('whole app against the fake hub', () => {
     await user.type(screen.getByLabelText('Group PIN'), '1234');
     await user.click(screen.getByRole('button', { name: 'Join' }));
 
+    expect(await screen.findByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Music' })).toHaveAttribute('aria-current', 'page');
+    // Nobody with this name talks yet.
+    await user.click(await screen.findByRole('button', { name: 'Connect' }));
     const connect = await screen.findByRole('link', { name: 'Connect in Mumble' });
     expect(connect).toHaveAttribute('href', 'mumble://Mina:group%20pass@192.168.8.2:64738/');
     expect(screen.getByText('64738')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Copy: Password/ })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Open channel view' }));
-    expect(await screen.findByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Riders' }));
     expect(await screen.findByText('Jun')).toBeInTheDocument();
     expect(screen.getByText('Talking')).toBeInTheDocument();
     expect(screen.getByText('Lodge')).toBeInTheDocument();
@@ -125,6 +142,12 @@ describe('whole app against the fake hub', () => {
     await user.click(screen.getByRole('button', { name: 'Send' }));
     const own = await screen.findByText('On my way');
     expect(own.closest('.msg')).toHaveClass('own');
+    // What I write in Mumble is mine too.
+    await act(async () => {
+      hub.push({ type: 'chat', message: { id: 51, at: Date.now(), from: 'Mina', text: 'From the lift', source: 'voice' } });
+    });
+    expect((await screen.findByText('From the lift')).closest('.msg')).toHaveClass('own');
+    expect(screen.getByText('<b>hi</b> there').closest('.msg')).not.toHaveClass('own');
     expect(hub.requests.find((r) => r.path === '/api/chat' && r.method === 'POST')?.body).toEqual({ text: 'On my way' });
 
     await act(async () => {
@@ -144,7 +167,6 @@ describe('whole app against the fake hub', () => {
     await user.type(screen.getByLabelText('Rider name'), 'Mina');
     await user.type(screen.getByLabelText('Group PIN'), '1234');
     await user.click(screen.getByRole('button', { name: 'Join' }));
-    await user.click(await screen.findByRole('button', { name: 'Open channel view' }));
     const words = () => hub.requests.filter((r) => r.path === '/api/chat' && r.method === 'POST').map((r) => (r.body as { text: string }).text);
     const me = (run: 'none' | 'running' | 'down') =>
       act(async () => hub.push({ type: 'members', members: [member({ id: 'm:9', name: 'Mina', run })] }));
@@ -171,7 +193,6 @@ describe('whole app against the fake hub', () => {
     await user.type(screen.getByLabelText('Rider name'), 'Mina');
     await user.type(screen.getByLabelText('Group PIN'), '1234');
     await user.click(screen.getByRole('button', { name: 'Join' }));
-    await user.click(await screen.findByRole('button', { name: 'Open channel view' }));
     await user.click(await screen.findByRole('button', { name: /^Music/ }));
     return user;
   }
@@ -253,10 +274,11 @@ describe('whole app against the fake hub', () => {
     await user.type(screen.getByLabelText('Rider name'), 'Mina');
     await user.type(screen.getByLabelText('Group PIN'), '1234');
     await user.click(screen.getByRole('button', { name: 'Join' }));
-    await user.click(await screen.findByRole('button', { name: 'Open channel view' }));
     expect(await screen.findByRole('navigation', { name: 'Channels' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Riders' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Up next' })).toBeInTheDocument();
+    expect(screen.getAllByText('Powder Day').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: /^Chat/ }));
     expect(screen.getByRole('log', { name: 'Chat' })).toBeInTheDocument();
-    expect(screen.getByText('Powder Day')).toBeInTheDocument();
   });
 });

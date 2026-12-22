@@ -130,6 +130,10 @@ Under **Router**, **Join prompt**:
 | Show at every join | The page opens each time. Other apps keep their mobile data. iPhones may complain or leave the Wi-Fi. |
 | Off | Nothing opens. Riders open `slope.lan` by themselves. |
 
+The page shows the song, and after the name and the PIN the music dashboard. Before you start the host mode it says
+**No host yet**. It looks again every 5 seconds and changes by itself when you start. For this the app needs the
+router password: sign in once under **Router**. If **Host** says that `slope.lan` does not lead here yet, do that.
+
 The prompt turns itself off while the router has internet.
 
 On Android it can be a notification, **Sign in to Wi-Fi network**, and not a window. If it does not come: update

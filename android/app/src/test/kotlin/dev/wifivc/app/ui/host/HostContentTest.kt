@@ -157,4 +157,17 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
             assertEquals(place, went)
         }
     }
+
+    @Test
+    fun `a short address that leads nowhere is not shown`() {
+        val told = ui(status = status).copy(hasRouter = true).let { it.copy(choice = it.choice.copy(shortAddress = true)) }
+        val state = androidx.compose.runtime.mutableStateOf(told)
+        rule.showApp(language = language) { HostContent(state.value, actions, {}) }
+        rule.assertShows("http://slope.lan")
+        rule.assertMissing(text(R.string.host_no_short))
+        state.value = told.copy(choice = told.choice.copy(shortAddress = false))
+        rule.waitForIdle()
+        rule.assertShows(text(R.string.host_no_short))
+        rule.assertShows(status.url)
+    }
 }

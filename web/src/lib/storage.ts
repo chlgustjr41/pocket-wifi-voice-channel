@@ -18,12 +18,15 @@ export const defaults: Saved = {
   hasMumble: false,
 };
 
-/** Reads and writes one JSON record. Falls back to memory when storage is missing or throws. */
+/**
+ * Reads and writes one JSON record. Falls back to memory when storage is missing or throws.
+ * The sign-in window uses `sessionStorage`: it survives "Continue" and ends with the window.
+ */
 export class Store {
   private memory: string | null = null;
   private usable: boolean;
 
-  constructor(memoryOnly: boolean) {
+  constructor(memoryOnly: boolean, private readonly area: 'localStorage' | 'sessionStorage' = 'localStorage') {
     this.usable = !memoryOnly;
   }
 
@@ -31,7 +34,7 @@ export class Store {
     let raw = this.memory;
     if (this.usable) {
       try {
-        raw = window.localStorage.getItem(KEY) ?? raw;
+        raw = window[this.area].getItem(KEY) ?? raw;
       } catch {
         this.usable = false;
       }
@@ -51,7 +54,7 @@ export class Store {
     this.memory = raw;
     if (this.usable) {
       try {
-        window.localStorage.setItem(KEY, raw);
+        window[this.area].setItem(KEY, raw);
       } catch {
         this.usable = false;
       }

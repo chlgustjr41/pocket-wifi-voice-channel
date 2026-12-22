@@ -18,7 +18,6 @@ import dev.wifivc.app.router.RouterLink
 import dev.wifivc.app.router.WifiChange
 import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.Server
-import dev.wifivc.engine.router.PromptMode
 import dev.wifivc.engine.router.PromptSettings
 import dev.wifivc.engine.router.RouterDevice
 import dev.wifivc.engine.router.SetupStep
@@ -191,11 +190,7 @@ class RouterViewModel @Inject constructor(
         SetupStage.Files -> router.ask { setUp(SetupStep.Files) }
         SetupStage.Packages -> router.ask { setUp(SetupStep.Packages) }
         SetupStage.Voice -> router.setUpVoice(voice)
-        SetupStage.Prompt -> router.ask {
-            // A second run keeps what the host has chosen.
-            val prompt = if (status().hasPrompt) prompt() else PromptSettings(PromptMode.ONCE, note = "")
-            setUp(SetupStep.Prompt(prompt))
-        }
+        SetupStage.Prompt -> router.setUpPrompt()
     }
 
     private suspend fun backUp(): AppResult<Unit> {

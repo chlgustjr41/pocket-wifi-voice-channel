@@ -22,11 +22,12 @@ The Wi-Fi on the slope has no internet, so install the voice app before you go.
 1. Join the group's Wi-Fi. A page opens by itself. Tap **Continue**, then **Done**.
    If no page opens, go to step 2.
 2. Open **Safari** and go to `slope.lan`.
-3. Type your name and the group PIN. Tap **Join**.
-4. Tap **Connect in Mumble**. If nothing happens, type the values from the page into Mumble: **Favourite Servers**, then **+**.
+3. Type your name and the group PIN. Tap **Join**. The music page opens.
+4. Tap **Connect**, then **Connect in Mumble**. Later you find this under **Voice**. If nothing happens, type the values from the page into Mumble: **Favourite Servers**, then **+**.
 5. Accept the certificate when Mumble asks.
 
-Keep the page in Safari to see who is online, to chat and to control the music. You talk in Mumble.
+Keep the page in Safari to control the music, to chat and to see who is online. You talk in Mumble.
+You can also type your name and the PIN in the page that opened by itself. It works the same until you close it.
 
 ### Music
 
@@ -39,9 +40,9 @@ You need Android 8 or newer, on a phone with a 64-bit ARM processor. Almost ever
 
 1. Join the group's Wi-Fi. Tap **Continue** on the page that opens.
 2. Open your browser, go to `slope.lan`, and type your name and the group PIN.
-3. Tap **Download the Android app**. If the button is missing, the host has turned it off.
+3. Open **Voice** and tap **Download the Android app**. If the button is missing, the host has turned it off.
 4. Open the file. If your phone asks, allow installs from this browser.
-5. Open WiFiVC and follow the 6 steps. The voice password is on the web page, under "Connect".
+5. Open WiFiVC and follow the 6 steps. The voice password is on the web page, under **Voice**.
 
 You can also use another Mumble app for Android, for example Mumla.
 
@@ -100,7 +101,7 @@ leave the Wi-Fi.
 | Problem | Try this |
 |---|---|
 | `slope.lan` does not open | Type `http://slope.lan` with `http://` in front. Turn off VPN and "Private Relay" for this Wi-Fi. |
-| The page says that no host is online | The host has to start the host mode. You can still talk. |
+| The page says that no host is online | The host has to start the host mode. Then the page changes by itself. You can still talk. |
 | Android says that the app was not installed | The phone is too old for it. Use Mumla and the web page. |
 | Wrong PIN | Ask the host. After 5 wrong tries, wait a minute. |
 | Name already in use | Wait 15 seconds, or choose another name. |

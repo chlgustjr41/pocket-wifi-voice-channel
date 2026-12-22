@@ -286,6 +286,17 @@ async fn the_hub_proves_who_it_is() {
     );
 }
 
+/// The router only sends riders to a hub that answers here. Its script is the other half.
+#[tokio::test]
+async fn the_router_finds_the_hub() {
+    let script = include_str!("../../../../router/portal");
+    let question = script.split_once("\"$hub/").unwrap().1;
+    let path = question.split_once('"').unwrap().0;
+    let s = Setup::new().await;
+    let answer = reqwest::get(format!("{}/{path}", s.hub.url())).await;
+    assert_eq!(answer.unwrap().status(), StatusCode::OK, "{path}");
+}
+
 #[tokio::test]
 async fn every_route_checks_the_role() {
     let s = Setup::new().await;

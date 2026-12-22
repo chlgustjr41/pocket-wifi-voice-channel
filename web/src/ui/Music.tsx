@@ -8,9 +8,10 @@ import { useT } from '../i18n/react';
 import { formatDuration } from '../lib/format';
 import { AUDIO_EXTENSIONS, isAudioFile } from '../lib/validate';
 import { useAppState, useController, useDebounced } from './hooks';
-import { IconCheck, IconDown, IconPlay, IconPlus, IconSearch, IconTrash, IconUp, IconUpload } from './Icons';
+import { IconCheck, IconClose, IconDown, IconPlay, IconPlug, IconPlus, IconSearch, IconTrash, IconUp, IconUpload } from './Icons';
 import { Controls, NowPlaying, SkipVote } from './Player';
 import { PinPrompt } from './PinPrompt';
+import { useInVoice } from './Steps';
 
 function Queue() {
   const c = useController();
@@ -207,9 +208,25 @@ function Upload() {
   );
 }
 
-export function Music() {
+/** Most riders talk in Mumble next to this page. The ones who do not yet find the way here. */
+function VoiceHint(props: { onVoice: () => void }) {
+  const { t } = useT();
+  const [closed, setClosed] = useState(false);
+  if (closed) return null;
+  return (
+    <section className="note" aria-label={t('voice.missing')}>
+      <IconPlug size={20} />
+      <span className="grow">{t('voice.missing')}</span>
+      <button type="button" className="btn" onClick={props.onVoice}>{t('voice.open')}</button>
+      <button type="button" className="icon-btn" onClick={() => setClosed(true)} aria-label={t('close')}><IconClose size={20} /></button>
+    </section>
+  );
+}
+
+export function Music(props: { onVoice: () => void }) {
   const s = useAppState();
   const c = useController();
+  const inVoice = useInVoice();
   const member = s.session !== null && s.session.role !== 'guest';
   const app = s.hub?.app;
   return (
@@ -219,6 +236,7 @@ export function Music() {
         <SkipVote />
         <Controls />
       </section>
+      {member && !inVoice && <VoiceHint onVoice={props.onVoice} />}
       {!app && <Queue />}
       {app && member && <Playlist app={app} />}
       {!member && <PinPrompt reason="music" />}

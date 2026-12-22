@@ -30,6 +30,8 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-22: The length of the slope is the straight line between two GPS places, with the height difference. Each place is a weighted average of 10 s of standing still, with an error of 15 m or better. The error on the screen does not get smaller with more samples, because GPS errors of the same minute are alike.
 - 2026-12-22: New order of the screens (Jacob's request). Ride has two views: riders, and controls. The Go button is only there during a race. Music has one button for the next step: Host DJ, then Play another app. It also has all music settings. Host has the channel page, router, race and riders. Me has the sound page, the profile and the app. Advanced settings are closed everywhere. The old menu and settings screens are gone.
 - 2026-12-22: The DJ host has no music volume in the app. The volume for the group is fixed at 80%, and each rider has an own volume.
+- 2026-12-22: The web page is the music dashboard first (Jacob's request). It opens with the song, the name and the PIN, and then goes to Music. The help for Mumble is under Voice. This replaces the install steps as the first thing on the page. The sign-in window of the phone keeps the session until it closes.
+- 2026-12-22: Chat in the app and on the page: own messages on the right in the main color, the others on the left with a name. What somebody writes in Mumble and on the page under the same name is the same rider.
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
@@ -73,6 +75,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 15. **A new voice password** is used by the app at the next join, but the page hands it to riders at once. When the two differ, riders get "Wrong password". Seen when the password was changed by hand during a test.
 16. **Join prompt on Android.** The router answered every name with `10.64.64.64`. Android has a rule that phone makers can turn on: a private address for the test page means "no internet", and no prompt opens (`NetworkMonitor.java`, `hasPrivateIpAddress`). The S24 Ultra showed no prompt. The address is now `192.0.2.1`, which is not private and does not exist on the internet. The app brings it to a router that is already set up at the next sign-in. The log of the S24 Ultra showed that rule at work. With the new address the prompt appears on it (2026-12-21).
 17. **Channel names.** The host changes them under Router, Voice server. The top entry of the voice server is a heading that nobody can join. The app hides it while it is empty. A change restarts the voice server; Mumble on the iPhone does not come back by itself (from its source, not tested).
+18. **The join page stayed at "No host yet".** The router asks the phone for `/api/hub` before it sends riders there. The page server never had this address, so the router took every host for gone. The stand-in had an own copy of the address, so its test passed. Now the page server has it, and a test reads the address from the router script and asks the real page server. The app also tells the router about the host right after a sign-in to the router, not only at the start of the host mode.
 
 ## Test results
 
@@ -82,11 +85,11 @@ All voices, songs and settings in these tests are generated test data.
 
 | Test | Result |
 |---|---|
-| Rust unit tests | 115 pass |
+| Rust unit tests | 116 pass |
 | Live voice tests (9) and room tests (10) against the test servers | pass. The song test failed once in 14 runs, see below |
 | Live router tests on the stand-in (6) | pass |
-| App tests (408) and Android lint | pass |
-| Web page tests (73) | pass; page is 94 KB compressed |
+| App tests (448) and Android lint | pass |
+| Web page tests (74) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
 The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 13 runs passed, 6 of them on a quiet PC, each with no gap and no missed frame.
@@ -261,7 +264,7 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 | M-19 Length of the slope | Measure a slope two times. Compare with the slope map. | Both results are close to each other, within the error on the screen. Also write down how long the GPS took. | |
 | M-5 Bright light | Use the Snow theme in the sun. | You can read names and buttons without shade. | |
 | M-8 Range | Walk away until the connection is lost. Come back. | The app warns before the loss, and joins again by itself within 5 seconds when the Wi-Fi is back. | |
-| R-5 Join prompt, Android | Failed on the S24 Ultra with the old address. After the fix (finding 16): update the app, sign in to the router once, forget the Wi-Fi and join it again. | "Sign in" appears. One tap shows the group's page. | 2026-12-21, S24 Ultra, real router: the prompt appears. Open: the page behind it. |
+| R-5 Join prompt, Android | Failed on the S24 Ultra with the old address. After the fix (finding 16): update the app, sign in to the router once, forget the Wi-Fi and join it again. | "Sign in" appears. One tap shows the group's page. | 2026-12-21, S24 Ultra, real router: the prompt appears. 2026-12-22: the page came, but it stayed at "No host yet" (finding 18). Repeat with the new app: host first, then join the Wi-Fi. |
 | R-6 Join prompt, iPhone | The same with an iPhone, with **Show once** and with **Show at every join**. | The page opens by itself. After **Continue** Mumble connects. Write down if mobile data still works. | |
 | R-10 App from the page | On another Android phone open `slope.lan`, type the PIN, touch **Download the Android app**. | The app downloads, installs and joins. | |
 

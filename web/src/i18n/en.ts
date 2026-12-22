@@ -5,8 +5,11 @@ export const en = {
   'splash.loading': 'Loading…',
   'guest.name': 'Guest',
 
-  'start.headline': 'Talk on the slope',
-  'start.lead': 'A private voice channel for your group, on this Wi-Fi. No internet needed.',
+  'start.headline': 'Control the music',
+  'start.lead': 'See the playlist, choose songs and chat with your group. You talk in the voice app.',
+  'start.voice': 'Voice app: get Mumble',
+  'voice.missing': 'You are not in the voice channel yet.',
+  'voice.open': 'Connect',
   'status.looking': 'Looking for the hub…',
   'status.unreachable': 'Cannot reach the hub. Check that your phone is on the WiFiVC Wi-Fi.',
   'status.riders.one': '{n} rider online',
@@ -22,10 +25,7 @@ export const en = {
 
   'step1.title': 'Get the voice app',
   'step2.title': 'Connect',
-  'step3.title': 'Open the channel view',
-  'step3.body': 'See who is online, chat, and add music. You can talk in the voice app.',
-  'step3.open': 'Open channel view',
-  'step3.look': 'Just look around',
+  'start.look': 'Just look around',
 
   'ios.intro': 'Install Mumble by Mikkel Krautz. It is free in the App Store.',
   'ios.noInternet': 'This Wi-Fi has no internet. To install now, turn Wi-Fi off, install with mobile data, then come back. It is best done at home.',
@@ -36,7 +36,7 @@ export const en = {
   'ios.showAgain': 'Show again',
 
   'android.intro': 'Get the WiFiVC app. It finds the voice server by itself.',
-  'android.needPin': 'Enter the PIN in step 2. The download appears here.',
+  'android.needPin': 'Join with the PIN first. Then the download is under Voice.',
   'android.unavailable': 'The host has not turned on the app download. Ask the host.',
   'android.portal': 'Open this page in your browser to download the app.',
   'android.s1': 'Tap download and wait until the file is saved.',
@@ -78,18 +78,18 @@ export const en = {
   'connect.m6': 'Accept the certificate when asked.',
 
   'portal.continue': 'Continue',
-  'portal.hint': 'Tap Continue so your phone keeps this Wi-Fi. Then tap Done, open Safari and go to slope.lan',
-  'portal.hintOther': 'Tap Continue so your phone keeps this Wi-Fi. Then open your browser and go to slope.lan',
+  'portal.hint': 'Before you leave this window, tap Continue, then Done. Later this page is at slope.lan in Safari.',
+  'portal.hintOther': 'Before you leave this window, tap Continue. Later this page is at slope.lan in your browser.',
   'portal.releasedTitle': 'You are connected',
-  'portal.releasedBody': 'Tap Done, then open slope.lan in Safari.',
-  'portal.releasedBodyOther': 'Close this page, then open slope.lan in your browser.',
+  'portal.releasedBody': 'You can stay here, or tap Done and open slope.lan in Safari.',
+  'portal.releasedBodyOther': 'You can stay here, or open slope.lan in your browser.',
 
   'tab.nav': 'Sections',
   'tab.view': 'View',
   'tab.riders': 'Riders',
   'tab.chat': 'Chat',
   'tab.music': 'Music',
-  'tab.connect': 'Connect',
+  'tab.connect': 'Voice',
 
   'banner.voiceOffline': 'The host is not connected to the voice server. Voice is down. Chat and music may still work.',
   'banner.reconnecting': 'Connection lost. Trying again…',

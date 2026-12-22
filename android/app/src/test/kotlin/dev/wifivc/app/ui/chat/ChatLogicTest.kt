@@ -4,7 +4,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.wifivc.app.connected
 import dev.wifivc.app.hub
 import dev.wifivc.app.room.Chat
+import dev.wifivc.app.room.ChatLine
 import dev.wifivc.app.room.EMPTY_ROOM
+import dev.wifivc.app.room.LineKind
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.model.Role
 import java.util.TimeZone
@@ -60,5 +62,12 @@ class ChatLogicTest {
         val at = 1_767_243_909_000L
         assertEquals("14:05", clockTime(at, seoul))
         assertEquals("05:05", clockTime(at, TimeZone.getTimeZone("UTC")))
+    }
+
+    @Test
+    fun `a private message with my name is not mine`() {
+        fun line(kind: LineKind, from: String = "Joon") = ChatLine("1", 0, from, "Hi", kind)
+        assertEquals(listOf(true, true, false), listOf(LineKind.Voice, LineKind.Web, LineKind.Private).map { line(it).isMine("Joon") })
+        assertEquals(false, line(LineKind.Voice, "Mina").isMine("Joon"))
     }
 }

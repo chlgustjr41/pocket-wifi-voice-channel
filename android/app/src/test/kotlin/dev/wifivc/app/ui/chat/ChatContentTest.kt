@@ -2,7 +2,11 @@ package dev.wifivc.app.ui.chat
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
@@ -59,15 +63,26 @@ internal class ChatContentTest(language: Language) : InBothLanguages(language) {
         rule.assertShows("Hello from the lift")
         rule.assertShows("I am on the web")
         rule.assertShows("Only for you")
-        rule.assertShows(text(R.string.chat_web))
         rule.assertShows(text(R.string.chat_private))
         rule.assertShows(text(R.string.chat_listening, "Sam"))
     }
 
     @Test
-    fun `my own lines say you`() {
+    fun `my messages are on the right and the others on the left`() {
         show(ui())
-        rule.assertShows(text(R.string.chat_you))
+        val screen = rule.onRoot().getUnclippedBoundsInRoot()
+        fun bounds(text: String) = rule.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        for (mine in listOf("I am on the web", "That was me")) assertTrue(mine, bounds(mine).let { screen.right - it.right < it.left })
+        for (other in listOf("Hello from the lift", "Only for you")) assertTrue(other, bounds(other).let { it.left < screen.right - it.right })
+        rule.onAllNodes(hasStateDescription(text(R.string.chat_you))).assertCountEquals(2)
+        rule.assertMissing("Joon")
+    }
+
+    @Test
+    fun `a name shows once for several messages in a row`() {
+        val first = ChatLine("1", 1_767_243_909_000L, "Mina", "One", LineKind.Voice)
+        show(ui(lines = listOf(first, first.copy(key = "2", at = first.at + 60_000, text = "Two"), first.copy(key = "3", at = first.at + 900_000, text = "Three"))))
+        rule.onAllNodes(hasText("Mina"), useUnmergedTree = true).assertCountEquals(2)
     }
 
     @Test

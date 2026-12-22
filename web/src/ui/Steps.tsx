@@ -163,7 +163,7 @@ function CopyRow(props: { label: string; value: string }) {
   );
 }
 
-function JoinForm() {
+export function JoinForm() {
   const c = useController();
   const s = useAppState();
   const { t } = useT();
@@ -181,7 +181,9 @@ function JoinForm() {
     e.preventDefault();
     setTouched(true);
     if (nameError || pinError) return;
-    void c.join(name, pin);
+    void c.join(name, pin).then((ok) => {
+      if (ok && c.getState().view === 'start') c.enterApp();
+    });
   };
 
   return (
