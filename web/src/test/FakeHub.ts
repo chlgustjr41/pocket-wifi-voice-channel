@@ -47,7 +47,8 @@ const fail = (code: ErrorCode, status: number) => json({ code, message: 'ignored
 
 /** A fake hub for tests: replaces `fetch` and `WebSocket` and answers like the real API. */
 export class FakeHub {
-  readonly pin = '1234';
+  /** Null when the host has turned it off. */
+  pin: string | null = '1234';
   readonly sockets: FakeSocket[] = [];
   readonly requests: { method: string; path: string; auth: string | null; body: unknown }[] = [];
   chat: ChatMessage[] = [{ id: 1, at: Date.UTC(2026, 11, 19, 9, 0), from: 'Haru', text: 'Lift is open', source: 'voice' }];
@@ -110,9 +111,9 @@ export class FakeHub {
 
     if (path === '/api/session') {
       const req = body as { name: string; pin: string | null };
-      if (req.pin !== null && req.pin !== this.pin) return fail('wrongPin', 403);
+      if (this.pin !== null && req.pin !== null && req.pin !== this.pin) return fail('wrongPin', 403);
       const id = `w:${this.tokens.size + 1}`;
-      const who: You = { id, name: req.name, role: req.pin === null ? 'guest' : 'member' };
+      const who: You = { id, name: req.name, role: req.pin === null && this.pin !== null ? 'guest' : 'member' };
       const token = `tok-${id}`;
       this.tokens.set(token, who);
       return json({ token, you: who });

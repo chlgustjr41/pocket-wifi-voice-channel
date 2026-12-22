@@ -327,7 +327,9 @@ fn get(url: &str) -> String {
 async fn the_join_prompt_leads_to_the_hub() {
     const APPLE: &str = "http://captive.apple.com/hotspot-detect.html";
     const GOOGLE: &str = "http://connectivitycheck.gstatic.com/generate_204";
-    let light_page = format!("302 {HUB}/?portal=1");
+    const STATE: &str = "http://captive.apple.com/wifivc-host";
+    const OFF: &str = "<body class=\"off\">";
+    const IPHONE_WINDOW: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
     let router = ready().await;
     router.set_hub(None).await.unwrap();
     router.set_prompt(prompt(PromptMode::Once)).await.unwrap();
@@ -360,50 +362,67 @@ async fn the_join_prompt_leads_to_the_hub() {
         "refused at once"
     );
 
-    // Nobody is the host.
+    // Nobody is the host. The page still says how to set up the voice app.
     let page = get(APPLE);
-    assert!(
-        page.ends_with("200") && page.contains("No host yet"),
-        "{page}"
-    );
+    assert!(page.ends_with("200") && page.contains(OFF), "{page}");
     assert!(page.contains("Meet at the &lt;top&gt; lift"), "{page}");
-    // It asks again by itself, and stays the page for the small window there.
-    let again = |url: &str| format!("5;url={url}\"");
-    assert!(
-        page.contains(&again("http://slope.lan/?portal=1")),
-        "{page}"
-    );
-    assert!(get("http://slope.lan/").contains(&again("http://slope.lan/")));
+    assert!(page.contains("data-copy=\"172.30.64.2\""), "{page}");
+    assert!(page.contains("<b>mobile data</b> off"), "{page}");
+    assert!(page.contains("Ask the host"), "{page}");
+    assert!(get(&format!("-H 'Accept-Language: ko-KR' {APPLE}")).contains("음성 앱 설정"));
+    assert!(get("http://slope.lan/").contains(OFF));
+    assert!(get(STATE).starts_with("off"));
 
-    // The host starts, and then leaves without a goodbye.
+    // The host starts. The window keeps the page, a real browser gets the dashboard.
+    let hub_says = |word: &str| inside(PHONE, &format!("echo {word} >/hub/api/hub"));
+    hub_says("on");
     inside(PHONE, "busybox-extras httpd -p 8080 -h /hub");
     router.set_hub(Some(format!("{HUB}/"))).await.unwrap();
     assert_eq!(router.status().await.unwrap().hub_url.as_deref(), Some(HUB));
-    assert!(get(APPLE).ends_with(&light_page));
-    assert!(get("http://www.naver.com/some/page?x=1").ends_with(&light_page));
-    assert!(get("http://slope.lan/").ends_with(&format!("302 {HUB}/")));
-    assert!(get("'http://slope.lan/?portal=1'").ends_with(&light_page));
+    let dashboard = format!("302 {HUB}/");
+    let in_window = |url: &str| get(&format!("-A '{IPHONE_WINDOW}' {url}"));
+    assert!(get(STATE).starts_with("on"));
+    let page = in_window(APPLE);
+    assert!(page.contains("<body class=\"on\">"), "{page}");
+    assert!(
+        page.contains("href='http://slope.lan/release'>Open"),
+        "{page}"
+    );
+    assert!(get("http://www.naver.com/some/page?x=1").contains("<body class=\"on\">"));
+    assert!(in_window("http://slope.lan/").contains("<body class=\"on\">"));
+    assert!(get("http://slope.lan/").ends_with(&dashboard));
     // The admin page is still where it was.
     assert!(!get("http://172.30.64.2/").contains("WiFiVC"));
 
-    // "Continue" lets this phone go, in this mode only.
-    assert!(get("http://slope.lan/release").ends_with(&format!("302 {HUB}/?portal=1&released=1")));
-    assert!(get("'http://slope.lan/?portal=1'").ends_with("/?portal=1&released=1"));
-    assert!(get("http://slope.lan/").ends_with(&format!("302 {HUB}/")));
+    // The password shows only when the host asks for no PIN.
+    let password = "data-copy=\"test-voice\"";
+    assert!(!page.contains("test-voice"), "{page}");
+    hub_says("open");
+    until("the password on the page", 10, async || {
+        in_window(APPLE).contains(password)
+    })
+    .await;
+
+    // The button lets this phone go, in this mode only.
+    let page = in_window("http://slope.lan/release");
+    assert!(page.contains("You are on the Wi-Fi"), "{page}");
+    assert!(page.contains("href='http://slope.lan/'>Open"), "{page}");
+    assert!(get("http://slope.lan/release").ends_with(&dashboard));
     assert!(get(APPLE).contains("Success"));
     assert!(get(GOOGLE).ends_with("204"));
-    assert!(get("http://www.naver.com/").ends_with(&light_page));
 
     router
         .set_prompt(prompt(PromptMode::EveryJoin))
         .await
         .unwrap();
-    assert!(get("http://slope.lan/release").ends_with("released=1"));
-    assert!(get(APPLE).ends_with(&light_page));
+    let page = in_window("http://slope.lan/release");
+    assert!(!page.contains("You are on the Wi-Fi"), "{page}");
+    assert!(!get(APPLE).contains("Success"));
 
+    // The host leaves without a goodbye.
     inside(PHONE, "killall busybox-extras");
     until("the page without a host", 15, async || {
-        get(APPLE).contains("No host yet")
+        get(APPLE).contains(OFF)
     })
     .await;
 
@@ -412,6 +431,6 @@ async fn the_join_prompt_leads_to_the_hub() {
         inside(PHONE, "dig +short +time=1 +tries=1 captive.apple.com").is_empty()
     })
     .await;
-    assert!(get("http://slope.lan/").contains("No host yet"));
+    assert!(get("http://slope.lan/").contains(OFF));
     inside(ROUTER, "ifup wan");
 }

@@ -146,7 +146,8 @@ impl Sessions {
             .take(now)
     }
 
-    /// Checks a PIN. Without a PIN the visitor is a guest.
+    /// Checks a PIN. Without a PIN the visitor is a guest. When the host has turned
+    /// the PIN off (`right` is empty), everybody is a member.
     pub fn check_pin(
         &mut self,
         from: IpAddr,
@@ -154,13 +155,16 @@ impl Sessions {
         right: &str,
         now: Instant,
     ) -> Result<Role, ErrorCode> {
-        let Some(given) = given else {
+        if given.is_none() && !right.is_empty() {
             return Ok(Role::Guest);
-        };
+        }
         let removed = self.removed.get(&from);
         if removed.is_some_and(|at| now.saturating_duration_since(*at) < REMOVED_FOR) {
             return Err(ErrorCode::Removed);
         }
+        let Some(given) = given.filter(|_| !right.is_empty()) else {
+            return Ok(Role::Member);
+        };
         let tries = self.wrong_pins.entry(from).or_insert(WrongPins {
             count: 0,
             blocked_until: None,
@@ -309,9 +313,9 @@ impl Sessions {
         true
     }
 
-    /// Ends every member session, for a new PIN. Returns their tokens.
-    pub fn remove_members(&mut self) -> Vec<String> {
-        self.remove(|s| s.you.role == Role::Member)
+    /// Ends every session with this role, for a new PIN. Returns their tokens.
+    pub fn remove_all(&mut self, role: Role) -> Vec<String> {
+        self.remove(|s| s.you.role == role)
     }
 
     fn remove(&mut self, which: impl Fn(&Session) -> bool) -> Vec<String> {

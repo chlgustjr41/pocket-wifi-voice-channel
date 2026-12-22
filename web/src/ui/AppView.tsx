@@ -9,7 +9,6 @@ import { Music } from './Music';
 import { PlayerBar } from './Player';
 import { ChannelList, RiderGroups } from './Riders';
 import { Sheet } from './Settings';
-import { PortalBox } from './Start';
 import { PlatformSwitch, Step, StepConnect, StepGet, useInVoice } from './Steps';
 import type { Key } from '../i18n';
 
@@ -25,7 +24,7 @@ function ConnectPanel() {
       <PlatformSwitch value={platform} onChange={setPlatform} />
       <ol className="steps">
         <Step n={1} title={t('step1.title')} done={platform === 'ios' && s.prefs.hasMumble}>
-          <StepGet platform={platform} portal={c.env.portal} />
+          <StepGet platform={platform} />
         </Step>
         <Step n={2} title={t('step2.title')} done={useInVoice()}>
           <StepConnect platform={platform} />
@@ -37,11 +36,9 @@ function ConnectPanel() {
 
 function Banners() {
   const s = useAppState();
-  const { portal } = useController().env;
   const { t } = useT();
   return (
     <>
-      {portal && <PortalBox />}
       {s.hub && !s.hub.hub.online && (
         <div className="banner warn" role="status"><IconAlert /> <span>{t('banner.voiceOffline')}</span></div>
       )}
@@ -80,6 +77,7 @@ export function AppView(props: { onSettings: () => void }) {
       <Logo size={32} />
       <div className="app-title">
         <span className="wordmark">WiFiVC</span>
+        {s.session && <span className="me">{t(s.session.role === 'guest' ? 'you.guest' : 'you.name', { name: s.session.name })}</span>}
         <span className="muted">{hub ? `${hub.hub.hostName} · ${tn('status.riders', ridersOnline(hub.members))}` : t('status.looking')}</span>
       </div>
       {desktop && (

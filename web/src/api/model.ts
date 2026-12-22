@@ -97,6 +97,8 @@ export interface HubInfo {
   voicePort: number;
   online: boolean;
   appDownload: boolean;
+  /** Without it everybody on the Wi-Fi is a member. */
+  needsPin: boolean;
   maxUploadMb: number;
   ridersControl: boolean;
 }

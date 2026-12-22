@@ -228,17 +228,25 @@ impl RiderHub {
                     code: ErrorCode::WrongPin,
                 }) => {
                     core.pins.set(&hub_id, None);
+                    self.asked_for_pin.store(true, Relaxed);
+                    let hub_id = hub_id.clone();
                     core.notify(Notice::PinWrong { host_name, hub_id });
                 }
                 Err(RoomError::Refused { code }) => core.notify(Notice::HubRefused { code }),
                 Err(e) => return Err(e),
             }
-        } else if !self.asked_for_pin.swap(true, Relaxed) {
-            // Once is enough. The hub may come and go many times.
-            core.notify(Notice::PinNeeded { host_name, hub_id });
         }
         let guest = request(None);
-        self.json(Method::POST, "/api/session", Some(&guest)).await
+        let session: Result<SessionResponse, _> =
+            self.json(Method::POST, "/api/session", Some(&guest)).await;
+        // Once is enough. The hub may come and go many times.
+        if session.as_ref().is_ok_and(|s| s.you.role == Role::Guest)
+            && !self.asked_for_pin.swap(true, Relaxed)
+        {
+            let (host_name, hub_id) = (self.host_name.clone(), hub_id);
+            core.notify(Notice::PinNeeded { host_name, hub_id });
+        }
+        session
     }
 
     fn handle(&self, core: &Arc<Core>, event: ServerEvent) {

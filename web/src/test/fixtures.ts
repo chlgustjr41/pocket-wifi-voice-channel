@@ -30,6 +30,7 @@ export const hubState = (over: Partial<HubState> = {}): HubState => ({
     voicePort: 64738,
     online: true,
     appDownload: true,
+    needsPin: true,
     maxUploadMb: 20,
     ridersControl: false,
   },
@@ -60,9 +61,7 @@ export const soundFrame = (bus: number, seq: number, samples: number[]): ArrayBu
   return buf;
 };
 
-export const testEnv =(over: Partial<Env> = {}): Env => ({
-  portal: false,
-  released: false,
+export const testEnv = (over: Partial<Env> = {}): Env => ({
   platform: 'ios',
   hostToken: null,
   languages: ['en-US'],

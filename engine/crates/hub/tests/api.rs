@@ -309,8 +309,50 @@ async fn the_router_finds_the_hub() {
     let question = script.split_once("\"$hub/").unwrap().1;
     let path = question.split_once('"').unwrap().0;
     let s = Setup::new().await;
-    let answer = reqwest::get(format!("{}/{path}", s.hub.url())).await;
-    assert_eq!(answer.unwrap().status(), StatusCode::OK, "{path}");
+    let says = async || {
+        let answer = reqwest::get(format!("{}/{path}", s.hub.url())).await;
+        answer.unwrap().text().await.unwrap()
+    };
+    assert_eq!(says().await, "on");
+    set_pin(&s, "");
+    assert_eq!(says().await, "open");
+}
+
+fn set_pin(s: &Setup, pin: &str) {
+    let settings = s.hub.shared().settings();
+    s.hub.shared().set_settings(HubSettings {
+        pin: pin.into(),
+        ..settings
+    });
+}
+
+#[tokio::test]
+async fn without_a_pin_everybody_is_a_member() {
+    let s = Setup::new().await;
+    let guest = s.join("Guest", None).await;
+    let state = async |token: &str| {
+        let (_, state) = s.call(Method::GET, "/api/state", Some(token), None).await;
+        (
+            state["hub"]["needsPin"].clone(),
+            state["you"]["role"].clone(),
+        )
+    };
+    assert_eq!(state(&guest).await, (json!(true), json!("guest")));
+
+    set_pin(&s, "");
+    let chat = async |token: &str| s.call(Method::GET, "/api/chat", Some(token), None).await.0;
+    assert_eq!(chat(&guest).await, StatusCode::UNAUTHORIZED, "comes again");
+    for pin in [None, Some("2468"), Some("9999")] {
+        let token = s.join("Guest", pin).await;
+        assert_eq!(state(&token).await, (json!(false), json!("member")));
+    }
+    // Nobody gets the name of the host.
+    let (status, _) = s.try_join("Jacob", None, 9).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
+    let token = s.join("Mina", None).await;
+    set_pin(&s, "1357");
+    assert_eq!(chat(&token).await, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]

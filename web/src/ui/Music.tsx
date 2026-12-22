@@ -225,7 +225,6 @@ function VoiceHint(props: { onVoice: () => void }) {
 
 export function Music(props: { onVoice: () => void }) {
   const s = useAppState();
-  const c = useController();
   const inVoice = useInVoice();
   const member = s.session !== null && s.session.role !== 'guest';
   const app = s.hub?.app;
@@ -243,7 +242,7 @@ export function Music(props: { onVoice: () => void }) {
       {member && !app && (
         <>
           <Library />
-          {!c.env.portal && <Upload />}
+          <Upload />
         </>
       )}
     </div>

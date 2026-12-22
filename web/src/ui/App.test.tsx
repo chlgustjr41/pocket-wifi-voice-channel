@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
@@ -70,37 +70,16 @@ describe('start screen', () => {
     expect(hub.requests.some((r) => r.path === '/api/session')).toBe(false);
   });
 
-  it('portal mode: Continue goes to the release url, no store link, no APK, no upload', async () => {
-    await mount({ portal: true, platform: 'android' });
-    const link = screen.getByRole('link', { name: 'Continue' });
-    expect(link.getAttribute('href')).toBe('http://slope.lan/release');
-    expect(screen.queryByRole('button', { name: /Download the Android app/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'iPhone' }));
-    expect(screen.queryByRole('link', { name: /App Store/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/search for “Mumble”/)).toBeInTheDocument();
-  });
-
-  it('the sign-in window becomes the music dashboard and keeps Continue', async () => {
-    hub.state = { ...hub.state, hub: { ...hub.state.hub, ridersControl: true } };
-    hub.playApp();
+  it('asks for no PIN when the host has turned it off, and shows who you are', async () => {
+    hub.state = { ...hub.state, hub: { ...hub.state.hub, needsPin: false } };
+    hub.pin = null;
     const user = userEvent.setup();
-    await mount({ portal: true });
+    await mount();
+    await waitFor(() => expect(screen.queryByLabelText('Group PIN')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Just look around' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Rider name'), 'Mina');
-    await user.type(screen.getByLabelText('Group PIN'), '1234');
     await user.click(screen.getByRole('button', { name: 'Join' }));
-    expect(await screen.findByRole('button', { name: 'Pause' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Playlist' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', 'http://slope.lan/release');
-  });
-
-  it.each([
-    ['ios', 'You can stay here, or tap Done and open slope.lan in Safari.'],
-    ['android', 'You can stay here, or open slope.lan in your browser.'],
-  ] as const)('portal mode after release tells %s riders where to go', async (platform, body) => {
-    await mount({ portal: true, released: true, platform });
-    expect(screen.getByText('You are connected')).toBeInTheDocument();
-    expect(screen.getByText(body)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Continue' })).not.toBeInTheDocument();
+    expect(await screen.findByText('You are Mina')).toBeInTheDocument();
   });
 });
 

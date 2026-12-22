@@ -75,13 +75,13 @@ function ApkDownload() {
   );
 }
 
-export function StepGet(props: { platform: Platform; portal: boolean }) {
+export function StepGet(props: { platform: Platform }) {
   const c = useController();
   const s = useAppState();
   const { t } = useT();
-  const { platform, portal } = props;
+  const { platform } = props;
   const member = s.session !== null && s.session.role !== 'guest';
-  const noDownload = !portal && s.hub !== null && !s.hub.hub.appDownload;
+  const noDownload = s.hub !== null && !s.hub.hub.appDownload;
 
   if (platform === 'ios') {
     if (s.prefs.hasMumble) {
@@ -96,12 +96,9 @@ export function StepGet(props: { platform: Platform; portal: boolean }) {
       <div className="stack">
         <p>{t('ios.intro')}</p>
         <p className="note"><IconInfo size={20} /> <span>{t('ios.noInternet')}</span></p>
-        {!portal && (
-          <a className="btn primary big" href={APP_STORE} target="_blank" rel="noopener noreferrer">
-            <IconPhone /> {t('ios.openStore')}
-          </a>
-        )}
-        {portal && <p>{t('ios.portalStore')}</p>}
+        <a className="btn primary big" href={APP_STORE} target="_blank" rel="noopener noreferrer">
+          <IconPhone /> {t('ios.openStore')}
+        </a>
         <button type="button" className="btn big" onClick={() => c.confirmMumble(true)}>
           <IconCheck /> {t('ios.confirm')}
         </button>
@@ -113,10 +110,9 @@ export function StepGet(props: { platform: Platform; portal: boolean }) {
     return (
       <div className="stack">
         <p>{t('android.intro')}</p>
-        {!portal && s.hub?.hub.appDownload && member && <ApkDownload />}
-        {!portal && s.hub?.hub.appDownload && !member && <p className="note"><IconInfo size={20} /> <span>{t('android.needPin')}</span></p>}
+        {s.hub?.hub.appDownload && member && <ApkDownload />}
+        {s.hub?.hub.appDownload && !member && <p className="note"><IconInfo size={20} /> <span>{t('android.needPin')}</span></p>}
         {noDownload && <p className="note"><IconInfo size={20} /> <span>{t('android.unavailable')}</span></p>}
-        {portal && <p className="note"><IconInfo size={20} /> <span>{t('android.portal')}</span></p>}
         {!noDownload && (
           <>
             <ol className="plain-steps">
@@ -168,6 +164,7 @@ export function JoinForm() {
   const s = useAppState();
   const { t } = useT();
   const saved = c.saved;
+  const needsPin = s.hub?.hub.needsPin ?? true;
   const [name, setName] = useState(s.session?.name ?? saved.name);
   const [pin, setPin] = useState(saved.pin);
   const [touched, setTouched] = useState(false);
@@ -175,13 +172,13 @@ export function JoinForm() {
   const nameCheck = checkName(name);
   const nameError: Key | null =
     nameCheck === 'empty' ? 'form.nameEmpty' : nameCheck === 'long' ? 'form.nameLong' : nameCheck === 'chars' ? 'form.nameChars' : null;
-  const pinError: Key | null = isPin(pin) ? null : 'form.pinInvalid';
+  const pinError: Key | null = !needsPin || isPin(pin) ? null : 'form.pinInvalid';
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
     if (nameError || pinError) return;
-    void c.join(name, pin).then((ok) => {
+    void c.join(name, needsPin ? pin : null).then((ok) => {
       if (ok && c.getState().view === 'start') c.enterApp();
     });
   };
@@ -202,7 +199,7 @@ export function JoinForm() {
         />
         <span id="rider-name-hint" className="hint">{touched && nameError ? t(nameError) : t('form.nameHint')}</span>
       </div>
-      <div className="field">
+      {needsPin && <div className="field">
         <label htmlFor="group-pin">{t('form.pin')}</label>
         <input
           id="group-pin"
@@ -216,7 +213,7 @@ export function JoinForm() {
           aria-describedby="group-pin-hint"
         />
         <span id="group-pin-hint" className="hint">{touched && pinError ? t(pinError) : t('form.pinHint')}</span>
-      </div>
+      </div>}
       {s.joinError && <p className="error" role="alert">{t(s.joinError)}</p>}
       <button type="submit" className="btn primary big" disabled={s.joining}>
         {s.joining ? t('form.joining') : t('form.join')}
@@ -242,7 +239,6 @@ function VoiceValues(props: { platform: Platform }) {
       <div className="values">
         <CopyRow label={t('connect.address')} value={voice.address} />
         <CopyRow label={t('connect.port')} value={String(voice.port)} />
-        <CopyRow label={t('connect.username')} value={name} />
         <CopyRow label={t('connect.password')} value={voice.password} />
       </div>
       <details open={props.platform === 'ios'} className="manual">
@@ -255,6 +251,14 @@ function VoiceValues(props: { platform: Platform }) {
           <li>{t('connect.m5')}</li>
           <li>{t('connect.m6')}</li>
         </ol>
+      </details>
+      <details className="manual">
+        <summary>{t('connect.stuck')}</summary>
+        <ul className="plain-steps">
+          <li>{t('connect.stuckData')}</li>
+          <li>{t('connect.stuckVpn')}</li>
+          <li>{t('connect.stuckName')}</li>
+        </ul>
       </details>
     </div>
   );

@@ -6,7 +6,7 @@ export function ListenPanel() {
   const c = useController();
   const s = useAppState();
   const { t } = useT();
-  if (c.env.portal || !s.session || s.session.role === 'guest') return null;
+  if (!s.session || s.session.role === 'guest') return null;
   const { on, delayMs, voiceVolume, musicVolume } = s.listen;
   return (
     <section className="card stack listen" aria-label={t('listen.title')}>

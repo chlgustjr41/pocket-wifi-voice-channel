@@ -57,10 +57,10 @@ describe('platform detection', () => {
     expect(detectPlatform('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 0)).toBe('desktop');
   });
 
-  it('reads portal flags and the host token from the url', () => {
-    window.history.replaceState(null, '', '/?portal=1&released=1#token=abc');
+  it('reads the host token from the url', () => {
+    window.history.replaceState(null, '', '/#token=abc');
     const env = readEnv(window);
-    expect(env).toMatchObject({ portal: true, released: true, hostToken: 'abc' });
+    expect(env).toMatchObject({ hostToken: 'abc' });
     window.history.replaceState(null, '', '/');
   });
 });
@@ -86,7 +86,7 @@ describe('storage', () => {
     get.mockRestore();
   });
 
-  it('stays in memory in portal mode and survives broken json', () => {
+  it('can stay in memory and survives broken json', () => {
     const store = new Store(true);
     store.save({ pin: '1234' });
     expect(store.load().pin).toBe('1234');

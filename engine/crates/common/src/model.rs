@@ -249,6 +249,10 @@ pub struct ChatMessage {
     pub source: ChatSource,
 }
 
+const fn yes() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HubInfo {
@@ -263,6 +267,9 @@ pub struct HubInfo {
     /// The host is connected to the voice server.
     pub online: bool,
     pub app_download: bool,
+    /// Without it everybody on the Wi-Fi is a member.
+    #[serde(default = "yes")]
+    pub needs_pin: bool,
     pub max_upload_mb: u32,
     /// Members may use the player like the host, except for the volume.
     pub riders_control: bool,

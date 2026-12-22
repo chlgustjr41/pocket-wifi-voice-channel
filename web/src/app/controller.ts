@@ -33,7 +33,7 @@ export class Controller {
   private renewTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(readonly env: Env, storage?: Store) {
-    this.storage = storage ?? new Store(false, env.portal ? 'sessionStorage' : 'localStorage');
+    this.storage = storage ?? new Store(false);
     const saved = this.storage.load();
     this.state = initialState({ lang: saved.lang, theme: saved.theme, hasMumble: saved.hasMumble });
     this.listener = new Listener((delayMs) => {

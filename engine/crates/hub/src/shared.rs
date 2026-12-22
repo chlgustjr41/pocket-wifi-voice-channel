@@ -253,14 +253,17 @@ impl Shared {
         self.inner.lock().settings.clone()
     }
 
-    /// A new PIN ends all member sessions, so only people who know it stay.
+    /// A new PIN ends all member sessions, so only people who know it stay. When the
+    /// PIN is turned off, the guests come in again, as members.
     pub fn set_settings(&self, settings: HubSettings) {
         let ended = {
             let mut inner = self.inner.lock();
             let new_pin = inner.settings.pin != settings.pin;
             inner.settings = settings;
-            if new_pin {
-                inner.sessions.remove_members()
+            if new_pin && inner.settings.pin.is_empty() {
+                inner.sessions.remove_all(Role::Guest)
+            } else if new_pin {
+                inner.sessions.remove_all(Role::Member)
             } else {
                 Vec::new()
             }
@@ -295,6 +298,10 @@ impl Shared {
             inner.chat.remove_before(now_ms().saturating_sub(DAY_MS))
         };
         self.chat_removed(removed);
+    }
+
+    pub(crate) fn needs_pin(&self) -> bool {
+        !self.inner.lock().settings.pin.is_empty()
     }
 
     fn chat_removed(&self, until: Option<u64>) {
@@ -426,6 +433,7 @@ impl Shared {
                 voice_port: inner.voice_server.port,
                 online: inner.voice.online,
                 app_download: self.app_file.is_some(),
+                needs_pin: !inner.settings.pin.is_empty(),
                 max_upload_mb: inner.settings.max_upload_mb,
                 riders_control: inner.settings.riders_control,
             },

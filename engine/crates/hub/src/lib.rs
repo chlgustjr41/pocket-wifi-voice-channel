@@ -48,7 +48,7 @@ pub trait Backend: Send + Sync + 'static {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HubSettings {
-    /// Four digits.
+    /// Four digits, or empty when everybody on the Wi-Fi may come in.
     pub pin: String,
     pub max_upload_mb: u32,
     pub max_uploads_total_mb: u32,

@@ -7,8 +7,6 @@ import { NowPlaying } from './Player';
 import { JoinForm, PlatformSwitch, StepGet } from './Steps';
 import { useT } from '../i18n/react';
 
-const RELEASE_URL = 'http://slope.lan/release';
-
 export function HubStatus() {
   const s = useAppState();
   const { t, tn } = useT();
@@ -27,34 +25,13 @@ export function HubStatus() {
   );
 }
 
-/** Only in the sign-in window of the phone: keeps the Wi-Fi, and says where this page is later. */
-export function PortalBox() {
-  const { t } = useT();
-  const { platform, released } = useController().env;
-  const ios = platform === 'ios';
-  if (released) {
-    return (
-      <section className="portal-box ok" aria-live="polite">
-        <h2><IconCheck /> {t('portal.releasedTitle')}</h2>
-        <p>{t(ios ? 'portal.releasedBody' : 'portal.releasedBodyOther')}</p>
-      </section>
-    );
-  }
-  return (
-    <section className="portal-box">
-      <p>{t(ios ? 'portal.hint' : 'portal.hintOther')}</p>
-      <a className="btn primary" href={RELEASE_URL}>{t('portal.continue')}</a>
-    </section>
-  );
-}
-
 /** What plays now, and the way in. Talking is the job of the voice app, so its help comes last. */
 export function StartScreen(props: { onSettings: () => void }) {
   const c = useController();
   const s = useAppState();
   const { t } = useT();
-  const { portal } = c.env;
   const [platform, setPlatform] = useState(c.env.platform);
+  const needsPin = s.hub?.hub.needsPin ?? true;
 
   useEffect(() => {
     c.startPolling();
@@ -76,20 +53,19 @@ export function StartScreen(props: { onSettings: () => void }) {
           <IconSettings />
         </button>
       </header>
-      {portal && <PortalBox />}
       <HubStatus />
       {s.hub && <section className="card"><NowPlaying /></section>}
       <section className="card stack">
         <h1>{t('start.headline')}</h1>
         <p className="muted">{t('start.lead')}</p>
         <JoinForm />
-        <button type="button" className="btn quiet" onClick={() => void lookAround()} disabled={s.joining}>{t('start.look')}</button>
+        {needsPin && <button type="button" className="btn quiet" onClick={() => void lookAround()} disabled={s.joining}>{t('start.look')}</button>}
       </section>
-      <details className="card manual" open={!portal && platform === 'ios' && !s.prefs.hasMumble}>
+      <details className="card manual" open={platform === 'ios' && !s.prefs.hasMumble}>
         <summary>{t('start.voice')}</summary>
         <div className="stack">
           <PlatformSwitch value={platform} onChange={setPlatform} />
-          <StepGet platform={platform} portal={portal} />
+          <StepGet platform={platform} />
         </div>
       </details>
     </main>

@@ -193,7 +193,7 @@ pub struct MusicSettings {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct HostSettings {
     pub name: String,
-    /// Four digits.
+    /// Four digits, or empty when everybody on the Wi-Fi may come in.
     pub pin: String,
     /// The Wi-Fi address of this phone. The hub answers only there.
     pub bind: String,
