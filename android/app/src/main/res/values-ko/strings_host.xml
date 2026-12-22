@@ -62,4 +62,15 @@
     <string name="host_clear">올린 곡 모두 지우기</string>
     <string name="host_clear_ask">다른 사람이 올린 곡을 모두 지울까요? 되돌릴 수 없어요.</string>
     <string name="host_router">공유기</string>
+    <string name="race_title">레이스</string>
+    <string name="race_what">출발할 때 \"go\", 도착하면 \"goal\"이라고 채팅에 쓰거나 버튼을 누르세요. 기록과 순위가 채팅에 나와요.</string>
+    <string name="race_course">코스 길이</string>
+    <string name="race_course_none">설정 안 함</string>
+    <string name="race_metres">%1$d m</string>
+    <string name="race_course_hint">평균 속도 계산에만 써요. GPS는 쓰지 않아요.</string>
+    <string name="race_start">레이스 시작</string>
+    <string name="race_stop">레이스 끝내기</string>
+    <string name="race_no_times">레이스 중이에요. 아직 기록이 없어요.</string>
+    <string name="race_kmh">%1$d km/h</string>
+    <string name="host_volume_hint">모두에게 들리는 볼륨이에요. 내 볼륨은 라이딩과 음악 화면에 있어요.</string>
 </resources>

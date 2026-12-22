@@ -45,7 +45,7 @@ import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
 
 @Composable
-fun ChatScreen(onBack: () -> Unit, model: ChatViewModel = hiltViewModel()) {
+fun ChatScreen(model: ChatViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
     // What arrives while the app is in the pocket is not read yet.
     val shown by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -53,12 +53,12 @@ fun ChatScreen(onBack: () -> Unit, model: ChatViewModel = hiltViewModel()) {
     LaunchedEffect(shown, unread) {
         if (unread > 0 && shown.isAtLeast(Lifecycle.State.RESUMED)) model.markRead()
     }
-    ui?.let { ChatContent(it, model::type, model::send, model::loadOlder, model::askForPin, onBack) }
+    ui?.let { ChatContent(it, model::type, model::send, model::loadOlder, model::askForPin) }
 }
 
 @Composable
-internal fun ChatContent(ui: ChatUi, onType: (String) -> Unit, onSend: () -> Unit, onOlder: () -> Unit, onPin: () -> Unit, onBack: () -> Unit) {
-    Screen(stringResource(R.string.chat_title), onBack, scrolls = false) {
+internal fun ChatContent(ui: ChatUi, onType: (String) -> Unit, onSend: () -> Unit, onOlder: () -> Unit, onPin: () -> Unit) {
+    Screen(stringResource(R.string.chat_title), onBack = null, scrolls = false) {
         Lines(ui, onOlder, Modifier.weight(1f))
         when (ui.access) {
             ChatAccess.Open -> Input(ui, onType, onSend)
@@ -112,14 +112,15 @@ private fun Line(line: ChatLine, myName: String) {
         }
         return
     }
-    Card {
+    Card(paint = if (line.kind == LineKind.Race) LocalPalette.current.main else LocalPalette.current.card) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val mine = line.kind == LineKind.Voice && line.from == myName
             Text(if (mine) stringResource(R.string.chat_you) else line.from, Modifier.weight(1f, fill = false), style = Type.strong)
-            Hint(clockTime(line.at))
+            Text(clockTime(line.at), style = Type.hint)
             when (line.kind) {
                 LineKind.Web -> Marker(R.drawable.ic_globe, R.string.chat_web)
                 LineKind.Private -> Marker(R.drawable.ic_lock, R.string.chat_private)
+                LineKind.Race -> AppIcon(R.drawable.ic_flag, size = 20.dp)
                 LineKind.Voice, LineKind.Listening -> Unit
             }
         }

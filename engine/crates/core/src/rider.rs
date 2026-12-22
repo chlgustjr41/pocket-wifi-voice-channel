@@ -259,6 +259,7 @@ impl RiderHub {
             ServerEvent::Queue { queue } => self.change(|s| s.queue = queue),
             ServerEvent::Player { player } => self.change(|s| s.player = player),
             ServerEvent::App { app } => self.change(|s| s.app = app),
+            ServerEvent::Race { race } => self.change(|s| s.race = race),
             // My own ears are faster than the talk events of the hub.
             ServerEvent::Talk { .. } | ServerEvent::ListenRefused { .. } | ServerEvent::Pong => {
                 return;

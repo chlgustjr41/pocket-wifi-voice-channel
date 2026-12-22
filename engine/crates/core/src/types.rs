@@ -1,7 +1,7 @@
 //! The types that cross into Kotlin.
 
 use wifivc_common::model::{
-    Channel, ChatMessage, ErrorCode, Member, OtherApp, Player, PlayerAction, QueueItem,
+    Channel, ChatMessage, ErrorCode, Member, OtherApp, Player, PlayerAction, QueueItem, Race,
     RangeChange, Role,
 };
 
@@ -48,6 +48,8 @@ pub enum LinkProblem {
     Refused {
         reason: String,
     },
+    /// No answer for some minutes. It goes on when the Wi-Fi comes back.
+    NoAnswer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -107,6 +109,8 @@ pub struct RoomState {
     pub queue: Vec<QueueItem>,
     /// The app on the host phone that plays instead of the queue.
     pub app: Option<OtherApp>,
+    /// The race that is on now.
+    pub race: Option<Race>,
     pub signal: SignalLevel,
 }
 

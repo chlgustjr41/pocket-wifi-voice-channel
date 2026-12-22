@@ -51,7 +51,7 @@ internal class ChatContentTest(language: Language) : InBothLanguages(language) {
         sending: Boolean = false,
     ) = ChatUi(lines, hasOlder, loadingOlder = false, unread = 0, access = access, draft = draft, sending = sending, myName = "Joon")
 
-    private fun show(ui: ChatUi) = rule.showApp(language = language) { ChatContent(ui, { typed += it }, { sent++ }, { older++ }, { pins++ }, {}) }
+    private fun show(ui: ChatUi) = rule.showApp(language = language) { ChatContent(ui, { typed += it }, { sent++ }, { older++ }, { pins++ }) }
 
     @Test
     fun `the lines are shown with their marks`() {

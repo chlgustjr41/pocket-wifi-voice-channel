@@ -24,34 +24,38 @@ data class Palette(
     val danger: Paint,
     /** The talk zone while nobody presses it. */
     val ready: Paint,
+    /** Only what the host can use has this color. */
+    val host: Paint,
 )
 
 /** For night, fog and indoors. */
 val Night = Palette(
     isDark = true,
-    screen = Paint(Color(0xFF0A1420), Color(0xFFF2F7FB)),
-    card = Paint(Color(0xFF12202F), Color(0xFFF2F7FB)),
-    quiet = Color(0xFFB4C6D6),
-    line = Color(0xFF45617D),
-    plain = Paint(Color(0xFF1A2C3F), Color(0xFFF2F7FB)),
-    main = Paint(Color(0xFF7CC4FF), Color(0xFF06121F)),
-    talk = Paint(Color(0xFF4ADE80), Color(0xFF06121F)),
-    warn = Paint(Color(0xFFFFC400), Color(0xFF06121F)),
-    danger = Paint(Color(0xFFFF9C9C), Color(0xFF06121F)),
-    ready = Paint(Color(0xFF16324D), Color(0xFFF2F7FB)),
+    screen = Paint(Color(0xFF15122B), Color(0xFFF6F4FF)),
+    card = Paint(Color(0xFF262149), Color(0xFFF6F4FF)),
+    quiet = Color(0xFFD0CBF0),
+    line = Color(0xFF7A72B8),
+    plain = Paint(Color(0xFF332D5E), Color(0xFFF6F4FF)),
+    main = Paint(Color(0xFFFFD166), Color(0xFF2A1E00)),
+    talk = Paint(Color(0xFF5BE49B), Color(0xFF04261A)),
+    warn = Paint(Color(0xFFFFA057), Color(0xFF2B1200)),
+    danger = Paint(Color(0xFFFF9AA8), Color(0xFF2B0610)),
+    ready = Paint(Color(0xFF3B3470), Color(0xFFF6F4FF)),
+    host = Paint(Color(0xFF5FE0E6), Color(0xFF002B2E)),
 )
 
 /** For sun on snow. */
 val Snow = Palette(
     isDark = false,
-    screen = Paint(Color(0xFFFFFFFF), Color(0xFF0A1420)),
-    card = Paint(Color(0xFFF1F5F9), Color(0xFF0A1420)),
-    quiet = Color(0xFF33475B),
-    line = Color(0xFF0A1420),
-    plain = Paint(Color(0xFFFFFFFF), Color(0xFF0A1420)),
-    main = Paint(Color(0xFF0A47B8), Color(0xFFFFFFFF)),
-    talk = Paint(Color(0xFF085C2B), Color(0xFFFFFFFF)),
-    warn = Paint(Color(0xFFFFD21F), Color(0xFF0A1420)),
+    screen = Paint(Color(0xFFFFFDF8), Color(0xFF1A1530)),
+    card = Paint(Color(0xFFF4F0E7), Color(0xFF1A1530)),
+    quiet = Color(0xFF423B5E),
+    line = Color(0xFF1A1530),
+    plain = Paint(Color(0xFFFFFFFF), Color(0xFF1A1530)),
+    main = Paint(Color(0xFF7A4200), Color(0xFFFFFFFF)),
+    talk = Paint(Color(0xFF0B5D2E), Color(0xFFFFFFFF)),
+    warn = Paint(Color(0xFFFFAE57), Color(0xFF241000)),
     danger = Paint(Color(0xFF8F1212), Color(0xFFFFFFFF)),
-    ready = Paint(Color(0xFFFFD21F), Color(0xFF0A1420)),
+    ready = Paint(Color(0xFFFFD166), Color(0xFF1A1530)),
+    host = Paint(Color(0xFF00565C), Color(0xFFFFFFFF)),
 )

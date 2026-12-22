@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
-use wifivc_common::model::{Channel, ClientKind, Member, MemberKind, Telemetry};
+use wifivc_common::model::{Channel, ClientKind, Member, MemberKind, RunState, Telemetry};
 
 /// App riders send a sign of life every five seconds.
 pub const AT_RISK_AFTER: Duration = Duration::from_secs(12);
@@ -100,6 +100,7 @@ pub fn build(
                 signal_dbm: telemetry.and_then(|t| t.signal_dbm),
                 at_risk: !is_host
                     && app.is_some_and(|p| now.duration_since(p.last_seen) > AT_RISK_AFTER),
+                run: RunState::None,
             }
         })
         .collect();
@@ -121,6 +122,7 @@ pub fn build(
             battery: None,
             signal_dbm: None,
             at_risk: false,
+            run: RunState::None,
         });
     }
     sort(&mut members);

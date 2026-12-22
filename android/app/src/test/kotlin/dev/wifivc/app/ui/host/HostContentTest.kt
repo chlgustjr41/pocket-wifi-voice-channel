@@ -13,6 +13,8 @@ import dev.wifivc.app.settings.Language
 import dev.wifivc.app.showApp
 import dev.wifivc.app.ui.Place
 import dev.wifivc.engine.HostStatus
+import dev.wifivc.engine.model.Race
+import dev.wifivc.engine.model.RaceResult
 import dev.wifivc.engine.ScanResult
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -42,6 +44,9 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
         scanAgain = { calls += "scan" },
         clearUploads = { calls += "clearUploads" },
         openPage = { calls += "open" },
+        startRace = { calls += "race" },
+        stopRace = { calls += "endRace" },
+        setVolume = { calls += "volume:$it" },
     )
 
     private val status = HostStatus("http://192.168.8.2:8080", 120u, 2u, true, 96_000u, 0u, 3u, 12u)
@@ -54,7 +59,7 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
         pin: String = "1234",
     ) = HostUi(ready, status, HostChoice(pin = pin), folders, scan, canCapture = true)
 
-    private fun show(ui: HostUi) = rule.showApp(language = language) { HostContent(ui, actions, { went = it }, {}) }
+    private fun show(ui: HostUi) = rule.showApp(language = language) { HostContent(ui, actions, { went = it }) }
 
     @Test
     fun `a phone that is ready can become the host`() {
@@ -86,6 +91,28 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
         rule.assertShows("1234")
         rule.assertShows(text(R.string.host_limit_none))
         rule.assertShows(text(R.string.host_kbit, 96))
+    }
+
+    @Test
+    fun `the host starts a race with a course length and sees the ranking`() {
+        show(ui(status = status))
+        rule.assertShows(text(R.string.race_course_none))
+        rule.press(text(R.string.more))
+        assertEquals(100, changed.courseM)
+        rule.press(text(R.string.race_start))
+        assertEquals(listOf("race"), calls)
+    }
+
+    @Test
+    fun `a race shows its best times until the host ends it`() {
+        val race = Race(800u, listOf(RaceResult("Joon", 80_150UL, 2u, 36u), RaceResult("Mina", 62_400UL, 1u, null)))
+        show(ui(status = status).copy(race = race, volume = 60))
+        rule.assertShows("1. Joon")
+        rule.assertShows("1:20.1  " + text(R.string.race_kmh, 36))
+        rule.assertShows("1:02.4")
+        rule.press(text(R.string.less))
+        rule.press(text(R.string.race_stop))
+        assertEquals(listOf("volume:50", "endRace"), calls)
     }
 
     @Test

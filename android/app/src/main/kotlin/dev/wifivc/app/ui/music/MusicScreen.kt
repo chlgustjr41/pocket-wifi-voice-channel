@@ -80,7 +80,7 @@ internal class MusicActions(
 )
 
 @Composable
-fun MusicScreen(go: (Place) -> Unit, onBack: () -> Unit, model: MusicViewModel = hiltViewModel()) {
+fun MusicScreen(go: (Place) -> Unit, model: MusicViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
@@ -102,7 +102,7 @@ fun MusicScreen(go: (Place) -> Unit, onBack: () -> Unit, model: MusicViewModel =
         setMusicOn = model::setMusicOn,
         setMusicLevel = model::setMusicLevel,
     )
-    ui?.let { MusicContent(it, actions, onBack) }
+    ui?.let { MusicContent(it, actions) }
 }
 
 /** The page of the phone where the host lets us see the player of other apps. */
@@ -122,8 +122,8 @@ private fun Context.openMusicAppAccess() {
 }
 
 @Composable
-internal fun MusicContent(ui: MusicUi, actions: MusicActions, onBack: () -> Unit) {
-    Screen(stringResource(R.string.music_title), onBack) {
+internal fun MusicContent(ui: MusicUi, actions: MusicActions) {
+    Screen(stringResource(R.string.music_title), onBack = null) {
         if (!ui.available) {
             Notice(stringResource(R.string.no_dj), LocalPalette.current.card, R.drawable.ic_music)
             Text(stringResource(R.string.music_no_dj_why))

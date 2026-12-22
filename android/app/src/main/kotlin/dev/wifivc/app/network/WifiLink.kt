@@ -17,8 +17,32 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** The addresses of this phone and of the router on the current Wi-Fi. */
-data class WifiState(val address: String, val router: String?)
+/** The addresses of this phone and of the router on the current Wi-Fi. [prefix] is the length of the network part. */
+data class WifiState(val address: String, val router: String?, val prefix: Int = 24)
+
+/** Why the voice server cannot be there. */
+enum class WifiProblem {
+    NoWifi,
+
+    /** The voice server belongs to another network. */
+    OtherWifi,
+}
+
+/**
+ * Compares addresses, because Android tells the name of the Wi-Fi only to apps
+ * that may know the location. Null when all is well, or when [host] is a name.
+ */
+fun WifiState?.problemFor(host: String): WifiProblem? {
+    if (this == null) return WifiProblem.NoWifi
+    val (mine, theirs) = (address.toIpv4() ?: return null) to (host.toIpv4() ?: return null)
+    val hidden = 32 - prefix.coerceIn(1, 32)
+    return WifiProblem.OtherWifi.takeIf { mine shr hidden != theirs shr hidden }
+}
+
+private fun String.toIpv4(): Long? {
+    val parts = trim().split('.').map { part -> part.toLongOrNull()?.takeIf { it in 0..255 } ?: return null }
+    return if (parts.size == 4) parts.fold(0L) { all, part -> all * 256 + part } else null
+}
 
 /**
  * Keeps the app on the Wi-Fi. Android prefers mobile data when a Wi-Fi has no
@@ -101,9 +125,9 @@ class WifiLink @Inject constructor(@ApplicationContext private val context: Cont
     fun batteryPercent(): Int? = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 }
 
     private fun LinkProperties.toState(): WifiState? {
-        val address = linkAddresses.map { it.address }.filterIsInstance<Inet4Address>().firstOrNull() ?: return null
+        val address = linkAddresses.firstOrNull { it.address is Inet4Address } ?: return null
         val router = routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway
-        return WifiState(address.hostAddress.orEmpty(), router?.hostAddress)
+        return WifiState(address.address.hostAddress.orEmpty(), router?.hostAddress, address.prefixLength)
     }
 
     private companion object {

@@ -18,7 +18,6 @@
 
     <!-- Between the riders and the talk zone -->
     <string name="lock">잠금</string>
-    <string name="menu">메뉴</string>
     <string name="no_dj">DJ 없음</string>
     <string name="other_app">다른 앱 소리</string>
     <string name="choose_songs">곡 고르기</string>
@@ -29,7 +28,7 @@
     <!-- The talk zone -->
     <string name="zone_join">참여하기</string>
     <string name="zone_joining">연결 중…</string>
-    <string name="zone_joining_hint">자동으로 계속 시도해요.</string>
+    <string name="zone_joining_hint">5분 동안 자동으로 다시 시도해요.</string>
     <string name="zone_trouble_hint">여기를 눌러 해결하기</string>
     <string name="zone_allow_mic">마이크 허용하기</string>
     <string name="reason_microphone">말할 때만 그룹에 들려요.</string>
@@ -67,4 +66,24 @@
     <string name="sound_quality">음질</string>
     <string name="sound_quality_call">통화</string>
     <string name="sound_quality_music">음악</string>
+    <string name="tab_ride">라이딩</string>
+    <string name="tab_me">내 메뉴</string>
+    <string name="tab_host">호스트</string>
+    <string name="ride_mic">마이크</string>
+    <string name="ride_mic_off">마이크 꺼짐</string>
+    <string name="ride_sound">소리</string>
+    <string name="ride_sound_off">소리 꺼짐</string>
+    <string name="ride_my_volume">내 볼륨 %1$s</string>
+    <string name="ride_music_less">내 음악 작게</string>
+    <string name="ride_music_more">내 음악 크게</string>
+    <string name="rider_down">도착</string>
+    <string name="rider_running">내려오는 중</string>
+    <string name="run_go">출발</string>
+    <string name="run_goal">도착</string>
+    <string name="run_down">도착했다고 알리기</string>
+    <string name="run_is_down">도착을 알렸어요</string>
+    <string name="zone_no_wifi">Wi-Fi 없음</string>
+    <string name="zone_other_wifi">다른 Wi-Fi</string>
+    <string name="zone_wifi_hint">그룹 Wi-Fi에 연결하세요. 누르면 Wi-Fi 목록이 열려요.</string>
+    <string name="zone_retry_hint">누르면 다시 시도해요</string>
 </resources>

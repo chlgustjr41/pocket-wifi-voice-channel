@@ -128,5 +128,6 @@ val EMPTY_ROOM = RoomState(
     player = null,
     queue = emptyList(),
     app = null,
+    race = null,
     signal = SignalLevel.UNKNOWN,
 )

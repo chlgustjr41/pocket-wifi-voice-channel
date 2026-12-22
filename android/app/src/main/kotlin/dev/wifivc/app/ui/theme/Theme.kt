@@ -33,8 +33,9 @@ object Sizes {
     val corner = 20.dp
     val icon = 28.dp
     val bigIcon = 40.dp
-    const val TALK_ZONE_SHARE = 0.45f
-    val talkZone = 280.dp
+    /** The home screen also has the music, the volume and the race, so the zone is smaller than 45 %. */
+    const val TALK_ZONE_SHARE = 0.36f
+    val talkZone = 240.dp
 }
 
 object Type {
@@ -48,7 +49,11 @@ object Type {
     val title = base.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
     val name = base.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
     val banner = base.copy(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Black)
+    val zone = base.copy(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Black)
     val talk = base.copy(fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Black)
+
+    /** The words below the icons of the bottom bar. Five of them have to fit. */
+    val tab = body.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
 
     /** Hints on screens that are used indoors. */
     val hint = body.copy(fontSize = 18.sp, lineHeight = 25.sp)

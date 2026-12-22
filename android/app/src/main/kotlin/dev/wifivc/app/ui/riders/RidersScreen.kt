@@ -53,21 +53,23 @@ internal class RidersActions(
 )
 
 @Composable
-fun RidersScreen(onBack: () -> Unit, model: RidersViewModel = hiltViewModel()) {
+fun RidersScreen(onBack: () -> Unit, first: String? = null, model: RidersViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
     val actions = RidersActions(model::join, model::setLevel, model::setMusicOn, model::setMusicLevel, model::remove)
-    ui?.let { RidersContent(it, actions, onBack) }
+    ui?.let { RidersContent(it, actions, onBack, first) }
 }
 
+/** [first] is the rider to begin with. The way back from there skips the list. */
 @Composable
-internal fun RidersContent(ui: RidersUi, actions: RidersActions, onBack: () -> Unit) {
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun RidersContent(ui: RidersUi, actions: RidersActions, onBack: () -> Unit, first: String? = null) {
+    var selected by rememberSaveable { mutableStateOf(first) }
     val person = selected?.let(ui::find)
-    BackHandler(enabled = person != null) { selected = null }
+    val close = { if (selected == first) onBack() else selected = null }
+    BackHandler(enabled = person != null, onBack = close)
     if (person == null) {
         RiderList(ui, actions, onSelect = { selected = it }, onBack)
     } else {
-        RiderDetail(person, ui, actions, onBack = { selected = null })
+        RiderDetail(person, ui, actions, onBack = close)
     }
 }
 

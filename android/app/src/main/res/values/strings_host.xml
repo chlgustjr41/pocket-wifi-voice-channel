@@ -62,4 +62,15 @@
     <string name="host_clear">Delete all uploaded songs</string>
     <string name="host_clear_ask">Delete all songs that others uploaded? This cannot be undone.</string>
     <string name="host_router">Router</string>
+    <string name="race_title">Race</string>
+    <string name="race_what">Riders write \"go\" at the start and \"goal\" at the bottom, or use the button. The chat shows the time and the place.</string>
+    <string name="race_course">Length of the course</string>
+    <string name="race_course_none">Not set</string>
+    <string name="race_metres">%1$d m</string>
+    <string name="race_course_hint">Only for the average speed. GPS is not used.</string>
+    <string name="race_start">Start a race</string>
+    <string name="race_stop">End the race</string>
+    <string name="race_no_times">The race is on. Nobody has a time yet.</string>
+    <string name="race_kmh">%1$d km/h</string>
+    <string name="host_volume_hint">Everybody hears this change. Your own volume is on the Ride and Music screens.</string>
 </resources>

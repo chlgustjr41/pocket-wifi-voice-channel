@@ -16,6 +16,16 @@ export interface Member {
   battery: number | null;
   signalDbm: number | null;
   atRisk: boolean;
+  run: RunState;
+}
+
+/** From the words "go" and "goal" in the chat. */
+export type RunState = 'none' | 'running' | 'down';
+
+export interface Race {
+  courseM: number | null;
+  /** The best run of each rider, the fastest first. */
+  ranking: { name: string; bestMs: number; runs: number; kmh: number | null }[];
 }
 
 export interface Channel {
@@ -68,7 +78,7 @@ export interface OtherApp {
   current: string | null;
 }
 
-export type ChatSource = 'voice' | 'web' | 'system';
+export type ChatSource = 'voice' | 'web' | 'system' | 'race';
 
 export interface ChatMessage {
   id: number;
@@ -105,6 +115,8 @@ export interface HubState {
   player: Player;
   queue: QueueItem[];
   app: OtherApp | null;
+  /** `null` when no race is on. */
+  race: Race | null;
 }
 
 export type ClientKind = 'app' | 'web';
@@ -193,6 +205,7 @@ export type ServerEvent =
   | { type: 'queue'; queue: QueueItem[] }
   | { type: 'player'; player: Player }
   | { type: 'app'; app: OtherApp | null }
+  | { type: 'race'; race: Race | null }
   | { type: 'range'; name: string; change: RangeChange }
   | { type: 'hubMoved'; url: string; host: string }
   | { type: 'listenRefused'; code: ErrorCode }

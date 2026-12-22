@@ -402,6 +402,18 @@ impl Engine {
         Ok(())
     }
 
+    /// Everybody gets the rules in the chat, in Korean or in English. The length
+    /// of the course is only needed for the speed.
+    pub fn start_race(&self, course_m: Option<u32>, korean: bool) -> Result<(), RoomError> {
+        Ok(self.host()?.hub().start_race(course_m, korean)?)
+    }
+
+    /// Everybody gets the ranking in the chat.
+    pub fn stop_race(&self) -> Result<(), RoomError> {
+        self.host()?.hub().stop_race();
+        Ok(())
+    }
+
     /// Stops the music and the hub. With `moved_to`, everybody follows to the
     /// hub of another phone.
     pub async fn stop_host(&self, moved_to: Option<String>) {

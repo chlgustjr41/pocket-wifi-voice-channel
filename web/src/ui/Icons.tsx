@@ -36,6 +36,7 @@ export const IconUp = make(<path d="M6 15l6-6 6 6" />);
 export const IconDown = make(<path d="M6 9l6 6 6-6" />);
 export const IconSearch = make(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>);
 export const IconSend = make(<path d="M4 12 20 4l-5 16-3.5-6.5z" />);
+export const IconFlag = make(<path d="M5 22V4h13l-3 4 3 4H5" />);
 export const IconAlert = make(<><path d="M12 3 2.5 20h19z" /><path d="M12 10v4.5M12 17.5v.5" /></>);
 export const IconInfo = make(<><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></>);
 export const IconPhone = make(<><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></>);

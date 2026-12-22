@@ -9,7 +9,15 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +64,7 @@ import dev.wifivc.app.ui.theme.palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppRoot(app: AppViewModel = hiltViewModel()) {
     val ui by app.ui.collectAsStateWithLifecycle()
@@ -74,7 +83,13 @@ fun AppRoot(app: AppViewModel = hiltViewModel()) {
                     locked = true
                 }) {
                     BackHandler(enabled = navigator.canGoBack || locked) { if (!locked) navigator.back() }
-                    Places(navigator, locked && now.connected, onLock = { locked = it })
+                    val shut = locked && now.connected
+                    val withBar = !shut && navigator.place != Place.Setup && !WindowInsets.isImeVisible
+                    Column {
+                        val below = if (withBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) else WindowInsets(0)
+                        Box(Modifier.weight(1f).consumeWindowInsets(below)) { Places(navigator, shut, onLock = { locked = it }) }
+                        if (withBar) BottomBar(navigator.tab, now.isHost, now.unread, navigator::switchTo)
+                    }
                     now.prompt?.let { PromptScreen(it, app) }
                     now.message?.let { MessageBar(it, app::closeMessage, Modifier.align(Alignment.TopCenter)) }
                 }
@@ -87,15 +102,15 @@ fun AppRoot(app: AppViewModel = hiltViewModel()) {
 private fun Places(navigator: Navigator, locked: Boolean, onLock: (Boolean) -> Unit) {
     val back = navigator::back
     when (navigator.place) {
-        Place.Ride -> RideScreen(locked, onLock, navigator::go)
-        Place.Menu -> MenuScreen(navigator::go, back, onLeave = navigator::ride)
-        Place.Music -> MusicScreen(navigator::go, back)
-        Place.Riders -> RidersScreen(back)
+        Place.Ride -> RideScreen(locked, onLock, navigator::go, navigator::openRider)
+        Place.Menu -> MenuScreen(navigator::go, onLeave = navigator::ride)
+        Place.Music -> MusicScreen(navigator::go)
+        Place.Riders -> RidersScreen(back, navigator.rider)
         Place.Sound -> SoundScreen(back)
         Place.Trouble -> TroubleScreen(navigator::go, back)
         Place.Songs -> SongsScreen(back)
-        Place.Chat -> ChatScreen(back)
-        Place.Host -> HostScreen(navigator::go, back)
+        Place.Chat -> ChatScreen()
+        Place.Host -> HostScreen(navigator::go)
         Place.Router -> RouterScreen(back)
         Place.Server -> ServerScreen(back)
         Place.Settings -> SettingsScreen(navigator::go, back)

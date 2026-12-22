@@ -14,7 +14,7 @@ import dev.wifivc.engine.RoomState
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class MenuUi(
@@ -24,8 +24,6 @@ data class MenuUi(
     val muted: Boolean = false,
     /** Hears nothing and says nothing. */
     val silent: Boolean = false,
-    val isHost: Boolean = false,
-    val unread: Int = 0,
 )
 
 @HiltViewModel
@@ -34,11 +32,11 @@ class MenuViewModel @Inject constructor(
     private val room: VoiceRoom,
     private val cues: CuePlayer,
 ) : ViewModel() {
-    val ui: StateFlow<MenuUi> = combine(room.state, room.chat.chat) { state, chat -> state.toUi(chat.unread) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, room.state.value.toUi(room.chat.chat.value.unread))
+    val ui: StateFlow<MenuUi> = room.state.map { it.toUi() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, room.state.value.toUi())
 
-    private fun RoomState.toUi(unread: Int) =
-        MenuUi(link != Link.Offline, link == Link.Connected, muted, deafened, hub?.isMine == true, unread)
+    private fun RoomState.toUi() =
+        MenuUi(link != Link.Offline, link == Link.Connected, muted, deafened)
 
     fun mute(on: Boolean) = setSilence(muted = on, silent = false)
 

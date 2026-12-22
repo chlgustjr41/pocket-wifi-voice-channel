@@ -868,3 +868,72 @@ async fn answers_carry_safety_headers_and_the_app_file_is_whole() {
     assert_eq!(answer.headers()["content-length"], "200000");
     assert_eq!(answer.bytes().await.unwrap().len(), 200_000);
 }
+
+#[tokio::test]
+async fn a_race_listens_to_every_chat() {
+    let s = Setup::new().await;
+    let hub = s.hub.shared();
+    let mina = s.join("Mina", Some("2468")).await;
+    let mut socket = s.connect(&mina).await;
+    event(&mut socket, "state").await;
+    let user = VoiceUser {
+        session: 7,
+        name: "Joon".into(),
+        channel_id: 1,
+        muted: false,
+        deafened: false,
+        is_host: false,
+        is_dj: false,
+    };
+    let host = VoiceUser {
+        session: 1,
+        name: "Jacob".into(),
+        is_host: true,
+        ..user.clone()
+    };
+    hub.set_voice(VoiceView {
+        online: true,
+        channels: vec![],
+        host_telemetry: None,
+        users: vec![host, user],
+    });
+
+    assert!(hub.start_race(Some(5), false).is_err(), "too short");
+    hub.start_race(Some(500), false).unwrap();
+    assert_eq!(event(&mut socket, "race").await["race"]["courseM"], 500);
+    let rules = event(&mut socket, "chat").await;
+    assert_eq!(rules["message"]["source"], "race");
+    assert_eq!(rules["message"]["from"], "WiFiVC");
+
+    // One rider writes in the voice app, one on the page, and the host in the app.
+    let run = |name: &str| {
+        let members = hub.state(hub.host()).members;
+        members.into_iter().find(|m| m.name == name).unwrap().run
+    };
+    hub.chat_from_voice("Joon", "Go!");
+    assert_eq!(run("Joon"), RunState::Running);
+    for word in ["go", "goal"] {
+        let body = json!({ "text": word });
+        let (status, _) = s
+            .call(Method::POST, "/api/chat", Some(&mina), Some(body))
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        hub.send_chat(&hub.host(), word).unwrap();
+    }
+    hub.chat_from_voice("Joon", "goal");
+    assert_eq!(run("Joon"), RunState::Down);
+    assert_eq!(run("Mina"), RunState::Down);
+    assert_eq!(run("Jacob"), RunState::Down);
+
+    let race = hub.state(hub.host()).race.unwrap();
+    assert_eq!(race.ranking.len(), 3);
+    assert!(race.ranking.iter().all(|r| r.runs == 1 && r.kmh.is_some()));
+    // The voice channel sees the results too.
+    let told = s.backend.chat.lock().clone();
+    let results = told.iter().filter(|(_, text)| text.contains("Place"));
+    assert_eq!(results.count(), 3);
+    hub.stop_race();
+    assert!(hub.state(hub.host()).race.is_none());
+    let last = s.backend.chat.lock().last().unwrap().1.clone();
+    assert!(last.starts_with("The race is over. 1. "), "{last}");
+}

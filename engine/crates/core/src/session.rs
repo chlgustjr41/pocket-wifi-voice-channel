@@ -17,6 +17,8 @@ use crate::state::Core;
 use crate::types::{Link, LinkProblem, Notice, ServerProfile};
 
 const BACKOFF_S: [u64; 5] = [1, 2, 4, 8, 10];
+/// Then it rests until the Wi-Fi comes back or the rider wants to try again.
+const GIVE_UP_AFTER: Duration = Duration::from_secs(if cfg!(test) { 6 } else { 5 * 60 });
 /// After a restart of the app the server may still hold the old login.
 const WAIT_FOR_NAME: Duration = Duration::from_secs(20);
 const MAX_NAME_TRIES: u32 = 4;
@@ -94,6 +96,7 @@ impl Runner {
         let mut name_tries = 0;
         let mut was_connected = false;
         let started = Instant::now();
+        let mut trying_since = started;
         let problem = loop {
             if *self.stopped.borrow() {
                 break None;
@@ -107,6 +110,7 @@ impl Runner {
                     was_connected = true;
                     let next = self.follow(&client, events).await;
                     self.leave();
+                    trying_since = Instant::now();
                     match next {
                         Next::Stop => break None,
                         Next::Failed(problem) => break Some(problem),
@@ -139,11 +143,22 @@ impl Runner {
                 }
             };
             if !delay.is_zero() {
-                self.core.set_link(Link::Waiting);
+                let rest = trying_since.elapsed() >= GIVE_UP_AFTER;
+                self.core.set_link(if rest {
+                    tracing::info!("no answer for too long, waiting for the Wi-Fi or the rider");
+                    Link::Failed {
+                        problem: LinkProblem::NoAnswer,
+                    }
+                } else {
+                    Link::Waiting
+                });
                 tokio::select! {
-                    () = tokio::time::sleep(delay) => {}
+                    () = tokio::time::sleep(delay), if !rest => {}
                     // The voice server of a router that starts up is a little later than its Wi-Fi.
-                    () = self.retry.notified() => tries = 0,
+                    () = self.retry.notified() => {
+                        tries = 0;
+                        trying_since = Instant::now();
+                    }
                     _ = self.stopped.wait_for(|s| *s) => break None,
                 }
             }
@@ -367,5 +382,85 @@ impl Runner {
         } else if !text.is_empty() {
             core.notify(Notice::PrivateText { name, text });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use parking_lot::Mutex;
+    use wifivc_common::model::{ChatMessage, PlayerAction};
+    use wifivc_mumble::Identity;
+
+    use super::*;
+    use crate::types::{Listener, RoomState};
+
+    #[derive(Default)]
+    struct Links(Mutex<Vec<Link>>);
+
+    impl Listener for Links {
+        fn on_state(&self, state: RoomState) {
+            let mut links = self.0.lock();
+            if links.last() != Some(&state.link) {
+                links.push(state.link);
+            }
+        }
+        fn on_notice(&self, _: Notice) {}
+        fn on_chat(&self, _: ChatMessage) {}
+        fn open_song(&self, _: String) -> i32 {
+            -1
+        }
+        fn ask_app(&self, _: PlayerAction) {}
+    }
+
+    const RESTS: Link = Link::Failed {
+        problem: LinkProblem::NoAnswer,
+    };
+
+    async fn until(links: &Links, wanted: impl Fn(&[Link]) -> bool) {
+        let wait = async {
+            while !wanted(&links.0.lock()) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        let done = tokio::time::timeout(Duration::from_secs(20), wait).await;
+        assert!(done.is_ok(), "only {:?}", links.0.lock());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn it_gives_up_and_goes_on_when_the_wifi_is_back() {
+        // Nobody listens on this port, because its owner is gone.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .unwrap()
+            .port();
+        let folder = tempfile::tempdir().unwrap();
+        let links = Arc::new(Links::default());
+        let core = Core::new(
+            tokio::runtime::Handle::current(),
+            links.clone(),
+            folder.path().into(),
+            Identity::generate().unwrap(),
+        );
+        let profile = ServerProfile {
+            host: "127.0.0.1".into(),
+            port,
+            name: "Mina".into(),
+            password: String::new(),
+            admin_password: None,
+            fingerprint: None,
+        };
+        let session = Session::start(&core, profile);
+        until(&links, |l| l.last() == Some(&RESTS)).await;
+        assert!(links.0.lock().contains(&Link::Waiting), "it tried first");
+
+        // It rests for real, and the Wi-Fi wakes it up for another round.
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(links.0.lock().last(), Some(&RESTS));
+        let before = links.0.lock().len();
+        session.retry_now();
+        until(&links, |l| l[before..].contains(&Link::Waiting)).await;
+        until(&links, |l| l.last() == Some(&RESTS)).await;
+        drop(session);
+        until(&links, |l| l.last() == Some(&Link::Offline)).await;
     }
 }

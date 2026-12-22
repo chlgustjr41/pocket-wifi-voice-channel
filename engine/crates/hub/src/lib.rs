@@ -7,6 +7,7 @@ mod chat;
 mod live;
 pub mod marker;
 mod members;
+mod race;
 mod sessions;
 mod shared;
 mod upload;
@@ -25,6 +26,7 @@ use wifivc_dj::{Dj, Library};
 pub use members::{
     VoiceUser, VoiceView, build as build_members, parse_voice_id, sort as sort_members, voice_id,
 };
+pub use race::COURSE_M;
 pub use shared::{DJ_PREFIX, Failure, Shared};
 
 const FIRST_PORT: u16 = 8080;
@@ -36,7 +38,7 @@ const HOUSEKEEPING: Duration = Duration::from_secs(1);
 /// What the hub asks from the app around it.
 pub trait Backend: Send + Sync + 'static {
     /// Writes into the voice channel: `Voice` for the host's own words, `Web`
-    /// for a page visitor, `System` for a note of the hub.
+    /// for a page visitor, `System` and `Race` for a note of the hub.
     fn relay_chat(&self, source: ChatSource, name: &str, text: &str);
     /// Removes a voice user from the server.
     fn kick(&self, session: u32);

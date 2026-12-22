@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
-enum class LineKind { Voice, Web, Private, Listening }
+enum class LineKind { Voice, Web, Private, Listening, Race }
 
 data class ChatLine(val key: String, val at: Long, val from: String, val text: String, val kind: LineKind)
 
@@ -58,6 +58,7 @@ class ChatLog {
             ChatSource.VOICE -> LineKind.Voice
             ChatSource.WEB -> LineKind.Web
             ChatSource.SYSTEM -> LineKind.Listening
+            ChatSource.RACE -> LineKind.Race
         }
 
     private companion object {

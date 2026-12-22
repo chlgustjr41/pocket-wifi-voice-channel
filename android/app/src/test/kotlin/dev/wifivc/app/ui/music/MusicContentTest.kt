@@ -66,7 +66,7 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         appAllowed: Boolean = true,
     ) = MusicUi(available, isHost, role, status, now, 65_000, volume, false, Repeat.OFF, 1, 3, voted, queue, musicOn, 5, mayControl, app, canCapture = true, appAllowed)
 
-    private fun show(ui: MusicUi) = rule.showApp(language = language) { MusicContent(ui, actions, {}) }
+    private fun show(ui: MusicUi) = rule.showApp(language = language) { MusicContent(ui, actions) }
 
     @Test
     fun `without a host or a DJ it says why there is no music`() {

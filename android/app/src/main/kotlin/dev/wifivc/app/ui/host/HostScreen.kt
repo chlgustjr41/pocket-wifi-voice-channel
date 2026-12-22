@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -41,11 +42,13 @@ import dev.wifivc.app.ui.components.ListStepper
 import dev.wifivc.app.ui.components.MainButton
 import dev.wifivc.app.ui.components.Notice
 import dev.wifivc.app.ui.components.Screen
+import dev.wifivc.app.ui.components.Stepper
 import dev.wifivc.app.ui.components.SwitchRow
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.HostStatus
+import java.util.Locale
 
 internal class HostActions(
     val start: () -> Unit,
@@ -58,12 +61,16 @@ internal class HostActions(
     val scanAgain: () -> Unit,
     val clearUploads: () -> Unit,
     val openPage: () -> Unit,
+    val startRace: () -> Unit,
+    val stopRace: () -> Unit,
+    val setVolume: (Int) -> Unit,
 )
 
 @Composable
-fun HostScreen(go: (Place) -> Unit, onBack: () -> Unit, model: HostViewModel = hiltViewModel()) {
+fun HostScreen(go: (Place) -> Unit, model: HostViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val korean = LocalConfiguration.current.locales[0].language == "ko"
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder -> folder?.let(model::addFolder) }
     val actions = HostActions(
         start = model::start,
@@ -76,8 +83,12 @@ fun HostScreen(go: (Place) -> Unit, onBack: () -> Unit, model: HostViewModel = h
         scanAgain = model::scanAgain,
         clearUploads = model::clearUploads,
         openPage = { model.pageUrl()?.let { if (!context.openInBrowser(it)) model.noBrowser() } },
+        // The rules go to everybody in the language of the host.
+        startRace = { model.startRace(korean) },
+        stopRace = model::stopRace,
+        setVolume = model::setVolume,
     )
-    ui?.let { HostContent(it, actions, go, onBack) }
+    ui?.let { HostContent(it, actions, go) }
 }
 
 private fun Context.openInBrowser(address: String): Boolean = try {
@@ -88,9 +99,14 @@ private fun Context.openInBrowser(address: String): Boolean = try {
 }
 
 @Composable
-internal fun HostContent(ui: HostUi, actions: HostActions, go: (Place) -> Unit, onBack: () -> Unit) {
-    Screen(stringResource(R.string.host_title), onBack) {
+internal fun HostContent(ui: HostUi, actions: HostActions, go: (Place) -> Unit) {
+    Screen(stringResource(R.string.host_title), onBack = null) {
         val status = ui.status
+        if (status != null) {
+            RaceCard(ui, actions)
+            ui.volume?.let { GroupVolume(it, actions.setVolume) }
+        }
+        GloveButton(stringResource(R.string.host_router), R.drawable.ic_router, { go(Place.Router) }, Modifier.fillMaxWidth(), LocalPalette.current.host)
         if (status == null) Off(ui, actions) else On(ui, status, actions)
         if (status != null && ui.canCapture) {
             Card(title = stringResource(R.string.music_app)) {
@@ -100,7 +116,52 @@ internal fun HostContent(ui: HostUi, actions: HostActions, go: (Place) -> Unit, 
         }
         Folders(ui, actions)
         if (status != null) Settings(ui.choice, actions)
-        GloveButton(stringResource(R.string.host_router), R.drawable.ic_router, { go(Place.Router) }, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
+    }
+}
+
+/** Starts and ends a race. The rules and all results are in the chat too. */
+@Composable
+private fun RaceCard(ui: HostUi, actions: HostActions) {
+    Card(title = stringResource(R.string.race_title)) {
+        val race = ui.race
+        if (race == null) {
+            Text(stringResource(R.string.race_what))
+            val length = ui.choice.courseM
+            ListStepper(
+                stringResource(R.string.race_course),
+                if (length == 0) stringResource(R.string.race_course_none) else stringResource(R.string.race_metres, length),
+                COURSES,
+                length,
+                { value -> actions.change { it.copy(courseM = value) } },
+            )
+            Hint(stringResource(R.string.race_course_hint))
+            MainButton(stringResource(R.string.race_start), R.drawable.ic_flag, actions.startRace, paint = LocalPalette.current.host)
+        } else {
+            if (race.ranking.isEmpty()) Text(stringResource(R.string.race_no_times))
+            race.ranking.forEachIndexed { index, best ->
+                val speed = best.kmh?.let { "  " + stringResource(R.string.race_kmh, it.toInt()) }.orEmpty()
+                Fact("${index + 1}. ${best.name}", raceTime(best.bestMs.toLong()) + speed)
+            }
+            MainButton(stringResource(R.string.race_stop), R.drawable.ic_flag, actions.stopRace, paint = LocalPalette.current.host)
+        }
+    }
+}
+
+/** For example "1:02.4", like in the chat. */
+internal fun raceTime(ms: Long): String = "%d:%02d.%d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60, ms / 100 % 10)
+
+@Composable
+private fun GroupVolume(percent: Int, onChange: (Int) -> Unit) {
+    Card {
+        Stepper(
+            stringResource(R.string.music_group_volume),
+            stringResource(R.string.percent, percent),
+            onLess = { onChange(percent - VOLUME_STEP) },
+            onMore = { onChange(percent + VOLUME_STEP) },
+            canLess = percent > 0,
+            canMore = percent < 100,
+        )
+        Hint(stringResource(R.string.host_volume_hint))
     }
 }
 
@@ -266,6 +327,8 @@ private fun Settings(choice: HostChoice, actions: HostActions) {
 }
 
 private const val PIN_LENGTH = 4
+private const val VOLUME_STEP = 10
+private val COURSES = listOf(0, 100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000)
 private const val MB_PER_GB = 1024
 private val BITRATES = listOf(64_000, 96_000, 128_000)
 private val DUCK_PERCENTS = listOf(0, 25, 50, 75)

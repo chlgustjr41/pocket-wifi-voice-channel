@@ -1,5 +1,10 @@
 package dev.wifivc.app.ui.ride
 
+import dev.wifivc.engine.model.RunState
+import dev.wifivc.engine.model.Race
+import dev.wifivc.app.network.problemFor
+import dev.wifivc.app.network.WifiState
+import dev.wifivc.app.network.WifiProblem
 import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.channel
 import dev.wifivc.app.connected
@@ -117,29 +122,73 @@ class RideUiTest {
         assertEquals(MusicBar.NoDj, ui(connected { copy(members = listOf(member("Mina"))) }).music)
     }
 
+    private fun music(room: RoomState, chosen: AppSettings = settings) = ui(room, chosen).music as MusicBar.Music
+
+    private val wind = player(PlayerStatus.PLAYING, queueItem(1UL, "Wind"))
+    private val dj = member("DJ_Mina", kind = MemberKind.DJ)
+
     @Test
     fun `the host plays and pauses for everybody`() {
-        val playing = connected { copy(hub = hub(isMine = true, Role.HOST), player = player(PlayerStatus.PLAYING, queueItem(1UL, "Wind"))) }
-        assertEquals(MusicBar.Host("Wind", playing = true), ui(playing).music)
-        val paused = connected { copy(hub = hub(isMine = true, Role.HOST), player = player(PlayerStatus.PAUSED, queueItem(1UL, "Wind"))) }
-        assertEquals(MusicBar.Host("Wind", playing = false), ui(paused).music)
-        val idle = connected { copy(hub = hub(isMine = true, Role.HOST), player = null) }
-        assertEquals(MusicBar.Host(null, playing = false), ui(idle).music)
+        val playing = connected { copy(hub = hub(isMine = true, Role.HOST), player = wind) }
+        assertEquals(MusicBar.Music("Wind", MusicButtons.Player, playing = true, on = true, level = 5), music(playing))
+        assertFalse(music(playing.copy(player = player(PlayerStatus.PAUSED, queueItem(1UL, "Wind")))).playing)
+        assertEquals(MusicButtons.Choose, music(playing.copy(player = null)).buttons)
     }
 
     @Test
-    fun `a rider with a DJ switches music for their own ears`() {
-        val dj = member("DJ_Mina", kind = MemberKind.DJ)
-        val room = connected { copy(members = listOf(dj), hub = hub(), player = player(PlayerStatus.PLAYING, queueItem(1UL, "Wind"))) }
-        assertEquals(MusicBar.Rider("Wind", on = true), ui(room).music)
-        assertEquals(MusicBar.Rider("Wind", on = false), ui(room, settings.copy(musicOn = false)).music)
+    fun `riders control the music only when they may`() {
+        val room = connected { copy(members = listOf(dj), hub = hub(), player = wind) }
+        assertEquals(MusicButtons.Player, music(room).buttons)
+        assertEquals(MusicButtons.Mine, music(room.copy(hub = hub(ridersControl = false))).buttons)
+        assertEquals(MusicButtons.Mine, music(room.copy(hub = hub(role = Role.GUEST))).buttons)
+        assertEquals(MusicButtons.Mine, music(room.copy(hub = null)).buttons)
+        val quiet = music(room, settings.copy(musicOn = false, musicLevel = 3))
+        assertFalse(quiet.on)
+        assertEquals(3, quiet.level)
     }
 
     @Test
     fun `the host controls another app only when it tells what it plays`() {
-        val known = connected { copy(hub = hub(isMine = true, Role.HOST), player = player(PlayerStatus.PLAYING, queueItem(1UL, "Wind")), app = otherApp()) }
-        assertEquals(MusicBar.Host("Wind", playing = true), ui(known).music)
-        assertEquals(MusicBar.OtherSound, ui(known.copy(player = player(item = null), app = otherApp(name = null, songs = 0))).music)
+        val known = connected { copy(hub = hub(isMine = true, Role.HOST), player = wind, app = otherApp()) }
+        assertEquals(MusicButtons.Player, music(known).buttons)
+        assertEquals(MusicButtons.Mine, music(known.copy(player = player(item = null), app = otherApp(name = null, songs = 0))).buttons)
+    }
+
+    // The way down
+
+    @Test
+    fun `my own run needs a hub that lets me write`() {
+        val me = member("me", id = "m:me", run = RunState.RUNNING)
+        val room = connected { copy(members = listOf(me), hub = hub(), race = Race(null, emptyList())) }
+        assertEquals(RunUi(racing = true, state = RunState.RUNNING), ui(room).run)
+        assertEquals(RunUi(racing = false, state = RunState.RUNNING), ui(room.copy(race = null)).run)
+        assertEquals(null, ui(room.copy(hub = null)).run)
+        assertEquals(null, ui(room.copy(hub = hub(role = Role.GUEST))).run)
+    }
+
+    // The Wi-Fi
+
+    @Test
+    fun `a missing or another Wi-Fi explains why it cannot connect`() {
+        val none = PhoneView(wifi = WifiProblem.NoWifi)
+        val waiting = EMPTY_ROOM.copy(link = Link.Waiting)
+        assertEquals(Zone.WrongWifi(WifiProblem.NoWifi), ui(waiting, phone = none).zone)
+        assertEquals(Zone.WrongWifi(WifiProblem.NoWifi), ui(waiting.copy(link = Link.Failed(LinkProblem.NoAnswer)), phone = none).zone)
+        // Other problems are about the server, and a connection that works is never questioned.
+        assertEquals(Zone.Trouble(LinkProblem.WrongPassword), ui(waiting.copy(link = Link.Failed(LinkProblem.WrongPassword)), phone = none).zone)
+        assertEquals(Zone.Talk(TalkMode.HOLD, onAir = false), ui(connected(), phone = none).zone)
+    }
+
+    @Test
+    fun `the addresses tell whether it is the Wi-Fi of the group`() {
+        val wifi = WifiState("192.168.8.55", "192.168.8.1", 24)
+        assertEquals(null, wifi.problemFor("192.168.8.1"))
+        assertEquals(WifiProblem.OtherWifi, wifi.copy(address = "192.168.1.20").problemFor("192.168.8.1"))
+        assertEquals(null, WifiState("10.0.3.7", null, 16).problemFor("10.0.200.1"))
+        assertEquals(WifiProblem.NoWifi, null.problemFor("192.168.8.1"))
+        // Nobody knows where a name leads, so there is no warning.
+        assertEquals(null, wifi.problemFor("slope.lan"))
+        assertEquals(null, wifi.problemFor("192.168.8.1.5"))
     }
 
     // Riders and the rest

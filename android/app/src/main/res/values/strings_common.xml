@@ -79,4 +79,6 @@
     <string name="other_host_text_for_host">%1$s has become a host too. Your music stops and the whole group goes to %1$s.</string>
     <string name="other_host_hand_over">Hand over to %1$s</string>
     <string name="other_host_keep">Stay the host</string>
+    <string name="link_no_answer">No answer</string>
+    <string name="trouble_no_answer">The voice server did not answer for 5 minutes. Check that the router is on. The phone tries again by itself when the Wi-Fi comes back.</string>
 </resources>

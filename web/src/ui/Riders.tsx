@@ -5,7 +5,7 @@ import { useT } from '../i18n/react';
 import type { Session } from '../app/state';
 import { useAppState } from './hooks';
 import {
-  IconAlert, IconBattery, IconDeafened, IconDisc, IconGlobe, IconHash, IconHeadphones, IconHost, IconMicOff, IconSignal, IconWave,
+  IconAlert, IconBattery, IconDeafened, IconDisc, IconFlag, IconGlobe, IconHash, IconHeadphones, IconHost, IconMicOff, IconSignal, IconWave,
 } from './Icons';
 
 function Badge(props: { icon: ReactNode; label: string }) {
@@ -13,7 +13,7 @@ function Badge(props: { icon: ReactNode; label: string }) {
 }
 
 /** People who are also in the voice app have a voice id, so their name decides. */
-const isYou = (m: Member, session: Session | null): boolean =>
+export const isYou = (m: Member, session: Session | null): boolean =>
   session !== null && session.role !== 'guest' && (m.id === session.id || m.name === session.name);
 
 function Rider({ m, you }: { m: Member; you: boolean }) {
@@ -29,6 +29,8 @@ function Rider({ m, you }: { m: Member; you: boolean }) {
         </span>
         <span className="rider-meta">
           {m.talking && <span className="tag talk"><IconWave size={16} />{t('rider.talking')}</span>}
+          {m.run === 'running' && <span className="tag"><IconFlag size={16} />{t('rider.running')}</span>}
+          {m.run === 'down' && <span className="tag talk"><IconFlag size={16} />{t('rider.down')}</span>}
           {m.muted && <span className="tag"><IconMicOff size={16} />{t('rider.muted')}</span>}
           {m.deafened && <span className="tag"><IconDeafened size={16} />{t('rider.deafened')}</span>}
           {m.battery !== null && <span className="tag"><IconBattery size={16} />{m.battery}%</span>}

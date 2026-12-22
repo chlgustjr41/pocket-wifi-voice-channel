@@ -20,6 +20,7 @@ use wifivc_dj::{Dj, DjError, DjSnapshot, Library};
 use crate::chat::Chat;
 use crate::marker::HubMarker;
 use crate::members::{self, VoiceView};
+use crate::race::{COURSE_M, Runs};
 use crate::sessions::{Action, HOST_ID, Sessions};
 use crate::upload::Storage;
 use crate::{Backend, HubConfig, HubSettings};
@@ -27,6 +28,8 @@ use crate::{Backend, HubConfig, HubSettings};
 const EVENT_BUFFER: usize = 256;
 /// The voice names of all DJs start like this.
 pub const DJ_PREFIX: &str = "DJ_";
+/// Who speaks when the hub itself writes into the chat.
+const HUB_NAME: &str = "WiFiVC";
 /// One second of both sound streams.
 const SOUND_BUFFER: usize = 100;
 
@@ -65,6 +68,7 @@ struct Inner {
     talking: BTreeSet<u32>,
     members: Vec<Member>,
     music: DjSnapshot,
+    runs: Runs,
 }
 
 pub struct Shared {
@@ -112,6 +116,7 @@ impl Shared {
                 talking: BTreeSet::new(),
                 members: Vec::new(),
                 music: dj.snapshot(),
+                runs: Runs::default(),
             }),
             dj,
             backend,
@@ -180,6 +185,7 @@ impl Shared {
     /// `text` must be plain text already.
     pub fn chat_from_voice(&self, name: &str, text: &str) {
         self.add_chat(name, text, ChatSource::Voice);
+        self.hear(name, text);
     }
 
     pub fn announce_range(&self, name: &str, change: RangeChange) {
@@ -388,6 +394,7 @@ impl Shared {
             player: inner.music.player.clone(),
             queue: inner.music.queue.clone(),
             app,
+            race: inner.runs.race(),
         }
     }
 
@@ -420,7 +427,51 @@ impl Shared {
         };
         self.add_chat(&you.name, &text, source);
         self.backend.relay_chat(source, &you.name, &text);
+        self.hear(&you.name, &text);
         Ok(())
+    }
+
+    /// Starts the race again from zero. Everybody gets the rules in the chat.
+    pub fn start_race(&self, course_m: Option<u32>, korean: bool) -> Result<(), Failure> {
+        if course_m.is_some_and(|m| !COURSE_M.contains(&m)) {
+            return Err(Failure(ErrorCode::BadRequest));
+        }
+        let rules = self.inner.lock().runs.start(course_m, korean);
+        self.race_changed();
+        self.tell_all(ChatSource::Race, &rules);
+        Ok(())
+    }
+
+    pub fn stop_race(&self) {
+        let result = self.inner.lock().runs.stop();
+        if let Some(result) = result {
+            self.race_changed();
+            self.tell_all(ChatSource::Race, &result);
+        }
+    }
+
+    /// Looks for "go" and "goal" in what somebody has written.
+    fn hear(&self, name: &str, text: &str) {
+        let now = Instant::now();
+        let (changed, answer) = self.inner.lock().runs.hear(name, text, now);
+        if changed {
+            self.race_changed();
+        }
+        if let Some(answer) = answer {
+            self.tell_all(ChatSource::Race, &answer);
+        }
+    }
+
+    fn race_changed(&self) {
+        let race = self.inner.lock().runs.race();
+        self.send(&ServerEvent::Race { race });
+        self.refresh_members();
+    }
+
+    /// Writes into the chat of the hub and into the voice channel.
+    fn tell_all(&self, source: ChatSource, text: &str) {
+        self.add_chat(HUB_NAME, text, source);
+        self.backend.relay_chat(source, HUB_NAME, text);
     }
 
     pub fn queue(&self) -> Vec<QueueItem> {
@@ -576,7 +627,7 @@ impl Shared {
         if let Some(name) = started {
             let text = format!("{name} started listening");
             self.add_chat(&name, &text, ChatSource::System);
-            self.backend.relay_chat(ChatSource::System, "WiFiVC", &text);
+            self.backend.relay_chat(ChatSource::System, HUB_NAME, &text);
         }
         Ok(())
     }
@@ -585,6 +636,7 @@ impl Shared {
         let chat = {
             let mut inner = self.inner.lock();
             inner.sessions.forget_old(Instant::now());
+            inner.runs.forget_old(Instant::now());
             inner.chat.take_unsaved()
         };
         self.refresh_members();
@@ -622,7 +674,10 @@ impl Shared {
         let (changed, ranges, voters) = {
             let mut inner = self.inner.lock();
             let people = inner.sessions.presences();
-            let fresh = members::build(&inner.voice, &people, &inner.talking, Instant::now());
+            let mut fresh = members::build(&inner.voice, &people, &inner.talking, Instant::now());
+            for member in &mut fresh {
+                member.run = inner.runs.of(&member.name);
+            }
             let ranges: Vec<_> = fresh
                 .iter()
                 .filter_map(|new| {

@@ -2,11 +2,37 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { dayKey, formatDay, formatTime } from '../lib/format';
 import { useT } from '../i18n/react';
 import { useAppState, useController } from './hooks';
-import { IconSend } from './Icons';
+import { IconFlag, IconSend } from './Icons';
 import { PinPrompt } from './PinPrompt';
+import { isYou } from './Riders';
 
 const MAX = 500;
 const NEAR_BOTTOM = 80;
+
+/** Writes "go" or "goal" for you. The hub reads these words in every chat. */
+function RunButton() {
+  const c = useController();
+  const s = useAppState();
+  const { t } = useT();
+  const [sending, setSending] = useState(false);
+  const run = s.hub?.members.find((m) => isYou(m, s.session))?.run ?? 'none';
+  const racing = s.hub?.race != null;
+  if (!racing && run === 'down') return null;
+  const word = racing && run !== 'running' ? 'go' : 'goal';
+  const say = async () => {
+    setSending(true);
+    await c.sendChat(word);
+    setSending(false);
+  };
+  return (
+    <div className="run">
+      {racing && <p className="muted">{t('run.raceHint')}</p>}
+      <button type="button" className={racing ? 'btn primary' : 'btn'} disabled={sending} onClick={() => void say()}>
+        <IconFlag /> {t(word === 'go' ? 'run.go' : racing ? 'run.goal' : 'run.down')}
+      </button>
+    </div>
+  );
+}
 
 export function Chat() {
   const c = useController();
@@ -93,7 +119,7 @@ export function Chat() {
               {m.source === 'system' ? (
                 <p className="msg system">{t('chat.listening', { name: m.from })} <time>{formatTime(m.at, locale)}</time></p>
               ) : (
-                <div className={own ? 'msg own' : 'msg'}>
+                <div className={m.source === 'race' ? 'msg race' : own ? 'msg own' : 'msg'}>
                   <div className="msg-head">
                     <strong>{own ? t('chat.you') : m.from}</strong>
                     <time>{formatTime(m.at, locale)}</time>
@@ -118,6 +144,7 @@ export function Chat() {
           {t('chat.newMessages')}
         </button>
       )}
+      <RunButton />
       <form className="composer" onSubmit={(e) => void submit(e)}>
         <label className="sr-only" htmlFor="chat-input">{t('chat.input')}</label>
         <input

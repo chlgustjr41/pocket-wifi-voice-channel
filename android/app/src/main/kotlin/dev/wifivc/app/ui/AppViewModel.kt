@@ -33,7 +33,8 @@ sealed interface Prompt {
     data class OtherHost(val hostName: String, val url: String, val iAmHost: Boolean) : Prompt
 }
 
-data class AppUi(val settings: AppSettings, val connected: Boolean, val talking: Boolean, val prompt: Prompt?, val message: Message?, val unread: Int)
+/** [isHost] is also true for a phone that has been the host before, so the way to host again stays short. */
+data class AppUi(val settings: AppSettings, val connected: Boolean, val talking: Boolean, val prompt: Prompt?, val message: Message?, val unread: Int, val isHost: Boolean)
 
 @HiltViewModel
 class AppViewModel @Inject constructor(
@@ -47,7 +48,7 @@ class AppViewModel @Inject constructor(
 
     /** Null until the settings are read from the disk. */
     val ui: StateFlow<AppUi?> = combine(settings.settings, room.state, prompt, messages.current, room.chat.chat) { all, state, prompt, message, chat ->
-        AppUi(all, state.link == Link.Connected, state.talking, prompt, message, chat.unread)
+        AppUi(all, state.link == Link.Connected, state.talking, prompt, message, chat.unread, isHost = state.hub?.isMine == true || all.host.pin.isNotEmpty())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {

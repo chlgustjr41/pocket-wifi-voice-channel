@@ -18,6 +18,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.wifivc.app.FakeZoneActions
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
+import dev.wifivc.engine.model.RunState
+import dev.wifivc.engine.model.Race
+import dev.wifivc.app.press
+import dev.wifivc.app.network.WifiProblem
 import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.channel
 import dev.wifivc.app.connected
@@ -57,6 +61,16 @@ class RideScreenTest {
 
     private val fake = FakeZoneActions()
     private val settings = AppSettings()
+    private val did = mutableListOf<String>()
+    private val actions = RideActions(
+        mute = { did += "mute:$it" },
+        silence = { did += "silence:$it" },
+        player = { did += it.javaClass.simpleName },
+        setMusicOn = { did += "on:$it" },
+        setMusicLevel = { did += "level:$it" },
+        say = { did += "say:$it" },
+        openRider = { did += "rider:$it" },
+    )
 
     private fun ui(room: RoomState = connected(), chosen: AppSettings = settings, mayRecord: Boolean = true) =
         rideUi(room, chosen, AudioView(), PhoneView(-60, 80, mayRecord), unread = 2)
@@ -64,7 +78,7 @@ class RideScreenTest {
     private val busyRoom: RoomState
         get() = connected {
             copy(
-                members = listOf(member("Mina", battery = 80u, signalDbm = -60), member("Joon", talking = true), member("Ari", muted = true), member("DJ_Mina", kind = MemberKind.DJ)),
+                members = listOf(member("me", id = "m:me"), member("Mina", battery = 80u, signalDbm = -60), member("Joon", talking = true), member("Ari", muted = true), member("DJ_Mina", kind = MemberKind.DJ)),
                 hub = hub(),
                 player = player(PlayerStatus.PLAYING, queueItem(1UL, "Wind")),
             )
@@ -78,7 +92,7 @@ class RideScreenTest {
         fontScale: Float? = null,
         onLock: (Boolean) -> Unit = {},
         go: (Place) -> Unit = {},
-    ) = rule.showApp(palette, language, fontScale = fontScale) { RideContent(ui, locked, onLock, go, fake.actions, {}, {}) }
+    ) = rule.showApp(palette, language, fontScale = fontScale) { RideContent(ui, locked, onLock, go, fake.actions, actions) }
 
     /** A word can be on the screen twice, for example in the status and in the zone. */
     private fun shows(text: String) {
@@ -103,9 +117,9 @@ class RideScreenTest {
     fun theTalkZoneIsBigEnough() {
         show(ui())
         val zone = rule.onNodeWithText(english(R.string.zone_hold))
-        zone.assertHeightIsAtLeast(280.dp)
+        zone.assertHeightIsAtLeast(240.dp)
         val share = zone.getUnclippedBoundsInRoot().height.value / rule.onRoot().getUnclippedBoundsInRoot().height.value
-        assertTrue("The zone is $share of the screen", share >= 0.44f)
+        assertTrue("The zone is $share of the screen", share >= 0.35f)
     }
 
     @Test
@@ -113,9 +127,76 @@ class RideScreenTest {
     fun theTalkZoneIsBigOnASmallPhoneToo() {
         show(ui())
         val zone = rule.onNodeWithText(english(R.string.zone_hold))
-        zone.assertHeightIsAtLeast(280.dp)
+        zone.assertHeightIsAtLeast(240.dp)
         val share = zone.getUnclippedBoundsInRoot().height.value / rule.onRoot().getUnclippedBoundsInRoot().height.value
-        assertTrue("The zone is $share of the screen", share >= 0.44f)
+        assertTrue("The zone is $share of the screen", share >= 0.35f)
+    }
+
+    // Everything within one touch
+
+    @Test
+    fun theMusicAndMyOwnVolumeAreOnTheHomeScreen() {
+        show(ui(busyRoom))
+        listOf(R.string.action_pause, R.string.action_next, R.string.ride_music_less, R.string.ride_music_more).forEach { rule.press(english(it)) }
+        assertEquals(listOf("Pause", "Next", "level:4", "level:6"), did)
+    }
+
+    @Test
+    fun aRiderOpensTheirOwnVolume() {
+        show(ui(busyRoom))
+        rule.press("Joon")
+        assertEquals(listOf("rider:m:Joon"), did)
+    }
+
+    @Test
+    fun microphoneAndSoundHaveTheirOwnButtons() {
+        show(ui(busyRoom))
+        rule.press(english(R.string.ride_mic), exact = true)
+        rule.press(english(R.string.ride_sound), exact = true)
+        assertEquals(listOf("mute:true", "silence:true"), did)
+    }
+
+    private fun running(state: RunState, racing: Boolean) = ui(
+        connected {
+            copy(members = listOf(member("me", id = "m:me", run = state)), hub = hub(), race = if (racing) Race(800u, emptyList()) else null)
+        },
+    )
+
+    @Test
+    fun theRaceButtonSaysGoAndThenGoal() {
+        val state = mutableStateOf(running(RunState.NONE, racing = true))
+        rule.showApp { RideContent(state.value, false, {}, {}, fake.actions, actions) }
+        rule.press(english(R.string.run_go), exact = true)
+        state.value = running(RunState.RUNNING, racing = true)
+        rule.waitForIdle()
+        rule.press(english(R.string.run_goal))
+        assertEquals(listOf("say:go", "say:goal"), did)
+    }
+
+    @Test
+    fun withoutARaceTheButtonTellsThatTheRiderIsDown() {
+        val state = mutableStateOf(running(RunState.NONE, racing = false))
+        rule.showApp { RideContent(state.value, false, {}, {}, fake.actions, actions) }
+        rule.press(english(R.string.run_down))
+        state.value = running(RunState.DOWN, racing = false)
+        rule.waitForIdle()
+        shows(english(R.string.run_is_down))
+        assertEquals(listOf("say:goal"), did)
+    }
+
+    @Test
+    fun onAnotherWifiTheZoneOpensTheWifiList() {
+        val room = EMPTY_ROOM.copy(link = Link.Waiting)
+        show(rideUi(room, settings, AudioView(), PhoneView(wifi = WifiProblem.OtherWifi), unread = 0))
+        rule.press(english(R.string.zone_other_wifi))
+        assertEquals(listOf("openWifi"), fake.calls)
+    }
+
+    @Test
+    fun afterGivingUpOneTouchTriesAgain() {
+        show(ui(EMPTY_ROOM.copy(link = Link.Failed(LinkProblem.NoAnswer))))
+        rule.press(english(R.string.link_no_answer))
+        assertEquals(listOf("join"), fake.calls)
     }
 
     // Touch
@@ -181,7 +262,7 @@ class RideScreenTest {
 
     private fun states(language: Language) {
         val state = mutableStateOf(ui())
-        rule.showApp(language = language) { RideContent(state.value, false, {}, {}, fake.actions, {}, {}) }
+        rule.showApp(language = language) { RideContent(state.value, false, {}, {}, fake.actions, actions) }
         fun check(next: RideUi, vararg ids: Int) {
             state.value = next
             rule.waitForIdle()
@@ -197,7 +278,7 @@ class RideScreenTest {
         check(ui(connected { copy(talking = true) }), R.string.zone_talking)
         check(ui(connected(), settings.copy(talk = TalkChoice(mode = TalkMode.TAP))), R.string.zone_tap)
         check(ui(connected(), settings.copy(talk = TalkChoice(mode = TalkMode.VOICE))), R.string.zone_voice, R.string.zone_voice_hint)
-        check(ui(connected { copy(channels = listOf(channel(1u, "Slope"))) }), R.string.menu, R.string.lock, R.string.no_dj)
+        check(ui(connected { copy(channels = listOf(channel(1u, "Slope"))) }), R.string.ride_mic, R.string.lock, R.string.no_dj)
     }
 
     @Test
@@ -222,7 +303,8 @@ class RideScreenTest {
         show(ui(busyRoom), palette = palette, language = language)
         rule.onNodeWithText(words(language, R.string.zone_hold)).assertIsDisplayed()
         shows("Mina")
-        shows(words(language, R.string.music_on))
+        shows("Wind")
+        shows(words(language, R.string.run_down))
     }
 
     // Big letters

@@ -27,7 +27,6 @@ import dev.wifivc.app.R
 import dev.wifivc.app.audio.Cue
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.AppIcon
-import dev.wifivc.app.ui.components.Badge
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.gloveClick
 import dev.wifivc.app.ui.components.painted
@@ -41,22 +40,21 @@ private class Tile(
     val text: Int,
     @param:DrawableRes val icon: Int,
     val paint: Paint,
-    val badge: Int = 0,
     val cue: Cue? = Cue.Press,
     val onClick: () -> Unit,
 )
 
 @Composable
-fun MenuScreen(go: (Place) -> Unit, onBack: () -> Unit, onLeave: () -> Unit, model: MenuViewModel = hiltViewModel()) {
+fun MenuScreen(go: (Place) -> Unit, onLeave: () -> Unit, model: MenuViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
-    MenuContent(ui, go, onBack, onMute = model::mute, onSilence = model::silence, onLeave = {
+    MenuContent(ui, go, onMute = model::mute, onSilence = model::silence, onLeave = {
         model.leave()
         onLeave()
     })
 }
 
 @Composable
-internal fun MenuContent(ui: MenuUi, go: (Place) -> Unit, onBack: () -> Unit, onMute: (Boolean) -> Unit, onSilence: (Boolean) -> Unit, onLeave: () -> Unit) {
+internal fun MenuContent(ui: MenuUi, go: (Place) -> Unit, onMute: (Boolean) -> Unit, onSilence: (Boolean) -> Unit, onLeave: () -> Unit) {
     val palette = LocalPalette.current
     val plain = palette.plain
     val tiles = buildList {
@@ -64,16 +62,14 @@ internal fun MenuContent(ui: MenuUi, go: (Place) -> Unit, onBack: () -> Unit, on
             val micOff = ui.muted && !ui.silent
             add(Tile(if (micOff) R.string.action_unmute else R.string.action_mute, if (micOff) R.drawable.ic_mic else R.drawable.ic_mic_off, if (micOff) palette.warn else plain, cue = null) { onMute(!micOff) })
             add(Tile(if (ui.silent) R.string.silence_off else R.string.silence_on, if (ui.silent) R.drawable.ic_volume else R.drawable.ic_deafened, if (ui.silent) palette.warn else plain, cue = null) { onSilence(!ui.silent) })
-            add(Tile(R.string.music_title, R.drawable.ic_music, plain) { go(Place.Music) })
-            add(Tile(R.string.chat_title, R.drawable.ic_chat, plain, badge = ui.unread) { go(Place.Chat) })
             add(Tile(R.string.riders_title, R.drawable.ic_users, plain) { go(Place.Riders) })
         }
         add(Tile(R.string.sound_title, R.drawable.ic_headphones, plain) { go(Place.Sound) })
-        add(Tile(R.string.host_title, R.drawable.ic_host, if (ui.isHost) palette.main else plain) { go(Place.Host) })
+        add(Tile(R.string.host_title, R.drawable.ic_host, palette.host) { go(Place.Host) })
         add(Tile(R.string.settings_title, R.drawable.ic_settings, plain) { go(Place.Settings) })
         if (ui.joined) add(Tile(R.string.action_leave, R.drawable.ic_leave, palette.danger, onClick = onLeave))
     }
-    Screen(stringResource(R.string.menu), onBack) {
+    Screen(stringResource(R.string.tab_me), onBack = null) {
         tiles.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(Sizes.gap)) {
                 pair.forEach { MenuTile(it, Modifier.weight(1f).fillMaxHeight()) }
@@ -93,7 +89,6 @@ private fun MenuTile(tile: Tile, modifier: Modifier) {
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(tile.icon, size = Sizes.bigIcon)
-                if (tile.badge > 0) Badge(tile.badge)
             }
             Text(stringResource(tile.text), style = Type.title, textAlign = TextAlign.Center, maxLines = 2)
         }

@@ -74,6 +74,10 @@ internal fun TroubleContent(ui: TroubleUi, onRetry: () -> Unit, onTrust: (String
                 if (problem.reason.isNotBlank()) Hint(problem.reason)
                 MainButton(stringResource(R.string.try_again), R.drawable.ic_reload, onRetry)
             }
+            LinkProblem.NoAnswer -> {
+                Text(stringResource(R.string.trouble_no_answer))
+                MainButton(stringResource(R.string.try_again), R.drawable.ic_reload, onRetry)
+            }
             is LinkProblem.Refused -> {
                 Text(stringResource(R.string.trouble_refused))
                 if (problem.reason.isNotBlank()) Hint(problem.reason)

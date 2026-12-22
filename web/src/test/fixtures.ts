@@ -12,6 +12,7 @@ export const member = (over: Partial<Member> & { id: string; name: string }): Me
   battery: null,
   signalDbm: null,
   atRisk: false,
+  run: 'none',
   ...over,
 });
 
@@ -45,6 +46,7 @@ export const hubState = (over: Partial<HubState> = {}): HubState => ({
   player: idlePlayer,
   queue: [],
   app: null,
+  race: null,
   ...over,
 });
 

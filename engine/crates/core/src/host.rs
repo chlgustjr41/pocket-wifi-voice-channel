@@ -389,7 +389,7 @@ impl Backend for HubBackend {
         core.say(&match source {
             ChatSource::Voice => text,
             ChatSource::Web => format!("[Web] {name}: {text}"),
-            ChatSource::System => format!("* {text}"),
+            ChatSource::System | ChatSource::Race => format!("* {text}"),
         });
     }
 

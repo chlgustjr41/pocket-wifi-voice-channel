@@ -14,6 +14,7 @@ import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.QueueItem
 import dev.wifivc.engine.model.Repeat
 import dev.wifivc.engine.model.Role
+import dev.wifivc.engine.model.RunState
 import dev.wifivc.engine.model.Track
 
 internal fun member(
@@ -25,7 +26,8 @@ internal fun member(
     muted: Boolean = false,
     battery: UByte? = null,
     signalDbm: Int? = null,
-) = Member(id, kind, name, channelId, talking, muted, false, false, false, battery, signalDbm, false)
+    run: RunState = RunState.NONE,
+) = Member(id, kind, name, channelId, talking, muted, false, false, false, battery, signalDbm, false, run)
 
 internal fun channel(id: UInt, name: String) = Channel(id, null, name)
 

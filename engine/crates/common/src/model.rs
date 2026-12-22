@@ -53,6 +53,42 @@ pub struct Member {
     pub signal_dbm: Option<i32>,
     /// The heartbeat is missing: the rider may be out of range.
     pub at_risk: bool,
+    /// Only the hub knows this.
+    pub run: RunState,
+}
+
+/// Where somebody is between the top and the bottom, from their own words.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[serde(rename_all = "camelCase")]
+pub enum RunState {
+    #[default]
+    None,
+    /// Has written "go".
+    Running,
+    /// Has written "goal".
+    Down,
+}
+
+/// The race that is on now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(rename_all = "camelCase")]
+pub struct Race {
+    pub course_m: Option<u32>,
+    /// The best run of each rider, the fastest first.
+    pub ranking: Vec<RaceResult>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(rename_all = "camelCase")]
+pub struct RaceResult {
+    pub name: String,
+    pub best_ms: u64,
+    pub runs: u32,
+    /// The average of the best run, when the length of the course is known.
+    pub kmh: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -182,6 +218,8 @@ pub enum ChatSource {
     /// `from` started listening in a browser. Screens show this in their own
     /// language, the text is for plain Mumble apps.
     System,
+    /// The rules and the results of a race, ready to show.
+    Race,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -235,6 +273,7 @@ pub struct HubState {
     pub queue: Vec<QueueItem>,
     /// `None` while the queue plays.
     pub app: Option<OtherApp>,
+    pub race: Option<Race>,
 }
 
 // Requests and answers.
@@ -502,6 +541,9 @@ pub enum ServerEvent {
     },
     App {
         app: Option<OtherApp>,
+    },
+    Race {
+        race: Option<Race>,
     },
     Range {
         name: String,

@@ -73,6 +73,7 @@ fun LinkProblem.title(): String = stringResource(
         is LinkProblem.CertificateChanged -> R.string.link_certificate_changed
         is LinkProblem.Kicked -> R.string.link_kicked
         is LinkProblem.Refused -> R.string.link_refused
+        LinkProblem.NoAnswer -> R.string.link_no_answer
     },
 )
 

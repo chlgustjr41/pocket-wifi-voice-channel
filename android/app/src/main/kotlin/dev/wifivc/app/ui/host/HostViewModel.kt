@@ -22,6 +22,8 @@ import dev.wifivc.app.settings.HostChoice
 import dev.wifivc.app.settings.SettingsStore
 import dev.wifivc.engine.HostStatus
 import dev.wifivc.engine.Link
+import dev.wifivc.engine.model.PlayerAction
+import dev.wifivc.engine.model.Race
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +43,10 @@ data class HostUi(
     val scan: ScanState,
     /** This phone can play the sound of other apps. */
     val canCapture: Boolean,
+    /** The music for everybody, in percent. */
+    val volume: Int? = null,
+    /** The race that is on now. */
+    val race: Race? = null,
 )
 
 @HiltViewModel
@@ -60,6 +66,8 @@ class HostViewModel @Inject constructor(
             folders = all.host.folders.map { Folder(it, folderName(it)) },
             scan = scan,
             canCapture = canCapture,
+            volume = state.player?.volume?.toInt(),
+            race = state.race,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 
@@ -75,6 +83,21 @@ class HostViewModel @Inject constructor(
 
     fun stop() {
         viewModelScope.launch { host.stop(movedTo = null) }
+    }
+
+    fun startRace(korean: Boolean) {
+        viewModelScope.launch {
+            val length = settings.now().host.courseM
+            result { room.engine.startRace(length.takeIf { it > 0 }?.toUInt(), korean) }.orTell(messages)
+        }
+    }
+
+    fun stopRace() {
+        result { room.engine.stopRace() }.orTell(messages)
+    }
+
+    fun setVolume(percent: Int) {
+        viewModelScope.launch { room.ask { player(PlayerAction.Volume(percent.coerceIn(0, 100).toUByte())) }.orTell(messages) }
     }
 
     fun newPin() = changeChoice { it.copy(pin = HostControl.newPin()) }

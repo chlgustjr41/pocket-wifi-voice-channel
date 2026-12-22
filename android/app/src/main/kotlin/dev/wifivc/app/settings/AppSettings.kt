@@ -92,6 +92,8 @@ data class HostChoice(
     /** Members may use the player like the host, except for the volume. */
     val ridersControl: Boolean = true,
     val offerApp: Boolean = true,
+    /** The length of the race course in metres. 0 when it is not known. */
+    val courseM: Int = 0,
     /** The router sends everybody who opens slope.lan to this phone. */
     val shortAddress: Boolean = false,
 )

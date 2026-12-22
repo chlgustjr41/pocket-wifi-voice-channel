@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.wifivc.app.R
+import dev.wifivc.app.network.WifiProblem
 import dev.wifivc.app.ui.components.AppIcon
 import dev.wifivc.app.ui.components.LocalTouchGuard
 import dev.wifivc.app.ui.components.awaitAllUp
@@ -44,11 +45,13 @@ import dev.wifivc.app.ui.components.title
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Paint
 import dev.wifivc.app.ui.theme.Type
+import dev.wifivc.engine.LinkProblem
 import dev.wifivc.engine.TalkMode
 
 class ZoneActions(
     val join: () -> Unit,
     val explain: () -> Unit,
+    val openWifi: () -> Unit,
     val allowMic: () -> Unit,
     val unmute: () -> Unit,
     val mute: () -> Unit,
@@ -65,7 +68,8 @@ fun TalkZone(zone: Zone, actions: ZoneActions, modifier: Modifier = Modifier) {
     val touch = when (zone) {
         is Zone.Join -> Modifier.gloveClick(onClick = actions.join)
         is Zone.Joining -> Modifier
-        is Zone.Trouble -> Modifier.gloveClick(onClick = actions.explain)
+        is Zone.WrongWifi -> Modifier.gloveClick(onClick = actions.openWifi)
+        is Zone.Trouble -> Modifier.gloveClick(onClick = if (zone.problem == LinkProblem.NoAnswer) actions.join else actions.explain)
         Zone.AllowMic -> Modifier.gloveClick(onClick = actions.allowMic)
         // Muting has its own sound.
         is Zone.Muted -> Modifier.gloveClick(cue = null, onClick = actions.unmute)
@@ -85,8 +89,8 @@ fun TalkZone(zone: Zone, actions: ZoneActions, modifier: Modifier = Modifier) {
             Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             Alignment.CenterHorizontally,
         ) {
-            AppIcon(face.icon, size = 72.dp)
-            Text(face.word, style = Type.talk, textAlign = TextAlign.Center)
+            AppIcon(face.icon, size = 64.dp)
+            Text(face.word, style = Type.zone, textAlign = TextAlign.Center)
             if (face.hint != null) Text(face.hint, style = Type.strong, textAlign = TextAlign.Center)
         }
     }
@@ -98,7 +102,13 @@ private fun Zone.face(): Face {
     return when (this) {
         is Zone.Join -> Face(palette.main, R.drawable.ic_headphones, stringResource(R.string.zone_join), server.title())
         Zone.Joining -> Face(palette.card, R.drawable.ic_signal, stringResource(R.string.zone_joining), stringResource(R.string.zone_joining_hint))
-        is Zone.Trouble -> Face(palette.danger, R.drawable.ic_alert, problem.title(), stringResource(R.string.zone_trouble_hint))
+        is Zone.WrongWifi -> Face(
+            palette.warn,
+            R.drawable.ic_signal_off,
+            stringResource(if (problem == WifiProblem.NoWifi) R.string.zone_no_wifi else R.string.zone_other_wifi),
+            stringResource(R.string.zone_wifi_hint),
+        )
+        is Zone.Trouble -> Face(palette.danger, R.drawable.ic_alert, problem.title(), stringResource(if (problem == LinkProblem.NoAnswer) R.string.zone_retry_hint else R.string.zone_trouble_hint))
         Zone.AllowMic -> Face(palette.warn, R.drawable.ic_mic, stringResource(R.string.zone_allow_mic), stringResource(R.string.reason_microphone))
         is Zone.Muted -> Face(
             palette.warn,

@@ -9,6 +9,7 @@ internal class FakeZoneActions {
     val actions = ZoneActions(
         join = { calls += "join" },
         explain = { calls += "explain" },
+        openWifi = { calls += "openWifi" },
         allowMic = { calls += "allowMic" },
         unmute = { calls += "unmute" },
         mute = { calls += "mute" },
