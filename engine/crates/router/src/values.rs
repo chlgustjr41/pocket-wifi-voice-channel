@@ -68,6 +68,21 @@ pub fn wifi_input(wifi: &WifiSettings) -> Result<Input, RouterError> {
         .with("legacy_rates", u8::from(wifi.slow_rates)))
 }
 
+/// The top entry on the voice server. Nobody can join it.
+const ROOT: &str = "WiFiVC";
+
+fn good_channels(names: &[String]) -> bool {
+    let good = |name: &String| {
+        (1..=20).contains(&name.chars().count())
+            && name.trim() == name
+            && !name.contains(char::is_control)
+            && !name.contains(['"', '\\'])
+            && name != ROOT
+    };
+    let twice = |(i, name): (usize, &String)| names[..i].contains(name);
+    (1..=8).contains(&names.len()) && names.iter().all(good) && !names.iter().enumerate().any(twice)
+}
+
 pub fn voice_input(voice: &VoiceSettings) -> Result<Input, RouterError> {
     let good = |text: &str| (4..=64).contains(&text.len()) && fits_voice_config(text);
     check(good(&voice.password), Field::VoicePassword)?;
@@ -79,11 +94,13 @@ pub fn voice_input(voice: &VoiceSettings) -> Result<Input, RouterError> {
         (48_000..=320_000).contains(&voice.max_bandwidth),
         Field::MaxBandwidth,
     )?;
+    check(good_channels(&voice.channels), Field::ChannelName)?;
     Ok(Input::default()
         .with("password", &voice.password)
         .with("admin_password", &voice.admin_password)
         .with("max_users", voice.max_users)
-        .with("max_bandwidth", voice.max_bandwidth))
+        .with("max_bandwidth", voice.max_bandwidth)
+        .with("channels", voice.channels.join("\t")))
 }
 
 pub fn prompt_input(prompt: &PromptSettings) -> Result<Input, RouterError> {
@@ -177,6 +194,7 @@ mod tests {
             admin_password: "test-admin".into(),
             max_users: 12,
             max_bandwidth: 128_000,
+            channels: vec!["Slope".into(), "리프트 A".into()],
         }
     }
 
@@ -279,7 +297,30 @@ mod tests {
             })),
             Field::MaxBandwidth
         );
-        assert!(voice_input(&voice()).is_ok());
+        for name in [
+            "",
+            " space",
+            "a\"; noenter = true",
+            "back\\slash",
+            "tab\tbed",
+            "new\nline",
+            "WiFiVC",
+            "Slope",
+            &"x".repeat(21),
+        ] {
+            let bad = VoiceSettings {
+                channels: vec!["Slope".into(), name.into()],
+                ..voice()
+            };
+            assert_eq!(refused(voice_input(&bad)), Field::ChannelName, "{name:?}");
+        }
+        let none = VoiceSettings {
+            channels: vec![],
+            ..voice()
+        };
+        assert_eq!(refused(voice_input(&none)), Field::ChannelName);
+        let good = String::from_utf8(voice_input(&voice()).unwrap().into_bytes()).unwrap();
+        assert!(good.ends_with("channels=Slope\t리프트 A\n"), "{good}");
     }
 
     #[test]

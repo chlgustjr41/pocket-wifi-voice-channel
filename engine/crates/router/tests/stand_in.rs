@@ -62,6 +62,7 @@ fn voice() -> VoiceSettings {
         admin_password: "test-admin".into(),
         max_users: 12,
         max_bandwidth: 128_000,
+        channels: vec!["Slope".into(), "Lift".into()],
     }
 }
 
@@ -273,6 +274,7 @@ async fn a_broken_voice_config_changes_nothing() {
     let settings = VoiceSettings {
         password: "with space & $HOME `id`".into(),
         max_users: 8,
+        channels: vec!["Top $(id)".into(), "리프트".into(), "Lodge".into()],
         ..voice()
     };
     router.set_voice(settings.clone()).await.unwrap();
@@ -282,7 +284,7 @@ async fn a_broken_voice_config_changes_nothing() {
     // A value that the server refuses, sent without the checks of the app.
     let answer = inside(
         ROUTER,
-        "printf 'password=a\"b\\nadmin_password=test-admin\\nmax_users=8\\nmax_bandwidth=128000\\n' | wifivc voice_set",
+        "printf 'password=a\"b\\nadmin_password=test-admin\\nmax_users=8\\nmax_bandwidth=128000\\nchannels=Slope\\n' | wifivc voice_set",
     );
     assert!(answer.starts_with("error="), "{answer}");
     assert_eq!(inside(ROUTER, "cat /etc/umurmur.conf"), good);
@@ -332,9 +334,22 @@ async fn the_join_prompt_leads_to_the_hub() {
     })
     .await;
     until("names lead to us", 10, async || {
-        inside(PHONE, "dig +short +time=1 +tries=1 captive.apple.com") == "10.64.64.64"
+        inside(PHONE, "dig +short +time=1 +tries=1 captive.apple.com") == "192.0.2.1"
     })
     .await;
+
+    // A router from an older version of the app, with the old address.
+    inside(
+        ROUTER,
+        "uci set firewall.wifivc.src_dip=10.64.64.64; uci -q delete firewall.wifivc_no; uci commit firewall; \
+         /etc/init.d/firewall reload; echo '# old' >>/usr/bin/wifivc",
+    );
+    drop(open().await);
+    let secure = "curl -s -m 8 -o /dev/null -w '%{time_total}' https://slope.lan/";
+    assert!(
+        inside(PHONE, secure).parse::<f32>().unwrap() < 2.0,
+        "refused at once"
+    );
 
     // Nobody is the host.
     let page = get(APPLE);

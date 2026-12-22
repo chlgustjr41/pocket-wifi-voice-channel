@@ -125,10 +125,25 @@ internal fun VoicePage(ui: RouterUi, actions: RouterActions) {
     var voice by remember(saved) { mutableStateOf(saved) }
     val status = (ui.link as? RouterLink.Open)?.status
     if (status?.voiceRuns == false) Notice(stringResource(R.string.router_voice_stopped), LocalPalette.current.warn, R.drawable.ic_alert)
+    ChannelNames(voice) { voice = it }
     VoiceForm(voice) { voice = it }
     Hint(stringResource(R.string.router_voice_hint))
     MainButton(stringResource(R.string.server_save), R.drawable.ic_check, { actions.changeVoice(voice) }, enabled = voice != saved && !ui.pages.busy)
     GloveButton(stringResource(R.string.router_voice_restart), R.drawable.ic_reload, actions.restartVoice, Modifier.fillMaxWidth(), enabled = !ui.pages.busy)
+}
+
+@Composable
+private fun ChannelNames(voice: VoiceSettings, onChange: (VoiceSettings) -> Unit) {
+    Card(title = stringResource(R.string.router_channels)) {
+        voice.channels.forEachIndexed { i, name ->
+            Field(
+                stringResource(R.string.router_channel_name, i + 1),
+                name,
+                { new -> onChange(voice.copy(channels = voice.channels.mapIndexed { at, old -> if (at == i) new else old })) },
+            )
+        }
+        Hint(stringResource(R.string.router_channels_hint))
+    }
 }
 
 @Composable

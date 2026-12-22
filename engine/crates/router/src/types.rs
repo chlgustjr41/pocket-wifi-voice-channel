@@ -12,6 +12,7 @@ pub enum Field {
     MaxBandwidth,
     Note,
     HubAddress,
+    ChannelName,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
@@ -94,6 +95,8 @@ pub struct VoiceSettings {
     pub max_users: u32,
     /// Bits per second for each person, with everything around the sound.
     pub max_bandwidth: u32,
+    /// Names of the voice channels. Everybody starts in the first one.
+    pub channels: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]

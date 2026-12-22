@@ -167,6 +167,7 @@ impl Router {
             // After an update of the app, the router gets the matching files.
             if connection.installed().await? == Installed::Different {
                 connection.install_files().await?;
+                connection.ask("wifivc update", Vec::new(), MEDIUM).await?;
             }
             Ok(connection)
         });
@@ -279,7 +280,12 @@ impl Router {
         let answer = self
             .ask("wifivc voice_get", Default::default(), SHORT)
             .await?;
+        let mut channels: Vec<String> = answer.all("channel").map(Into::into).collect();
+        if channels.is_empty() {
+            channels = vec!["Slope".into(), "Lift".into()];
+        }
         Ok(VoiceSettings {
+            channels,
             password: answer.text("password"),
             admin_password: answer.text("admin_password"),
             max_users: answer.number("max_users").unwrap_or_default(),

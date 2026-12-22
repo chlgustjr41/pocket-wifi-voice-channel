@@ -75,7 +75,10 @@
     <string name="router_voice_password_hint">4 to 64 English letters or numbers. The channel page gives it to the riders.</string>
     <string name="router_users">Most people at once</string>
     <string name="router_bandwidth">Limit per person</string>
-    <string name="router_voice_hint">Everybody has to join again after a change.</string>
+    <string name="router_voice_hint">Everybody has to join again after a change. Android riders come back by themselves. iPhone riders connect again in Mumble.</string>
+    <string name="router_channels">Channel names</string>
+    <string name="router_channel_name">Channel %d</string>
+    <string name="router_channels_hint">Everybody starts in channel 1.</string>
     <string name="router_voice_restart">Restart the voice server</string>
     <string name="router_voice_saved">The voice server uses the new settings.</string>
     <string name="router_voice_restarted">The voice server has started again.</string>
@@ -133,6 +136,7 @@
     <string name="value_admin_password">The admin password must be different from the voice password.</string>
     <string name="value_max_users">This number of people is not possible.</string>
     <string name="value_max_bandwidth">This limit per person is not possible.</string>
+    <string name="value_channel_name">A channel name needs 1 to 20 letters, without \" or \\. Every name must be different, and not “WiFiVC”.</string>
     <string name="value_note">The note can have 200 letters at most.</string>
     <string name="value_hub_address">The address of the channel page is not on this Wi-Fi.</string>
 </resources>

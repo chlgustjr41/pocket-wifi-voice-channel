@@ -91,17 +91,28 @@ then only vote to skip a song. Quieter music while somebody talks is in the same
 If another phone becomes the host, your app asks you. **Hand over to …** stops your music and sends the group to that
 phone. It also gives that phone's page your PIN, so do it only with somebody you know.
 
+### Channel names
+
+Open **Router**, **Voice server**, **Channel names**. Change the names and touch **Save**. Everybody starts in
+channel 1. Saving cuts off the voice for some seconds. Android riders come back by themselves. iPhone riders have
+to connect again in Mumble, so do it before you ride.
+
 ## 7. The join prompt
 
 Under **Router**, **Join prompt**:
 
 | Setting | What riders see |
 |---|---|
-| Show once | The page opens once. After **Continue** the phone treats the Wi-Fi as normal. Good for iPhones. |
+| Show once | The page opens once. It does not open again for 12 hours after **Continue**, also when you forget the Wi-Fi. After **Continue** the phone treats the Wi-Fi as normal. Good for iPhones. |
 | Show at every join | The page opens each time. Other apps keep their mobile data. iPhones may complain or leave the Wi-Fi. |
 | Off | Nothing opens. Riders open `slope.lan` by themselves. |
 
 The prompt turns itself off while the router has internet.
+
+On Android it can be a notification, **Sign in to Wi-Fi network**, and not a window. If it does not come: update
+WiFiVC, sign in to the router once under **Router**, then leave the Wi-Fi and join it again. The update makes the
+prompt work on phones that did not show it before. After **Continue**, Android can say "limited connection". That is
+normal, because there is no internet.
 
 **Full admin page** opens the router's own page inside the app, for everything that WiFiVC does not show.
 

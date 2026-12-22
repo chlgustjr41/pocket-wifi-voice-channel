@@ -39,6 +39,7 @@ private fun RouterField.text(): String = stringResource(
         RouterField.MAX_BANDWIDTH -> R.string.value_max_bandwidth
         RouterField.NOTE -> R.string.value_note
         RouterField.HUB_ADDRESS -> R.string.value_hub_address
+        RouterField.CHANNEL_NAME -> R.string.value_channel_name
     },
 )
 

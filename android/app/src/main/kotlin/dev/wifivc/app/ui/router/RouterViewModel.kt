@@ -126,6 +126,7 @@ class RouterViewModel @Inject constructor(
                     adminPassword = secrets.get(SecretStore.admin(Server.SLOPE)).ifEmpty { newPassword(ADMIN_PASSWORD_LENGTH) },
                     maxUsers = 12u,
                     maxBandwidth = 128_000u,
+                    channels = listOf("Slope", "Lift"),
                 )
                 pages.update { it.copy(voice = voice) }
             }

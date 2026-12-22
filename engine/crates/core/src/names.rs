@@ -63,6 +63,17 @@ pub struct HostView {
 /// Turns the model of the voice client into what people should see.
 pub fn view(model: &Model, host: Option<HostView>) -> VoiceView {
     let mut channels: Vec<_> = model.channels.values().collect();
+    // The top entry of a voice server is a heading and not a place to talk. It only
+    // shows when somebody sits in it.
+    let heading = |c: &wifivc_mumble::Channel| {
+        c.parent.is_none()
+            && model
+                .channels
+                .values()
+                .any(|other| other.parent == Some(c.id))
+            && !model.users.values().any(|u| u.channel_id == c.id)
+    };
+    channels.retain(|c| !heading(c));
     channels.sort_by(|a, b| (a.position, &a.name).cmp(&(b.position, &b.name)));
     VoiceView {
         online: true,
@@ -115,6 +126,48 @@ mod tests {
         assert_eq!(dj_name("Jacob L."), "DJ_JacobL");
         assert_eq!(dj_name("민아"), "DJ_Host");
         assert!(is_dj(&dj_name("민아")));
+    }
+
+    #[test]
+    fn an_empty_top_entry_is_no_channel() {
+        let channel = |id, parent, name: &str, position| {
+            let name = name.into();
+            let channel = wifivc_mumble::Channel {
+                id,
+                parent,
+                name,
+                position,
+            };
+            (id, channel)
+        };
+        let mut model = Model {
+            session: 1,
+            max_bandwidth: 0,
+            channels: [
+                channel(0, None, "Root", 0),
+                channel(1, Some(0), "Slope", 1),
+                channel(2, Some(0), "Lift", 2),
+            ]
+            .into(),
+            users: BTreeMap::new(),
+        };
+        let names = |model: &Model| -> Vec<String> {
+            let seen = view(model, None);
+            seen.channels.into_iter().map(|c| c.name).collect()
+        };
+        assert_eq!(names(&model), ["Slope", "Lift"]);
+        let user = User {
+            session: 1,
+            name: "Mina".into(),
+            channel_id: 0,
+            muted: false,
+            deafened: false,
+        };
+        model.users.insert(1, user);
+        assert_eq!(names(&model), ["Root", "Slope", "Lift"]);
+        model.users.clear();
+        model.channels.retain(|id, _| *id == 0);
+        assert_eq!(names(&model), ["Root"], "the only channel");
     }
 
     #[test]

@@ -954,7 +954,7 @@ Check every box. Write the evidence (test name or file) next to each in `PROGRES
 
 ## 17. Server config for the router and the home test
 
-`/etc/umurmur.conf` (same content in `tools/test-server/umurmur.conf`):
+`/etc/umurmur.conf` (the host can change the channel names; the test server has its own copy in `tools/test-server/umurmur.conf`):
 
 ```
 max_bandwidth = 128000;
@@ -966,9 +966,9 @@ allow_textmessage = true;
 max_users = 12;
 
 channels = (
-    { name = "Root";  parent = "";     description = "Root";  noenter = true; },
-    { name = "Slope"; parent = "Root"; description = "Main channel"; },
-    { name = "Lift";  parent = "Root"; description = "Second channel"; }
+    { name = "WiFiVC"; parent = ""; description = "WiFiVC"; noenter = true; },
+    { name = "Slope"; parent = "WiFiVC"; position = 1; },
+    { name = "Lift"; parent = "WiFiVC"; position = 2; }
 );
 
 default_channel = "Slope";

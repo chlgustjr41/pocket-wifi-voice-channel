@@ -75,7 +75,10 @@
     <string name="router_voice_password_hint">영문자나 숫자 4~64자. 라이더는 채널 페이지에서 받아요.</string>
     <string name="router_users">최대 인원</string>
     <string name="router_bandwidth">한 사람당 한도</string>
-    <string name="router_voice_hint">바꾼 뒤에는 모두 다시 참여해야 해요.</string>
+    <string name="router_voice_hint">바꾼 뒤에는 모두 다시 참여해야 해요. Android 라이더는 자동으로 돌아와요. iPhone 라이더는 Mumble에서 다시 연결해요.</string>
+    <string name="router_channels">채널 이름</string>
+    <string name="router_channel_name">채널 %d</string>
+    <string name="router_channels_hint">모두 채널 1에서 시작해요.</string>
     <string name="router_voice_restart">음성 서버 다시 시작</string>
     <string name="router_voice_saved">음성 서버가 새 설정을 써요.</string>
     <string name="router_voice_restarted">음성 서버를 다시 시작했어요.</string>
@@ -133,6 +136,7 @@
     <string name="value_admin_password">관리자 비밀번호는 음성 비밀번호와 달라야 해요.</string>
     <string name="value_max_users">쓸 수 없는 인원이에요.</string>
     <string name="value_max_bandwidth">쓸 수 없는 한도예요.</string>
+    <string name="value_channel_name">채널 이름은 1~20자예요. \" 와 \\ 는 쓸 수 없어요. 이름은 서로 달라야 하고 “WiFiVC”는 안 돼요.</string>
     <string name="value_note">남길 말은 200자까지예요.</string>
     <string name="value_hub_address">채널 페이지 주소가 이 Wi-Fi에 없어요.</string>
 </resources>

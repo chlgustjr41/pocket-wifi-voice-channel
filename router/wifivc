@@ -8,7 +8,9 @@ set -uf
 
 STATE=/tmp/wifivc            # forgotten at a reboot
 KEEP=/etc/wifivc
-PORTAL_IP=10.64.64.64        # exists only on this Wi-Fi, see setup_prompt
+# Exists only on this Wi-Fi, see prompt_wall. It must not be a private address like
+# 10.x: many Android phones then say "no internet" and never show the sign-in window.
+PORTAL_IP=192.0.2.1
 PORTAL_PORT=8088
 VOICE_CONF=/etc/umurmur.conf
 VOICE_CERT=/etc/umurmur/cert.crt
@@ -197,6 +199,19 @@ voice_get() {
 	say admin_password "$(voice_value admin_password)"
 	say max_users "$(voice_value max_users)"
 	say max_bandwidth "$(voice_value max_bandwidth)"
+	# Every channel with a parent, so not the root.
+	sed -n 's/^ *{ name = "\([^"]*\)"; *parent = "[^"]\{1,\}";.*/channel=\1/p' $VOICE_CONF 2>/dev/null
+}
+
+# V_channels holds the names with tabs between them. The root is only a heading.
+channel_lines() {
+	local IFS name n=0
+	IFS=$(printf '\t')
+	printf '    { name = "WiFiVC"; parent = ""; description = "WiFiVC"; noenter = true; }'
+	for name in $V_channels; do
+		n=$((n + 1))
+		printf ',\n    { name = "%s"; parent = "WiFiVC"; position = %s; }' "$name" "$n"
+	done
 }
 
 voice_config() {
@@ -213,19 +228,17 @@ voice_config() {
 		max_users = $V_max_users;
 
 		channels = (
-		    { name = "Root";  parent = "";     description = "Root";  noenter = true; },
-		    { name = "Slope"; parent = "Root"; description = "Main channel"; },
-		    { name = "Lift";  parent = "Root"; description = "Second channel"; }
+		$(channel_lines)
 		);
 
-		default_channel = "Slope";
+		default_channel = "${V_channels%%$(printf '\t')*}";
 	END
 }
 
 # A config that does not work never replaces one that does.
 voice_set() {
 	local trouble
-	read_values "password admin_password max_users max_bandwidth"
+	read_values "password admin_password max_users max_bandwidth channels"
 	have umurmurd || fail "not installed"
 	umask 077
 	voice_config >$VOICE_CONF.new
@@ -267,9 +280,7 @@ prompt_set() {
 	uci set "wifivc.prompt.mode=$V_mode"
 	uci set "wifivc.prompt.note=$V_note"
 	uci commit wifivc
-	set +f
-	rm -f $STATE/released/*
-	set -f
+	forget_released
 	prompt_apply
 }
 
@@ -302,6 +313,42 @@ prompt_apply() {
 	mkdir -p "${file%/*}"
 	echo "$rules" >"$file"
 	/etc/init.d/dnsmasq restart
+}
+
+# Leads the address of the portal to our small web server. Everything else there is
+# refused at once, so that no phone waits for an answer.
+prompt_wall() {
+	uci set firewall.wifivc=redirect
+	uci set firewall.wifivc.name='WiFiVC join prompt'
+	uci set firewall.wifivc.src=lan
+	uci set firewall.wifivc.src_dip=$PORTAL_IP
+	uci set firewall.wifivc.src_dport=80
+	uci set firewall.wifivc.dest_port=$PORTAL_PORT
+	uci set firewall.wifivc.proto=tcp
+	uci set firewall.wifivc.target=DNAT
+	uci set firewall.wifivc_no=rule
+	uci set firewall.wifivc_no.name='WiFiVC nothing else here'
+	uci set firewall.wifivc_no.src=lan
+	uci set firewall.wifivc_no.dest='*'
+	uci set firewall.wifivc_no.dest_ip=$PORTAL_IP
+	uci set firewall.wifivc_no.proto='tcp udp'
+	uci set firewall.wifivc_no.target=REJECT
+	uci commit firewall
+	/etc/init.d/firewall reload >/dev/null 2>&1
+}
+
+forget_released() {
+	set +f
+	rm -f $STATE/released/*
+	set -f
+}
+
+# After the app has brought newer files to a router that was already set up.
+update() {
+	uci -q get firewall.wifivc >/dev/null || return 0
+	prompt_wall
+	forget_released
+	prompt_apply
 }
 
 # The web page of the host phone. Empty when nobody is the host.
@@ -350,27 +397,18 @@ setup_voice() {
 }
 
 setup_prompt() {
-	uci set firewall.wifivc=redirect
-	uci set firewall.wifivc.name='WiFiVC join prompt'
-	uci set firewall.wifivc.src=lan
-	uci set firewall.wifivc.src_dip=$PORTAL_IP
-	uci set firewall.wifivc.src_dport=80
-	uci set firewall.wifivc.dest_port=$PORTAL_PORT
-	uci set firewall.wifivc.proto=tcp
-	uci set firewall.wifivc.target=DNAT
-	uci commit firewall
+	prompt_wall
 	# A firmware update keeps these files.
 	for name in /usr/bin/wifivc /etc/init.d/wifivc /etc/hotplug.d/iface/90-wifivc /www-wifivc $KEEP $VOICE_CONF "${VOICE_CERT%/*}"; do
 		grep -qxF "$name" /etc/sysupgrade.conf 2>/dev/null || echo "$name" >>/etc/sysupgrade.conf
 	done
-	/etc/init.d/firewall reload >/dev/null 2>&1
 	/etc/init.d/wifivc enable
 	/etc/init.d/wifivc restart
 	prompt_set
 }
 
 case "${1:-}" in
-status | devices | wifi_get | wifi_set | wifi_keep | voice_get | voice_set | prompt_get | prompt_set | hub_set | \
+status | devices | wifi_get | wifi_set | wifi_keep | voice_get | voice_set | prompt_get | prompt_set | hub_set | update | \
 	setup_packages | setup_voice | setup_prompt)
 	"$1"
 	done_

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import dev.wifivc.app.InBothLanguages
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
@@ -50,7 +51,7 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
         loadWifi = { calls += "loadWifi" },
         changeWifi = { calls += "changeWifi:${it.channel}" },
         loadVoice = { calls += "loadVoice" },
-        changeVoice = { calls += "changeVoice:${it.maxUsers}" },
+        changeVoice = { calls += "changeVoice:${it.channels}" },
         restartVoice = { calls += "restartVoice" },
         loadPrompt = { calls += "loadPrompt" },
         changePrompt = { calls += "changePrompt:${it.mode}" },
@@ -62,7 +63,7 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
     )
 
     private val wifi = WifiSettings("Test Wifi", "test-password", false, 1u, null, false)
-    private val voice = VoiceSettings("test-voice", "test-admin", 12u, 128_000u)
+    private val voice = VoiceSettings("test-voice", "test-admin", 12u, 128_000u, listOf("Slope", "Lift"))
 
     private fun status(hasFiles: Boolean = true, hasVoice: Boolean = true, hasPrompt: Boolean = true, uplink: String? = null) = RouterStatus(
         hasFiles = hasFiles,
@@ -178,6 +179,15 @@ internal class RouterContentTest(language: Language) : InBothLanguages(language)
         rule.press(text(R.string.router_prompt_every))
         rule.press(text(R.string.server_save))
         assertEquals(listOf("loadPrompt", "changePrompt:EVERY_JOIN"), calls)
+    }
+
+    @Test
+    fun `the host can rename a channel`() {
+        show(pages = RouterPages(voice = voice))
+        rule.press(text(R.string.router_voice))
+        rule.onNode(hasSetTextAction() and hasText("Lift")).performScrollTo().performTextReplacement("Lodge")
+        rule.press(text(R.string.server_save))
+        assertEquals(listOf("loadVoice", "changeVoice:[Slope, Lodge]"), calls)
     }
 
     @Test
