@@ -51,7 +51,7 @@
     <string name="music_show_all">Show all songs (%1$d)</string>
     <string name="music_settings">Music settings</string>
     <string name="music_help">Help</string>
-    <string name="music_volume_help">Each rider sets their own volume. As the DJ you use the music app and the volume keys of the phone.</string>
+    <string name="music_volume_help">As the DJ you set the volume for everybody. Each rider can also set it for their own ears.</string>
     <string name="music_for_me">Music for you</string>
     <string name="music_which">Play from which app?</string>
     <string name="music_other">Other</string>

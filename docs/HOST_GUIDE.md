@@ -86,8 +86,9 @@ there. When the host leaves, the page and the music stop for everybody.
 To keep the music to yourself, turn off **Music**, **Riders may control the music**. Riders can
 then only vote to skip a song. Quieter music while somebody talks is in the same place.
 
-Each rider sets the music volume for their own ears, from 0 to 100. You have no volume in WiFiVC while you are the DJ: use your music
-app and the volume keys of the phone.
+On the Ride screen touch the tile of the DJ, next to your own. There you set the **Music volume for everybody**, from 0 to 100, how much
+the music goes down while somebody talks, and if riders may control it. The app keeps these settings. Each rider can also set the
+music for their own ears, by touching the same tile.
 
 ## 5. People
 

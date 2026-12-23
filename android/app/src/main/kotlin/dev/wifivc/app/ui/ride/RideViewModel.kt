@@ -14,6 +14,7 @@ import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.core.orTell
 import dev.wifivc.app.core.result
 import dev.wifivc.app.host.HostControl
+import dev.wifivc.app.settings.HostChoice
 import dev.wifivc.app.network.WifiLink
 import dev.wifivc.app.network.wifiView
 import dev.wifivc.app.room.VoiceRoom
@@ -152,6 +153,10 @@ class RideViewModel @Inject constructor(
             boards.save(race.saved(title))
             messages.show(Message.News(R.string.race_kept))
         }
+    }
+
+    fun changeDj(update: (HostChoice) -> HostChoice) {
+        viewModelScope.launch { host.change(update) }
     }
 
     fun setMusic(on: Boolean) {

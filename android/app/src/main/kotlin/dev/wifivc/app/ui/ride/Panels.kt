@@ -53,6 +53,7 @@ import dev.wifivc.app.ui.components.VolumeInput
 import dev.wifivc.app.ui.components.icon
 import dev.wifivc.app.ui.components.painted
 import dev.wifivc.app.ui.components.LocalWaiting
+import dev.wifivc.app.ui.host.DjSettings
 import dev.wifivc.app.ui.music.OrderButtons
 import dev.wifivc.app.ui.music.Progress
 import dev.wifivc.app.ui.music.SongRow
@@ -68,7 +69,7 @@ import dev.wifivc.engine.model.RunMark
 import kotlinx.coroutines.delay
 
 /** What can take the place of the talk zone for a moment. */
-internal enum class Panel { None, Channels, Media, Me, Rider, Leave }
+internal enum class Panel { None, Channels, Media, Me, Rider, Dj, Leave }
 
 /** After this time without a touch the talk zone comes back, because a rider may forget the panel. */
 internal const val PANEL_CLOSES_MS = 15_000L
@@ -115,6 +116,7 @@ internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> U
                     Panel.Channels -> stringResource(R.string.ride_change_channel)
                     Panel.Media -> stringResource(R.string.music_title)
                     Panel.Leave -> stringResource(R.string.action_leave)
+                    Panel.Dj -> ui.dj?.name.orEmpty()
                     Panel.Me, Panel.Rider, Panel.None -> rider?.name.orEmpty()
                 }
                 Text(title, Modifier.weight(1f).semantics { heading() }, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -138,6 +140,7 @@ internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> U
                     }
                     Panel.Me -> Me(ui, go, actions)
                     Panel.Rider -> if (rider != null) RiderSettings(rider, ui.volumes[rider.name] ?: AppSettings.NORMAL_VOLUME, ui.iAmHost, actions.setVolume, actions.remove, { mark: RunMark -> actions.mark(rider.id, mark) }.takeIf { ui.iAmHost && ui.race != null })
+                    Panel.Dj -> Dj(ui, go, actions)
                     Panel.Leave -> ConfirmCard(
                         stringResource(R.string.ride_leave_ask),
                         stringResource(R.string.ride_leave),
@@ -170,6 +173,18 @@ private fun Me(ui: RideUi, go: (Place) -> Unit, actions: RideActions) {
         IconButton(stringResource(if (micOff) R.string.ride_mic_off else R.string.ride_mic), if (micOff) R.drawable.ic_mic_off else R.drawable.ic_mic, { actions.mute(!micOff) }, one, if (micOff) palette.warn else palette.plain)
         IconButton(stringResource(if (ui.deafened) R.string.ride_sound_off else R.string.ride_sound), if (ui.deafened) R.drawable.ic_deafened else R.drawable.ic_volume, { actions.silence(!ui.deafened) }, one, if (ui.deafened) palette.warn else palette.plain)
         IconButton(ui.audio.earwear ?: stringResource(R.string.sound_phone), ui.audioMode.icon, { go(Place.Sound) }, one)
+    }
+}
+
+/** The host sets the music for everybody. Everybody else sets it for their own ears. */
+@Composable
+private fun Dj(ui: RideUi, go: (Place) -> Unit, actions: RideActions) {
+    val volume = (ui.music as? MusicBar.Music)?.volume
+    if (ui.djChoice != null) {
+        DjSettings(ui.djChoice, actions.changeDj)
+        GloveButton(stringResource(R.string.ride_dj_more), R.drawable.ic_settings, { go(Place.Music) }, Modifier.fillMaxWidth())
+    } else if (volume != null) {
+        MyVolume(volume.on, volume.level, actions.setMusicOn, actions.setMusicVolume)
     }
 }
 

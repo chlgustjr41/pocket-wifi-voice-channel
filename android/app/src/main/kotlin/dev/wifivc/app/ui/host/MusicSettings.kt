@@ -5,7 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +30,7 @@ import dev.wifivc.app.ui.components.ListStepper
 import dev.wifivc.app.ui.components.NumberInput
 import dev.wifivc.app.ui.components.PlainRow
 import dev.wifivc.app.ui.components.SwitchRow
+import dev.wifivc.app.ui.components.VolumeInput
 import dev.wifivc.app.ui.components.title
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
@@ -42,6 +43,27 @@ internal class MusicSettingsActions(
     val scanAgain: () -> Unit,
     val clearUploads: () -> Unit,
 )
+
+/** What the host may want to change on the slope. The Ride screen shows it behind the tile of the DJ. */
+@Composable
+internal fun DjSettings(choice: HostChoice, change: ((HostChoice) -> HostChoice) -> Unit) {
+    // For gloves, like everything on the Ride screen.
+    val high = Modifier.heightIn(min = Sizes.touch)
+    GroupVolume(choice, change)
+    SwitchRow(stringResource(R.string.host_duck), choice.duck, { on -> change { it.copy(duck = on) } }, high)
+    if (choice.duck) DuckLevel(choice, change)
+    SwitchRow(stringResource(R.string.host_riders_control), choice.ridersControl, { on -> change { it.copy(ridersControl = on) } }, high)
+}
+
+@Composable
+private fun GroupVolume(choice: HostChoice, change: ((HostChoice) -> HostChoice) -> Unit) =
+    VolumeInput(stringResource(R.string.host_music_volume), choice.groupVolume, { value -> change { it.copy(groupVolume = value) } })
+
+@Composable
+private fun DuckLevel(choice: HostChoice, change: ((HostChoice) -> HostChoice) -> Unit) =
+    NumberInput(stringResource(R.string.host_duck_percent), choice.duckPercent, 0..100, { value -> change { it.copy(duckPercent = value) } }, step = 5) {
+        stringResource(R.string.percent, it)
+    }
 
 /** What the host sets for the music. It is part of the Music tab. */
 @Composable
@@ -56,6 +78,7 @@ fun MusicSettingsGroup(model: HostViewModel = hiltViewModel()) {
 internal fun MusicSettingsContent(ui: HostUi, actions: MusicSettingsActions) {
     val choice = ui.choice
     Group(title = stringResource(R.string.music_settings)) {
+        PlainRow { GroupVolume(choice, actions.change) }
         PlainRow { SwitchRow(stringResource(R.string.host_riders_control), choice.ridersControl, { on -> actions.change { it.copy(ridersControl = on) } }) }
         PlainRow { SwitchRow(stringResource(R.string.host_duck), choice.duck, { on -> actions.change { it.copy(duck = on) } }) }
         val songs = (ui.scan as? ScanState.Done)?.let { stringResource(R.string.host_scan_found, it.result.songs.toInt()) }
@@ -101,11 +124,7 @@ private fun Advanced(choice: HostChoice, actions: MusicSettingsActions) {
         choice.musicBitrate,
         { value -> actions.change { it.copy(musicBitrate = value) } },
     )
-    if (choice.duck) {
-        NumberInput(stringResource(R.string.host_duck_percent), choice.duckPercent, 0..100, { value -> actions.change { it.copy(duckPercent = value) } }, step = 5) {
-            stringResource(R.string.percent, it)
-        }
-    }
+    if (choice.duck) DuckLevel(choice, actions.change)
     NumberInput(stringResource(R.string.host_upload_max), choice.maxUploadMb, UPLOAD_MB, { value -> actions.change { it.copy(maxUploadMb = value) } }, step = 5) {
         stringResource(R.string.host_mb, it)
     }

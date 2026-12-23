@@ -98,6 +98,8 @@ data class HostChoice(
     val pinOn: Boolean = true,
     val folders: List<String> = emptyList(),
     val musicBitrate: Int = 96_000,
+    /** The music for everybody, 0 to 100. Each rider has an own volume on top of it. */
+    val groupVolume: Int = 80,
     val duck: Boolean = true,
     val duckPercent: Int = 25,
     val maxUploadMb: Int = 30,

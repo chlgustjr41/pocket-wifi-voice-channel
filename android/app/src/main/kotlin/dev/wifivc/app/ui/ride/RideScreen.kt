@@ -86,6 +86,7 @@ import dev.wifivc.app.ui.music.clockText
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
+import dev.wifivc.app.settings.HostChoice
 import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.PlayerAction
@@ -103,6 +104,7 @@ internal class RideActions(
     val setMusicOn: (Boolean) -> Unit,
     val setMusicVolume: (Int) -> Unit,
     val setMicVolume: (Int) -> Unit,
+    val changeDj: ((HostChoice) -> HostChoice) -> Unit,
     val setVolume: (name: String, volume: Int) -> Unit,
     val remove: (id: String) -> Unit,
     /** The host records a run for somebody else. */
@@ -149,6 +151,7 @@ fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, 
         setMusicOn = model::setMusic,
         setMusicVolume = model::setMusicVolume,
         setMicVolume = model::setMicVolume,
+        changeDj = model::changeDj,
         setVolume = model::setVolume,
         remove = model::remove,
         mark = model::mark,
@@ -190,7 +193,7 @@ internal fun RideContent(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val rider = ui.riders.firstOrNull { it.id == opened }
     // A rider can leave while their settings are open.
-    val shown = panel.takeIf { !locked && ui.isConnected && (it != Panel.Rider || rider != null) } ?: Panel.None
+    val shown = panel.takeIf { !locked && ui.isConnected && (it != Panel.Rider || rider != null) && (it != Panel.Dj || ui.dj != null) } ?: Panel.None
     val open = { next: Panel -> panel = if (shown == next) Panel.None else next }
     BackHandler(shown != Panel.None) { panel = Panel.None }
     LaunchedEffect(locked) { if (locked) panel = Panel.None }
@@ -215,10 +218,14 @@ internal fun RideContent(
             } else {
                 TopButtons(ui, shown, open, onLock = { onLock(true) })
                 Riders(ui, voices, { id ->
-                    val next = if (id == ui.myId) Panel.Me else Panel.Rider
-                    panel = if (shown == next && (next == Panel.Me || opened == id)) Panel.None else next
+                    val next = when (id) {
+                        ui.myId -> Panel.Me
+                        ui.dj?.id -> Panel.Dj
+                        else -> Panel.Rider
+                    }
+                    panel = if (shown == next && (next != Panel.Rider || opened == id)) Panel.None else next
                     opened = id
-                }, Modifier.weight(1f), chosen = rider?.id.takeIf { shown == Panel.Rider || shown == Panel.Me })
+                }, Modifier.weight(1f), chosen = if (shown == Panel.Dj) ui.dj?.id else rider?.id.takeIf { shown == Panel.Rider || shown == Panel.Me })
                 // Two buttons with the same word, and the host would hit the wrong one.
                 val recordsRider = shown == Panel.Rider && ui.iAmHost
                 if (ui.run?.racing == true && !recordsRider) GoButton(ui.run, actions.say)
@@ -402,9 +409,13 @@ private fun Small(@DrawableRes icon: Int, text: String, description: String) {
 @Composable
 private fun Riders(ui: RideUi, voices: () -> Voices, onClick: ((String) -> Unit)?, modifier: Modifier, chosen: String? = null) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.spacedBy(TIGHT)) {
-        ui.riders.chunked(2).forEach { pair ->
+        ui.tiles.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(TIGHT)) {
                 pair.forEach { rider ->
+                    if (rider.id == ui.dj?.id) {
+                        DjTile(rider, ui.music, onClick?.let { open -> { open(rider.id) } }, isOpen = rider.id == chosen, Modifier.weight(1f).fillMaxHeight())
+                        return@forEach
+                    }
                     RiderTile(
                         rider,
                         onClick?.let { open -> { open(rider.id) } },
@@ -426,6 +437,11 @@ private fun Riders(ui: RideUi, voices: () -> Voices, onClick: ((String) -> Unit)
     }
 }
 
+/** Music is not somebody who talks, so this tile stays calm and says what plays. */
+@Composable
+private fun DjTile(dj: Member, music: MusicBar, onClick: (() -> Unit)?, isOpen: Boolean, modifier: Modifier) =
+    RiderTile(dj.copy(talking = false), onClick, modifier, isOpen = isOpen, note = (music as? MusicBar.Music)?.title)
+
 /**
  * The tile of one rider. Talking changes the color, the border and the icon.
  * Somebody who cannot be heard does not look like talking, and on a run the time takes the place of the voice.
@@ -440,6 +456,8 @@ fun RiderTile(
     isOpen: Boolean = false,
     /** I have switched this rider off for my ears. */
     silenced: Boolean = false,
+    /** Takes the place of the battery and the signal. */
+    note: String? = null,
     levels: (() -> List<Float>)? = null,
 ) {
     val palette = LocalPalette.current
@@ -473,7 +491,7 @@ fun RiderTile(
                 }
                 // On the Ride screen the signal is one touch away, so the voice has room.
                 val facts = listOfNotNull(rider.battery?.let { stringResource(R.string.percent, it.toInt()) }, rider.signalDbm?.toString().takeIf { levels == null })
-                val text = if (state.isNews || facts.isEmpty()) word else facts.joinToString("  ")
+                val text = note ?: if (state.isNews || facts.isEmpty()) word else facts.joinToString("  ")
                 // The bars say that somebody talks. Then the words can make room.
                 if (levels == null || !talking) Text(text, Modifier.weight(1f), style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (levels != null && (talking || !state.isNews)) VoiceBars(levels, if (talking) Modifier.weight(1f).height(28.dp) else Modifier.width(44.dp).height(28.dp))

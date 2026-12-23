@@ -44,6 +44,7 @@
     <!-- Host settings -->
     <string name="host_riders_control">Riders may control the music</string>
     <string name="host_bitrate_label">Music quality</string>
+    <string name="host_music_volume">Music volume for everybody</string>
     <string name="host_duck">Lower the music while somebody talks</string>
     <string name="host_duck_percent">Music level while somebody talks</string>
     <string name="host_upload_max">Largest song upload</string>

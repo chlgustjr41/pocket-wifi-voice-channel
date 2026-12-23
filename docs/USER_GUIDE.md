@@ -55,6 +55,7 @@ You can also use another Mumble app for Android, for example Mumla.
 | Look at the riders | You are the first. The bars show who speaks and how loud. |
 | Touch your own name | You change how loud the others hear you. The buttons for mic, sound and earwear are here too. |
 | Touch a rider | You change how loud you hear this rider. Nobody else hears the change. |
+| Touch the DJ, next to your name | You change how loud the music is for you. The host changes it for everybody. |
 | Touch the name of the channel | You see all voice channels. Touch one to go there. |
 | Touch the note | You control the music and its volume for you, see the next songs, and see the race. |
 | Touch **Lock** | Snow and sleeves cannot press buttons. Hold **Hold 2 s to unlock** to open. |

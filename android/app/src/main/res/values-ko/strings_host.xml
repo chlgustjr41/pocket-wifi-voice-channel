@@ -44,6 +44,7 @@
     <!-- Host settings -->
     <string name="host_riders_control">다른 사람도 음악 조작하기</string>
     <string name="host_bitrate_label">음악 음질</string>
+    <string name="host_music_volume">모두의 음악 볼륨</string>
     <string name="host_duck">누가 말하면 음악 줄이기</string>
     <string name="host_duck_percent">말하는 동안 음악 크기</string>
     <string name="host_upload_max">올릴 수 있는 곡의 최대 크기</string>

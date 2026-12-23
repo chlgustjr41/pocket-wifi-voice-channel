@@ -234,6 +234,20 @@ class RideUiTest {
             )
         }
         assertEquals(listOf("me", "Mina"), ui(room).riders.map { it.name })
+        assertEquals(listOf("me", "DJ_Mina", "Mina"), ui(room).tiles.map { it.name })
+    }
+
+    @Test
+    fun `the DJ has an own tile, and only the host gets its settings`() {
+        val room = connected { copy(members = listOf(dj), hub = hub()) }
+        assertEquals(dj, ui(room).dj)
+        assertEquals(null, ui(room).djChoice)
+        val elsewhere = room.copy(members = listOf(dj.copy(channelId = 2u)))
+        assertEquals(null, ui(elsewhere).dj)
+        val mine = ui(elsewhere.copy(hub = hub(isMine = true, Role.HOST)))
+        assertEquals(dj.id, mine.dj?.id)
+        assertEquals(settings.host, mine.djChoice)
+        assertEquals(null, ui(connected()).dj)
     }
 
     @Test

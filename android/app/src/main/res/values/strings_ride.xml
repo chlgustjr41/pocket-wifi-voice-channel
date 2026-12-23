@@ -77,6 +77,7 @@
     <string name="zone_other_wifi">Other Wi-Fi</string>
     <string name="zone_wifi_hint">Join the Wi-Fi of the group. Touch to open the Wi-Fi list.</string>
     <string name="zone_retry_hint">Touch to try again</string>
+    <string name="ride_dj_more">All music settings</string>
     <string name="ride_no_dj">No DJ yet. Open Music</string>
     <string name="wifi_open">Wi-Fi</string>
     <string name="wifi_wrong_name">Wrong Wi-Fi: %1$s</string>

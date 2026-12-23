@@ -77,6 +77,7 @@
     <string name="zone_other_wifi">다른 Wi-Fi</string>
     <string name="zone_wifi_hint">그룹 Wi-Fi에 연결하세요. 누르면 Wi-Fi 목록이 열려요.</string>
     <string name="zone_retry_hint">누르면 다시 시도해요</string>
+    <string name="ride_dj_more">음악 설정 모두 보기</string>
     <string name="ride_no_dj">아직 DJ가 없어요. 음악 열기</string>
     <string name="wifi_open">Wi-Fi</string>
     <string name="wifi_wrong_name">다른 Wi-Fi: %1$s</string>

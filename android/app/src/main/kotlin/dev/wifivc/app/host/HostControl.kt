@@ -8,6 +8,7 @@ import dev.wifivc.app.core.result
 import dev.wifivc.app.network.WifiLink
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.settings.AppSettings
+import dev.wifivc.app.settings.HostChoice
 import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.SettingsStore
 import dev.wifivc.app.settings.Slope
@@ -69,8 +70,7 @@ class HostControl @Inject constructor(
         _status.value = room.engine.hostStatus()
         _status.value?.let { _page.value = HubPage(it.url, open = !all.host.pinOn) }
         if (started is AppResult.Done) {
-            // The app of the host has no volume for everybody. Each rider has an own one.
-            room.ask { player(PlayerAction.Volume(GROUP_VOLUME)) }
+            setVolume(all.host)
             scanMusic()
         }
         return started
@@ -85,13 +85,26 @@ class HostControl @Inject constructor(
         _scan.value = ScanState.Idle
     }
 
+    /** Every change of the host for the group goes this way, so that it works at once. */
+    suspend fun change(update: (HostChoice) -> HostChoice) {
+        settings.change { it.copy(host = update(it.host)) }
+        applySettings()
+    }
+
+    /** Another host would refuse it, so only while the DJ is mine. */
+    private suspend fun setVolume(host: HostChoice) {
+        room.ask { player(PlayerAction.Volume(host.groupVolume.toUByte())) }
+    }
+
     /** Takes over changed settings while the host mode runs. */
     suspend fun applySettings() {
         val address = wifi.state.value?.address ?: return
         val all = settings.now()
         val changed = engineSettings(all, address)
         result { room.engine.setHostSettings(changed) }
-        if (_status.value != null) _page.update { it?.copy(open = !all.host.pinOn) }
+        if (_status.value == null) return
+        _page.update { it?.copy(open = !all.host.pinOn) }
+        setVolume(all.host)
     }
 
     /** [on]: the router sends everybody who opens [SHORT_URL] to this phone. */
@@ -155,7 +168,6 @@ class HostControl @Inject constructor(
 
     companion object {
         const val SHORT_URL = "http://slope.lan"
-        private const val GROUP_VOLUME: UByte = 80u
         private const val REFRESH_MS = 2_000L
 
         fun newPin(): String = "%04d".format(Locale.ROOT, SecureRandom().nextInt(10_000))

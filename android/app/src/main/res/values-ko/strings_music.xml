@@ -51,7 +51,7 @@
     <string name="music_show_all">모든 곡 보기 (%1$d)</string>
     <string name="music_settings">음악 설정</string>
     <string name="music_help">도움말</string>
-    <string name="music_volume_help">볼륨은 각자 정해요. DJ는 음악 앱과 휴대폰 볼륨 키를 쓰세요.</string>
+    <string name="music_volume_help">DJ가 모두의 볼륨을 정하고, 각자 자기 귀에 맞게 다시 조절할 수 있어요.</string>
     <string name="music_for_me">나에게 음악 들려주기</string>
     <string name="music_which">어느 앱에서 재생할까요?</string>
     <string name="music_other">그 외 앱</string>

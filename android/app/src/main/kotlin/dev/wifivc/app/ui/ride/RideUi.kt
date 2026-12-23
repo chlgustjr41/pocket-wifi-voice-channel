@@ -7,6 +7,7 @@ import dev.wifivc.app.network.WifiProblem
 import dev.wifivc.app.network.WifiView
 import dev.wifivc.app.room.canChat
 import dev.wifivc.app.settings.AppSettings
+import dev.wifivc.app.settings.HostChoice
 import dev.wifivc.app.settings.AudioMode
 import dev.wifivc.app.settings.Server
 import dev.wifivc.app.ui.riders.ChannelTile
@@ -90,6 +91,10 @@ data class RideUi(
     val audio: AudioView,
     /** Everybody in this channel. My own name is the first. */
     val riders: List<Member>,
+    /** The music as one of the tiles. The host reaches it from every channel. */
+    val dj: Member?,
+    /** What the host sets for the DJ. Null for everybody else. */
+    val djChoice: HostChoice?,
     val myId: String?,
     /** How loud I hear the riders whose volume differs from normal, by name. */
     val volumes: Map<String, Int>,
@@ -106,6 +111,9 @@ data class RideUi(
     val races: List<Race>,
     val iAmHost: Boolean,
 ) {
+    /** The DJ comes right after me, so that it is always in the same place and stays in sight above its panel. */
+    val tiles: List<Member> get() = riders.take(1) + listOfNotNull(dj) + riders.drop(1)
+
     /** The voice channel that this rider is in. */
     val channel: String? get() = channels.firstOrNull { it.mine }?.name
     val isConnected: Boolean get() = status >= RideStatus.SignalEdge
@@ -124,6 +132,8 @@ internal fun rideUi(room: RoomState, settings: AppSettings, audio: AudioView, ph
     audioMode = settings.audioMode,
     audio = audio,
     riders = room.members.filter { it.kind != MemberKind.DJ && it.channelId != null && it.channelId == room.channelId }.sortedBy { it.id != room.myId },
+    dj = room.members.firstOrNull { it.kind == MemberKind.DJ && (room.hub?.isMine == true || it.channelId != null && it.channelId == room.channelId) },
+    djChoice = settings.host.takeIf { room.hub?.isMine == true },
     myId = room.myId,
     volumes = settings.riderVolumes,
     micVolume = settings.micVolume,

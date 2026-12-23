@@ -87,10 +87,7 @@ class HostViewModel @Inject constructor(
     fun change(update: (HostChoice) -> HostChoice) = changeChoice(update)
 
     private fun changeChoice(update: (HostChoice) -> HostChoice) {
-        viewModelScope.launch {
-            settings.change { it.copy(host = update(it.host)) }
-            host.applySettings()
-        }
+        viewModelScope.launch { host.change(update) }
     }
 
     fun addFolder(folder: Uri) {

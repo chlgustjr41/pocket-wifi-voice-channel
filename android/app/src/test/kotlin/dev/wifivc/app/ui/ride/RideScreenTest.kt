@@ -14,6 +14,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -94,6 +95,7 @@ class RideScreenTest {
         setMusicOn = { did += "on:$it" },
         setMusicVolume = { did += "music:$it" },
         setMicVolume = { did += "mic:$it" },
+        changeDj = { change -> did += change(HostChoice()).let { "dj:${it.groupVolume}:${it.ridersControl}:${it.duck}" } },
         setVolume = { name, volume -> did += "volume:$name:$volume" },
         remove = { did += "remove:$it" },
         mark = { id, mark -> did += "$mark:$id" },
@@ -133,7 +135,7 @@ class RideScreenTest {
     ) = rule.showApp(palette, language, fontScale = fontScale) { RideContent(ui, locked, onLock, go, fake.actions, actions) }
 
     private fun open(name: String) {
-        rule.press(name)
+        rule.press(name, exact = true)
         rule.waitForIdle()
     }
 
@@ -160,7 +162,7 @@ class RideScreenTest {
     fun everythingInThePanelsIsAtLeast72dpWide_andHigh() {
         show(ui(busyRoom.copy(hub = hub(isMine = true, Role.HOST)), settings.copy(host = HostChoice(slopes = listOf(Slope("Powder", 800))))))
         // A switch reacts with its whole line, but it is as high as on the other pages.
-        for (name in listOf("Slope", english(R.string.ride_media), "Mina", english(R.string.ride_me, "me"))) {
+        for (name in listOf("Slope", english(R.string.ride_media), "Mina", "DJ_Mina", english(R.string.ride_me, "me"))) {
             open(name)
             repeat(rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().size) { index ->
                 rule.onAllNodes(hasClickAction())[index].assertWidthIsAtLeast(72.dp).assertHeightIsAtLeast(72.dp)
@@ -192,7 +194,7 @@ class RideScreenTest {
     @Test
     fun theMusicOpensInThePlaceOfTheTalkZone() {
         show(ui(busyRoom))
-        rule.assertMissing("Wind")
+        rule.assertMissing(english(R.string.action_pause))
         openMedia()
         rule.assertMissing(english(R.string.zone_hold))
         shows("Mina")
@@ -224,7 +226,7 @@ class RideScreenTest {
     fun thePanelStaysOpenWhileTheHostWaitsForTheGps() {
         var here by mutableStateOf(Here(on = true))
         val waiting = RideActions(
-            actions.mute, actions.silence, actions.player, actions.setMusicOn, actions.setMusicVolume, actions.setMicVolume, actions.setVolume, actions.remove, actions.mark, actions.say, actions.openWifi,
+            actions.mute, actions.silence, actions.player, actions.setMusicOn, actions.setMusicVolume, actions.setMicVolume, actions.changeDj, actions.setVolume, actions.remove, actions.mark, actions.say, actions.openWifi,
             board = BoardActions({
                 val resort = RunMatcherTest.resort("northstar-ca")
                 ChooserContent(SlopeUi(Resorts(listOf(resort), resort), here, mayRace = true), ChooserActions({}, {}, {}, {}, {}))
@@ -267,6 +269,36 @@ class RideScreenTest {
         rule.onAllNodesWithText("Mina").onFirst().tap()
         rule.waitForIdle()
         shows(english(R.string.zone_hold))
+    }
+
+    @Test
+    fun theHostSetsTheMusicOfEverybodyBehindTheTileOfTheDj() {
+        var place: Place? = null
+        show(ui(busyRoom.copy(hub = hub(isMine = true, Role.HOST))), go = { place = it })
+        shows("Wind")
+        open("DJ_Mina")
+        shows(english(R.string.host_music_volume))
+        rule.onAllNodesWithContentDescription(english(R.string.less)).onFirst().tap()
+        rule.press(english(R.string.host_riders_control))
+        rule.press(english(R.string.host_duck))
+        assertEquals(listOf("dj:79:true:true", "dj:80:false:true", "dj:80:true:false"), did)
+        rule.press(english(R.string.ride_dj_more))
+        assertEquals(Place.Music, place)
+        // A second touch closes it.
+        rule.onAllNodesWithText("DJ_Mina").onFirst().tap()
+        rule.waitForIdle()
+        shows(english(R.string.zone_hold))
+    }
+
+    @Test
+    fun aRiderOnlyChangesTheMusicForTheirOwnEars() {
+        show(ui(busyRoom))
+        open("DJ_Mina")
+        rule.assertMissing(english(R.string.host_music_volume))
+        rule.assertMissing(english(R.string.host_riders_control))
+        rule.press(english(R.string.more))
+        rule.press(english(R.string.music_for_me))
+        assertEquals(listOf("music:26", "on:false"), did)
     }
 
     @Test
