@@ -101,7 +101,9 @@ pub fn build(
                 at_risk: !is_host
                     && app.is_some_and(|p| now.duration_since(p.last_seen) > AT_RISK_AFTER),
                 run: RunState::None,
+                run_since: None,
             }
+            .quiet_when_muted()
         })
         .collect();
 
@@ -123,6 +125,7 @@ pub fn build(
             signal_dbm: None,
             at_risk: false,
             run: RunState::None,
+            run_since: None,
         });
     }
     sort(&mut members);
@@ -203,6 +206,11 @@ mod tests {
                 ("DJ_Jacob", MemberKind::Dj),
             ]
         );
+        // A muted rider does not talk, whatever the last sound has said.
+        let mut muted = voice.clone();
+        muted.users[1].muted = true;
+        let members_muted = build(&muted, &[], &BTreeSet::from([3]), now);
+        assert!(members_muted.iter().all(|m| !m.talking));
         assert!(members[1].at_risk && members[1].battery == Some(70));
         assert!(members[2].listening && members[2].talking && !members[2].at_risk);
     }

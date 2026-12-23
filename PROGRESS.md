@@ -46,6 +46,9 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-22: The Music tab looks like the player of YouTube Music or Spotify while that app plays: neutral surfaces, the color only as an accent, the cover on the phone that plays. The app is known by its name. The panel on the Ride screen always has the normal look (Jacob's request).
 - 2026-12-22: The list in Android's own window for sharing cannot be changed by an app. So the Music tab has a button for each of the two apps. From Android 14 on, such a button asks only for the whole screen, without a list of apps, and the music app opens when the sound is on. The group then hears only this app.
 - 2026-12-22: Music and race on the Ride screen share one box with a fixed height (58% of the screen).
+- 2026-12-22: All chat commands go through one place in the hub, so they work from Mumble, the page and the app. The answers are cards: a title, then one fact in each line. They go to everybody. The same command twice within 3 s gets one answer, so two riders cannot skip two songs by accident.
+- 2026-12-22: The host can record go, goal and cancel for a rider. The hub sends the start time once, and each device counts by itself. A muted rider never looks like talking.
+- 2026-12-22: The web page is as high as the part of the screen that the keyboard leaves free. Only the lists scroll, so the text field stays.
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
@@ -99,11 +102,11 @@ All voices, songs and settings in these tests are generated test data.
 
 | Test | Result |
 |---|---|
-| Rust unit tests | 123 pass |
+| Rust unit tests | 128 pass |
 | Live voice tests (9) and room tests (11) against the test servers | pass. The song test failed 2 times in 20 runs, see below |
 | Live router tests on the stand-in (6) | pass |
-| App tests (507) and Android lint | pass |
-| Web page tests (73) | pass; page is 94 KB compressed |
+| App tests (513) and Android lint | pass |
+| Web page tests (76) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
 The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 13 runs passed, 6 of them on a quiet PC, each with no gap and no missed frame. On 2026-12-22 it failed again in the same place while other work ran on the PC, and then passed 5 times in a row alone.
@@ -263,8 +266,8 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 | M-11 Another music app | Section 4 of the host guide, with your own music app and a downloaded playlist. Flight mode on, Wi-Fi on. Then use the buttons on the web page. Then lock the phone for 2 minutes. | The others hear the song, also with the locked phone. They do not hear their own voices again. The page shows the playlist and its buttons work. | ok with YouTube Music, 2026-12-21. Slider of the page fixed after this test. Spotify not tried |
 | M-12 Battery | Charge to 100%. 1 hour as host with music, then 1 hour as rider. Screen off. | Host: less than 15% in the hour. Rider: less than 8%. | |
 
-| M-14 New screens | On Ride touch the channel, the note, a rider and your own name. Look at the bars while somebody talks. Try rider volume 100 with music. Touch **Leave**. Then each tab at the bottom. Open and close the hidden parts. Start YouTube Music with its button in the tab Music, and lock the phone for 2 minutes. | You find each thing without a search. Nothing is cut off. The music app opens by itself, the group hears it also with a locked phone, and the tab Music has its look. | |
-| M-15 Race | Host: save a slope with 800 m and start a race on it. One rider uses the app, one the page, one the chat of Mumble. All write `/go`, then `/goal`, or touch the button. One writes a plain "go". One rides two times. Reset, race again, delete the old leaderboard, save the new one. End the race. | The chat shows the rules, each time, the estimated speed and the rank, and the ranking at the end. The plain "go" does nothing. The Go button is only there during the race. Only a better time changes the ranking. The saved one is under Me. | |
+| M-14 New screens | On Ride touch the channel, the note, a rider and your own name. Look at the bars while somebody talks. Try rider volume 100 with music. Touch **Leave**. Then each tab at the bottom. Open and close the hidden parts. Start YouTube Music with its button in the tab Music, and lock the phone for 2 minutes. Mute one rider and mute yourself while you talk. Open the page on an iPhone, scroll the chat, and write with the keyboard open. | You find each thing without a search. Nothing is cut off. The music app opens by itself, the group hears it also with a locked phone, and the tab Music has its look. A muted rider is not green and has no bars. On the page the text field and the tabs stay in place. | |
+| M-15 Race | Host: save a slope with 800 m and start a race on it. One rider uses the app, one the page, one the chat of Mumble. All write `/go`, then `/goal`, or touch the button. One writes a plain "go". One rides two times. Reset, race again, delete the old leaderboard, save the new one. End the race. Then touch a rider and record Go, Cancel, Go and Goal for them. Write `/rank`, `/help`, `/currentTrack`, `/nextTrack` in each of the three chats, and `/rank` also without a race. | The chat shows the rules, each time, the estimated speed and the rank, and the ranking at the end. The plain "go" does nothing. The Go button is only there during the race. Only a better time changes the ranking. The saved one is under Me. The time runs in the tile of the rider and stops at Goal. Each answer is easy to read in Mumble too. | |
 | M-16 Reconnect | Turn off the router for 6 minutes, then on. Also join another Wi-Fi once. | "No Wi-Fi" or "Other Wi-Fi" on the button. The app joins by itself when the right Wi-Fi is back. | |
 | M-17 Wi-Fi name | On Ride touch **Show the Wi-Fi name** and allow the location. Then join another Wi-Fi. | The name with a check, then "Wrong Wi-Fi" with the other name. | |
 | M-18 One-touch DJ | **Music**, **Host DJ**, **Play another app**, **Open the music app**, start a playlist. | Music plays for the others. The right music app opens. | |

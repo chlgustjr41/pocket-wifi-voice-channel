@@ -6,8 +6,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.wifivc.app.core.Messages
 import dev.wifivc.app.core.orTell
 import dev.wifivc.app.core.result
+import dev.wifivc.app.host.HostControl
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.engine.model.RunMark
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +22,7 @@ class RidersViewModel @Inject constructor(
     private val room: VoiceRoom,
     private val settings: SettingsStore,
     private val messages: Messages,
+    private val host: HostControl,
 ) : ViewModel() {
     val ui: StateFlow<RidersUi?> = combine(room.state, settings.settings, ::ridersUi)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
@@ -40,6 +43,10 @@ class RidersViewModel @Inject constructor(
 
     fun remove(memberId: String) {
         result { room.engine.kick(memberId) }.orTell(messages)
+    }
+
+    fun mark(memberId: String, mark: RunMark) {
+        host.markRun(memberId, mark).orTell(messages)
     }
 
     private companion object {

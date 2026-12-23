@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -87,6 +86,7 @@ import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.PlayerAction
+import dev.wifivc.engine.model.RunMark
 import dev.wifivc.engine.model.RunState
 import kotlin.math.min
 import kotlinx.coroutines.delay
@@ -102,6 +102,8 @@ internal class RideActions(
     val setMicVolume: (Int) -> Unit,
     val setVolume: (name: String, volume: Int) -> Unit,
     val remove: (id: String) -> Unit,
+    /** The host records a run for somebody else. */
+    val mark: (id: String, RunMark) -> Unit,
     /** Writes one command into the chat. */
     val say: (String) -> Unit,
     /** What helps with the Wi-Fi: its name, or the list of the phone. */
@@ -147,6 +149,7 @@ fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, 
         setMicVolume = model::setMicVolume,
         setVolume = model::setVolume,
         remove = model::remove,
+        mark = model::mark,
         say = model::say,
         openWifi = {
             when (ui?.wifi?.hidden) {
@@ -214,7 +217,9 @@ internal fun RideContent(
                     panel = if (shown == next && (next == Panel.Me || opened == id)) Panel.None else next
                     opened = id
                 }, Modifier.weight(1f), chosen = rider?.id.takeIf { shown == Panel.Rider || shown == Panel.Me })
-                if (ui.run?.racing == true) GoButton(ui.run, actions.say)
+                // Two buttons with the same word, and the host would hit the wrong one.
+                val recordsRider = shown == Panel.Rider && ui.iAmHost
+                if (ui.run?.racing == true && !recordsRider) GoButton(ui.run, actions.say)
                 AnimatedContent(shown, transitionSpec = { slideInVertically { it } + fadeIn() togetherWith slideOutVertically { it } + fadeOut() }, label = "panel") { now ->
                     if (now == Panel.None) {
                         TalkZone(ui.zone, zone, Modifier.fillMaxWidth().heightIn(min = zoneHeight))
@@ -272,15 +277,7 @@ private fun ChannelButton(name: String?, open: Boolean, onClick: () -> Unit, mod
 private fun GoButton(run: RunUi, say: (String) -> Unit) {
     val palette = LocalPalette.current
     val underWay = run.state == RunState.RUNNING
-    val clock = run.since?.let { since ->
-        val now by produceState(SystemClock.elapsedRealtime(), since) {
-            while (true) {
-                value = SystemClock.elapsedRealtime()
-                delay(SECOND_MS)
-            }
-        }
-        "  " + clockText(now - since)
-    }
+    val clock = run.since?.let { "  " + runTime(it) }
     GloveButton(
         stringResource(if (underWay) R.string.run_goal else R.string.run_go) + clock.orEmpty(),
         R.drawable.ic_flag,
@@ -288,6 +285,19 @@ private fun GoButton(run: RunUi, say: (String) -> Unit) {
         Modifier.fillMaxWidth(),
         if (underWay) palette.talk else palette.main,
     )
+}
+
+/** How long a run takes until now. It counts while somebody looks. */
+@Composable
+internal fun runTime(since: Long): String {
+    val ms by produceState(System.currentTimeMillis() - since, since) {
+        while (true) {
+            value = System.currentTimeMillis() - since
+            // All timers change in the same moment as their second.
+            delay(SECOND_MS - value.mod(SECOND_MS))
+        }
+    }
+    return clockText(ms.coerceAtLeast(0))
 }
 
 /** One word for the voice channel, and below it the Wi-Fi: its name, and whether it is the right one. */
@@ -370,6 +380,7 @@ private fun Riders(ui: RideUi, voices: () -> Voices, onClick: ((String) -> Unit)
                         Modifier.weight(1f).fillMaxHeight(),
                         isMe = rider.id == ui.myId,
                         isOpen = rider.id == chosen,
+                        silenced = ui.volumes[rider.name] == 0,
                         levels = { voices().of(rider.id) },
                     )
                 }
@@ -384,7 +395,10 @@ private fun Riders(ui: RideUi, voices: () -> Voices, onClick: ((String) -> Unit)
     }
 }
 
-/** The tile of one rider. Talking changes the color, the border and the icon. */
+/**
+ * The tile of one rider. Talking changes the color, the border and the icon.
+ * Somebody who cannot be heard does not look like talking, and on a run the time takes the place of the voice.
+ */
 @Composable
 fun RiderTile(
     rider: Member,
@@ -393,21 +407,26 @@ fun RiderTile(
     isMe: Boolean = false,
     /** The settings of this rider are open. */
     isOpen: Boolean = false,
+    /** I have switched this rider off for my ears. */
+    silenced: Boolean = false,
     levels: (() -> List<Float>)? = null,
 ) {
     val palette = LocalPalette.current
+    val talking = rider.talking && !rider.muted && !rider.deafened && !silenced
     val paint = when {
-        rider.talking -> palette.talk
+        talking -> palette.talk
         rider.atRisk -> palette.warn
         else -> palette.card
     }
-    val state = rider.state()
-    val spoken = stringResource(state.word)
+    val state = rider.state(talking, silenced)
+    val word = stringResource(state.word)
+    val run = rider.runSince?.toLong().takeIf { rider.run == RunState.RUNNING }
+    val spoken = if (run != null) stringResource(R.string.rider_running) + ", " + word else word
     CompositionLocalProvider(LocalContentColor provides paint.text) {
         Column(
             modifier
                 .painted(paint)
-                .then(if (rider.talking) Modifier.border(6.dp, palette.screen.text, Corner) else if (isOpen) Modifier.border(4.dp, palette.main.area, Corner) else Modifier)
+                .then(if (talking) Modifier.border(6.dp, palette.screen.text, Corner) else if (isOpen) Modifier.border(4.dp, palette.main.area, Corner) else Modifier)
                 .then(if (onClick != null) Modifier.gloveClick(onClick = onClick) else Modifier.semantics(mergeDescendants = true) { })
                 .semantics { stateDescription = spoken }
                 .heightIn(min = 76.dp)
@@ -416,13 +435,17 @@ fun RiderTile(
         ) {
             Text(if (isMe) stringResource(R.string.ride_me, rider.name) else rider.name, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(state.icon, size = 22.dp)
+                AppIcon(if (run != null && !state.isNews) R.drawable.ic_flag else state.icon, size = 22.dp)
+                if (run != null) {
+                    Text(runTime(run), Modifier.weight(1f), style = Type.banner, maxLines = 1)
+                    return@Row
+                }
                 // On the Ride screen the signal is one touch away, so the voice has room.
                 val facts = listOfNotNull(rider.battery?.let { stringResource(R.string.percent, it.toInt()) }, rider.signalDbm?.toString().takeIf { levels == null })
-                val text = if (state.isNews || facts.isEmpty()) spoken else facts.joinToString("  ")
+                val text = if (state.isNews || facts.isEmpty()) word else facts.joinToString("  ")
                 // The bars say that somebody talks. Then the words can make room.
-                if (levels == null || !rider.talking) Text(text, Modifier.weight(1f), style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (levels != null && (rider.talking || !state.isNews)) VoiceBars(levels, if (rider.talking) Modifier.weight(1f).height(28.dp) else Modifier.width(44.dp).height(28.dp))
+                if (levels == null || !talking) Text(text, Modifier.weight(1f), style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (levels != null && (talking || !state.isNews)) VoiceBars(levels, if (talking) Modifier.weight(1f).height(28.dp) else Modifier.width(44.dp).height(28.dp))
             }
         }
     }
@@ -430,15 +453,17 @@ fun RiderTile(
 
 private class RiderState(@param:DrawableRes val icon: Int, val word: Int, val isNews: Boolean = true)
 
-private fun Member.state(): RiderState = when {
+private fun Member.state(talking: Boolean, silenced: Boolean): RiderState = when {
     // Music is not somebody who talks.
     kind == MemberKind.DJ -> RiderState(R.drawable.ic_music, R.string.rider_dj, isNews = false)
     talking -> RiderState(R.drawable.ic_wave, R.string.rider_talking)
     atRisk -> RiderState(R.drawable.ic_signal_off, R.string.rider_at_risk)
-    run == RunState.DOWN -> RiderState(R.drawable.ic_flag, R.string.rider_down)
-    run == RunState.RUNNING -> RiderState(R.drawable.ic_ride, R.string.rider_running)
     deafened -> RiderState(R.drawable.ic_deafened, R.string.status_silent)
     muted -> RiderState(R.drawable.ic_mic_off, R.string.rider_muted)
+    silenced -> RiderState(R.drawable.ic_deafened, R.string.rider_silenced)
+    run == RunState.DOWN -> RiderState(R.drawable.ic_flag, R.string.rider_down)
+    // Only when nobody knows since when. Otherwise the time is there.
+    run == RunState.RUNNING && runSince == null -> RiderState(R.drawable.ic_ride, R.string.rider_running)
     kind == MemberKind.WEB -> RiderState(R.drawable.ic_globe, R.string.rider_web, isNews = false)
     kind == MemberKind.APP -> RiderState(R.drawable.ic_battery, R.string.rider_here, isNews = false)
     else -> RiderState(R.drawable.ic_phone, R.string.rider_mumble)

@@ -106,6 +106,7 @@
     <string name="race_page_best">순위</string>
     <string name="race_page_runs">기록</string>
     <string name="race_page_earlier">이전</string>
+    <string name="race_record_hint">다른 라이더를 기록하려면 라이딩 화면에서 라이더를 누르세요. 출발과 도착 버튼이 있어요.</string>
     <string name="race_none_earlier">오늘은 이전 순위표가 없어요.</string>
     <string name="race_earlier">이전 순위표</string>
     <string name="race_reset">초기화</string>

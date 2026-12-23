@@ -52,10 +52,10 @@ There are two ways, and you can change between them at any time.
 
 The group hears what the app plays, also without internet when the playlist is downloaded.
 
-1. **Music**, **Host DJ**, then **YouTube Music**, **Spotify** or **Another app**. The first two only show when they are on
-   the phone. Android asks for the microphone the first time, and for a recording every time. If it asks what to share,
+1. **Music**, **Host DJ**, **Play another app**, then **YouTube Music**, **Spotify** or **Other**. The first two only show when
+   they are on the phone. Android asks for the microphone the first time, and for a recording every time. If it asks what to share,
    choose the whole screen. WiFiVC takes only the sound, never the picture. After that, YouTube Music or Spotify opens by itself.
-   With these two buttons the group hears only that app. With **Another app** it hears every app that plays media or a game.
+   With these two buttons the group hears only that app. With **Other** it hears every app that plays media or a game.
 2. Touch **Allow access** and turn on **WiFiVC**. Only the first time. Then you and the riders see the songs and
    can control them. Without it the group only hears the music.
    If Android says "Restricted setting": open the app info of WiFiVC, touch the three dots, then
@@ -118,6 +118,8 @@ cannot undo it. The Mumble app keeps its own copy on each iPhone; WiFiVC cannot 
    length appear in the chat. Without a length there is no speed.
 3. Each rider writes `/go` at the start and `/goal` at the bottom, or uses the button in the app or on the page.
    In Mumble they write it in the channel chat. The slash is important: a plain "go" is only chat.
+   You can also record for a rider: on the Ride screen touch their name, then **Go**, and **Goal** when they are down. **Cancel**
+   throws the run away. The time runs in the tile of each rider who is on the way.
 4. The chat shows the time, the estimated speed and the rank. Each rider can try again as often as they like: only a better
    time replaces the old one. **All runs** shows every try.
 5. **Reset** begins an empty ranking on the same slope. The old one moves to **Earlier**. There you can open it, save it, or

@@ -30,7 +30,8 @@ internal fun member(
     battery: UByte? = null,
     signalDbm: Int? = null,
     run: RunState = RunState.NONE,
-) = Member(id, kind, name, channelId, talking, muted, false, false, false, battery, signalDbm, false, run)
+    runSince: ULong? = null,
+) = Member(id, kind, name, channelId, talking, muted, false, false, false, battery, signalDbm, false, run, runSince)
 
 internal fun channel(id: UInt, name: String) = Channel(id, null, name)
 

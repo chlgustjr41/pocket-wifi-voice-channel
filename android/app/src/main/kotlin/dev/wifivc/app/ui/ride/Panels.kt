@@ -2,6 +2,7 @@ package dev.wifivc.app.ui.ride
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,7 @@ import dev.wifivc.app.ui.components.MovingRows
 import dev.wifivc.app.ui.components.MyVolume
 import dev.wifivc.app.ui.components.Rolling
 import dev.wifivc.app.ui.components.Segments
+import dev.wifivc.app.ui.components.Sideways
 import dev.wifivc.app.ui.components.VolumeInput
 import dev.wifivc.app.ui.components.icon
 import dev.wifivc.app.ui.components.painted
@@ -61,6 +63,7 @@ import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.PlayerAction
+import dev.wifivc.engine.model.RunMark
 import kotlinx.coroutines.delay
 
 /** What can take the place of the talk zone for a moment. */
@@ -115,7 +118,15 @@ internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> U
                 Text(title, Modifier.weight(1f).semantics { heading() }, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BareButton(stringResource(R.string.close), R.drawable.ic_close, onClose)
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+            if (panel == Panel.Media) {
+                Sideways(race && hasRace, { if (it) 1 else 0 }, Modifier.weight(1f, fill = false)) { showsRace ->
+                    PanelPage {
+                        if (showsRace) RaceBox(ui.race, ui.races, ui.slopes, ui.iAmHost, actions.board, onManage = { go(Place.Race) }) else Media(ui, go, actions, position)
+                    }
+                }
+                return@Column
+            }
+            PanelPage(Modifier.weight(1f, fill = false)) {
                 when (panel) {
                     Panel.Channels -> ui.channels.forEach { tile ->
                         ChannelTile(tile) {
@@ -123,9 +134,8 @@ internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> U
                             if (!tile.mine) actions.changeChannel(tile.id)
                         }
                     }
-                    Panel.Media -> if (race && hasRace) RaceBox(ui.race, ui.races, ui.slopes, ui.iAmHost, actions.board, onManage = { go(Place.Race) }) else Media(ui, go, actions, position)
                     Panel.Me -> Me(ui, go, actions)
-                    Panel.Rider -> if (rider != null) RiderSettings(rider, ui.volumes[rider.name] ?: AppSettings.NORMAL_VOLUME, ui.iAmHost, actions.setVolume, actions.remove)
+                    Panel.Rider -> if (rider != null) RiderSettings(rider, ui.volumes[rider.name] ?: AppSettings.NORMAL_VOLUME, ui.iAmHost, actions.setVolume, actions.remove, { mark: RunMark -> actions.mark(rider.id, mark) }.takeIf { ui.iAmHost && ui.race != null })
                     Panel.Leave -> ConfirmCard(
                         stringResource(R.string.ride_leave_ask),
                         stringResource(R.string.ride_leave),
@@ -135,12 +145,17 @@ internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> U
                         },
                         onNo = onClose,
                     )
-                    Panel.None -> Unit
+                    Panel.Media, Panel.None -> Unit
                 }
             }
         }
     }
 }
+
+/** What does not fit scrolls. */
+@Composable
+private fun PanelPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), content = content)
 
 /** How everybody else hears me, and what I hear with. */
 @Composable

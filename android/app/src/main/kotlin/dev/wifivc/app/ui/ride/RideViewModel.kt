@@ -27,7 +27,7 @@ import dev.wifivc.engine.Link
 import dev.wifivc.app.ui.music.ProgressClock
 import dev.wifivc.engine.model.PlayerAction
 import dev.wifivc.engine.model.Race
-import dev.wifivc.engine.model.RunState
+import dev.wifivc.engine.model.RunMark
 import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -55,7 +55,6 @@ class RideViewModel @Inject constructor(
 ) : ViewModel() {
     private val mayRecord = MutableStateFlow(context.mayRecord())
     private val refreshed = MutableStateFlow(0)
-    private var runningSince: Long? = null
 
     private val phone = combine(
         flow {
@@ -73,14 +72,8 @@ class RideViewModel @Inject constructor(
     }
 
     val ui: StateFlow<RideUi?> = combine(room.state, settings.settings, router.view, phone, room.chat.chat) { room, all, audio, phone, chat ->
-        rideUi(room, all, audio, phone, chat.unread).withClock()
+        rideUi(room, all, audio, phone, chat.unread)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
-
-    /** The hub measures the time. This one is only for the button. */
-    private fun RideUi.withClock(): RideUi {
-        runningSince = if (run?.state == RunState.RUNNING) runningSince ?: SystemClock.elapsedRealtime() else null
-        return copy(run = run?.copy(since = runningSince))
-    }
 
     /** Who speaks and how loud. It only asks while somebody looks. */
     val voices: Flow<Voices> = flow {
@@ -152,6 +145,10 @@ class RideViewModel @Inject constructor(
 
     fun deleteRace(id: ULong) {
         host.deleteRace(id).orTell(messages)
+    }
+
+    fun mark(memberId: String, mark: RunMark) {
+        host.markRun(memberId, mark).orTell(messages)
     }
 
     /** On this phone, also when the group is gone. */

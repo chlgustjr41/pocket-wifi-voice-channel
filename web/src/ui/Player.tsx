@@ -54,8 +54,21 @@ export function NowPlaying(props: { compact?: boolean }) {
   const ready = mayControl(s) ? 'player.pressPlay' : 'player.readyHint';
   const title = item ? item.track.title : t(app ? 'app.sound' : 'player.idle');
   const sub = item ? (item.track.artist ?? t('player.unknownArtist')) : t(app ? 'app.soundHint' : s.hub?.queue.length ? ready : 'player.idleHint');
+  if (props.compact) {
+    return (
+      <div className="now compact">
+        <div className="now-line">
+          {player.status === 'playing' ? <IconPlay size={16} /> : <IconPause size={16} />}
+          <span className="sr-only">{t(`player.status.${player.status}`)}</span>
+          <span className="now-title"><strong>{title}</strong>{item?.track.artist && ` · ${item.track.artist}`}</span>
+          {item && duration > 0 && <span className="time">{formatDuration(position)} / {formatDuration(duration)}</span>}
+        </div>
+        {item && duration > 0 && <progress value={position} max={duration} aria-label={t('player.progress')} />}
+      </div>
+    );
+  }
   return (
-    <div className={props.compact ? 'now compact' : 'now'}>
+    <div className="now">
       <div className="now-text">
         <span className="now-state">
           {app && !app.name ? <IconWave size={16} /> : player.status === 'playing' ? <IconPlay size={16} /> : <IconPause size={16} />}

@@ -35,6 +35,7 @@ import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.Hint
 import dev.wifivc.app.ui.components.IconButton
 import dev.wifivc.app.ui.components.Segments
+import dev.wifivc.app.ui.components.Sideways
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.engine.model.Race
@@ -69,10 +70,12 @@ internal fun RaceNow(race: Race, earlier: List<Race>, isHost: Boolean, actions: 
         Page.Earlier to stringResource(R.string.race_page_earlier),
     )
     Segments(pages, page, { page = it }, role = Role.Tab)
-    when (page) {
-        Page.Best -> Ranking(race)
-        Page.Runs -> Runs(race)
-        Page.Earlier -> if (earlier.isEmpty()) Hint(stringResource(R.string.race_none_earlier)) else Earlier(earlier, isHost, actions)
+    Sideways(page, { it.ordinal }, Modifier.fillMaxWidth()) { shown ->
+        when (shown) {
+            Page.Best -> Ranking(race)
+            Page.Runs -> Runs(race)
+            Page.Earlier -> if (earlier.isEmpty()) Hint(stringResource(R.string.race_none_earlier)) else Earlier(earlier, isHost, actions)
+        }
     }
     if (page == Page.Earlier) return
     when (question) {
@@ -106,6 +109,7 @@ internal fun RaceNow(race: Race, earlier: List<Race>, isHost: Boolean, actions: 
     }
     // The least important, so it is the first that needs scrolling.
     if (race.about().isNotEmpty()) Hint(race.about())
+    if (isHost) Hint(stringResource(R.string.race_record_hint))
 }
 
 /** The leaderboards that were reset or ended today. Each one opens in place. */
@@ -143,7 +147,7 @@ internal fun DeleteBoard(onYes: () -> Unit, onNo: () -> Unit) =
 internal fun Board(race: Race) {
     var runs by rememberSaveable { mutableStateOf(false) }
     Segments(listOf(false to stringResource(R.string.race_page_best), true to stringResource(R.string.race_page_runs)), runs, { runs = it }, role = Role.Tab)
-    if (runs) Runs(race) else Ranking(race)
+    Sideways(runs, { if (it) 1 else 0 }, Modifier.fillMaxWidth()) { if (it) Runs(race) else Ranking(race) }
 }
 
 /** The best time of each rider, the fastest first. */

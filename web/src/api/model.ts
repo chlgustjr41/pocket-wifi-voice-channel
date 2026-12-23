@@ -17,6 +17,8 @@ export interface Member {
   signalDbm: number | null;
   atRisk: boolean;
   run: RunState;
+  /** When the run began, on the clock of the host. */
+  runSince: number | null;
 }
 
 /** From the words "/go" and "/goal" in the chat. */
@@ -79,7 +81,8 @@ export interface OtherApp {
   current: string | null;
 }
 
-export type ChatSource = 'voice' | 'web' | 'system' | 'race';
+/** The text of `race` and `info` is a card: a title, then one fact in each line, and an empty line between parts. */
+export type ChatSource = 'voice' | 'web' | 'system' | 'race' | 'info';
 
 export interface ChatMessage {
   id: number;
@@ -120,6 +123,8 @@ export interface HubState {
   app: OtherApp | null;
   /** `null` when no race is on. */
   race: Race | null;
+  /** The clock of the host. */
+  now: number;
 }
 
 export type ClientKind = 'app' | 'web';

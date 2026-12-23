@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.wifivc.app.InBothLanguages
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
@@ -323,11 +322,16 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     }
 
     @Test
-    fun `the known music apps are one touch away`() {
+    fun `the known music apps are behind another app`() {
         show(ui(isHost = true, role = Role.HOST, status = PlayerStatus.IDLE, now = null).copy(apps = MusicLook.entries))
-        rule.press("YouTube Music")
-        rule.press("Spotify")
-        rule.press(text(R.string.music_other))
+        rule.assertMissing("Spotify")
+        fun choose(app: String) {
+            rule.press(text(R.string.music_capture))
+            rule.press(app)
+        }
+        choose("YouTube Music")
+        choose("Spotify")
+        choose(text(R.string.music_other))
         assertEquals(listOf("captureYouTubeMusic", "captureSpotify", "capture"), calls)
     }
 

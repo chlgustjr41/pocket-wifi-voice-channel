@@ -17,6 +17,7 @@ import dev.wifivc.engine.HubLimits
 import dev.wifivc.engine.MusicSettings
 import dev.wifivc.engine.ScanResult
 import dev.wifivc.engine.model.PlayerAction
+import dev.wifivc.engine.model.RunMark
 import java.security.SecureRandom
 import java.util.Locale
 import javax.inject.Inject
@@ -106,6 +107,9 @@ class HostControl @Inject constructor(
     fun stopRace(): AppResult<Unit> = result { room.engine.stopRace() }
 
     fun resetRace(): AppResult<Unit> = result { room.engine.resetRace() }
+
+    /** Go, goal or cancel for a rider who has no hand free. */
+    fun markRun(memberId: String, mark: RunMark): AppResult<Unit> = result { room.engine.markRun(memberId, mark) }
 
     fun deleteRace(id: ULong): AppResult<Unit> = result { room.engine.deleteRace(id) }
 

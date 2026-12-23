@@ -7,13 +7,6 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -51,6 +44,7 @@ import dev.wifivc.app.settings.Language
 import dev.wifivc.app.ui.chat.ChatScreen
 import dev.wifivc.app.ui.components.LocalCues
 import dev.wifivc.app.ui.components.LocalTouchGuard
+import dev.wifivc.app.ui.components.Sideways
 import dev.wifivc.app.ui.diagnostics.DiagnosticsScreen
 import dev.wifivc.app.ui.host.HostScreen
 import dev.wifivc.app.ui.music.MusicScreen
@@ -111,17 +105,9 @@ fun AppRoot(app: AppViewModel = hiltViewModel()) {
 @Composable
 private fun Places(navigator: Navigator, locked: Boolean, onLock: (Boolean) -> Unit) {
     val back = navigator::back
-    AnimatedContent(
-        navigator.place,
-        Modifier.fillMaxSize().background(LocalPalette.current.screen.area),
-        transitionSpec = {
-            // The next page comes from the side where its tab is.
-            val side = if (targetState.position > initialState.position) 1 else -1
-            slideInHorizontally(tween(PAGE_MS)) { side * it / 5 } + fadeIn(tween(PAGE_MS)) togetherWith
-                slideOutHorizontally(tween(PAGE_MS)) { -side * it / 5 } + fadeOut(tween(PAGE_MS / 2))
-        },
-        label = "page",
-    ) { place -> Page(place, navigator, back, locked, onLock) }
+    Sideways(navigator.place, { it.position }, Modifier.fillMaxSize().background(LocalPalette.current.screen.area)) { place ->
+        Page(place, navigator, back, locked, onLock)
+    }
 }
 
 /** The tabs from left to right, and behind them what opens from a tab. */
@@ -134,8 +120,6 @@ private val Place.position: Int
         Place.Host -> 4
         else -> 5
     }
-
-private const val PAGE_MS = 260
 
 @Composable
 private fun Page(place: Place, navigator: Navigator, back: () -> Unit, locked: Boolean, onLock: (Boolean) -> Unit) {

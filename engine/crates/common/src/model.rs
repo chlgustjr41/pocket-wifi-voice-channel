@@ -55,6 +55,17 @@ pub struct Member {
     pub at_risk: bool,
     /// Only the hub knows this.
     pub run: RunState,
+    /// When the run began, in Unix milliseconds, while [`RunState::Running`].
+    #[serde(default)]
+    pub run_since: Option<u64>,
+}
+
+impl Member {
+    /// A muted microphone sends nothing, whatever the last packets have said.
+    pub fn quiet_when_muted(mut self) -> Self {
+        self.talking &= !(self.muted || self.deafened);
+        self
+    }
 }
 
 /// How long the hub keeps the chat.
@@ -82,6 +93,16 @@ pub enum RunState {
     Running,
     /// Has written "/goal".
     Down,
+}
+
+/// What the host does for a rider who cannot write now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum RunMark {
+    Go,
+    Goal,
+    /// Forgets the run, for example after a wrong touch.
+    Cancel,
 }
 
 /// One leaderboard: of the race that is on now, or an older one.
@@ -263,8 +284,10 @@ pub enum ChatSource {
     /// `from` started listening in a browser. Screens show this in their own
     /// language, the text is for plain Mumble apps.
     System,
-    /// The rules and the results of a race, ready to show.
+    /// The rules and the results of a race, ready to show. The first line is the title.
     Race,
+    /// The answer to a command like "/help", in the same form.
+    Info,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -329,6 +352,9 @@ pub struct HubState {
     /// The leaderboards before this one, the newest first.
     #[serde(default)]
     pub races: Vec<Race>,
+    /// The clock of the host in Unix milliseconds. Phones without the Internet can differ.
+    #[serde(default)]
+    pub now: u64,
 }
 
 // Requests and answers.

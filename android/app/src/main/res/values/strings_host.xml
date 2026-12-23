@@ -106,6 +106,7 @@
     <string name="race_page_best">Ranking</string>
     <string name="race_page_runs">All runs</string>
     <string name="race_page_earlier">Earlier</string>
+    <string name="race_record_hint">To record for a rider, touch them on the Ride screen. There you find Go and Goal.</string>
     <string name="race_none_earlier">No earlier leaderboards today.</string>
     <string name="race_earlier">Earlier leaderboards</string>
     <string name="race_reset">Reset</string>

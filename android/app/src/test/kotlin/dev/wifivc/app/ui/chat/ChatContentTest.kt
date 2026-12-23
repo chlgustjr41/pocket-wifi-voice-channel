@@ -3,6 +3,7 @@ package dev.wifivc.app.ui.chat
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertCountEquals
@@ -68,6 +69,20 @@ internal class ChatContentTest(language: Language) : InBothLanguages(language) {
         rule.assertShows("Only for you")
         rule.assertShows(text(R.string.chat_private))
         rule.assertShows(text(R.string.chat_listening, "Sam"))
+    }
+
+    @Test
+    fun `what the hub writes is a card with one fact in each line`() {
+        val text = "Ranking\nPowder\n\n1. Mina · 1:20.1\n2. Jo · 1:30.0\n\n/go – you start"
+        val parts = listOf(
+            listOf(CardLine.Plain("Powder")),
+            listOf(CardLine.Place("1. Mina", "1:20.1"), CardLine.Place("2. Jo", "1:30.0")),
+            listOf(CardLine.Command("/go", "you start")),
+        )
+        assertEquals(HubCard("Ranking", parts), hubCard(text))
+        assertEquals(HubCard("Only a title", emptyList()), hubCard("Only a title"))
+        show(ui(listOf(ChatLine("9", 1_767_244_399_000L, "WiFiVC", text, LineKind.Info))))
+        listOf("Ranking", "Powder", "1. Mina", "1:30.0", "/go", "you start").forEach { rule.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed() }
     }
 
     @Test

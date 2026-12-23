@@ -41,11 +41,14 @@ import dev.wifivc.app.ui.components.gloveClick
 import dev.wifivc.app.ui.components.painted
 import dev.wifivc.app.ui.components.title
 import dev.wifivc.app.ui.ride.RiderTile
+import dev.wifivc.app.ui.ride.runTime
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.MemberKind
+import dev.wifivc.engine.model.RunMark
+import dev.wifivc.engine.model.RunState
 import kotlin.math.min
 
 internal class RidersActions(
@@ -54,12 +57,13 @@ internal class RidersActions(
     val setMusicOn: (Boolean) -> Unit,
     val setMusicVolume: (Int) -> Unit,
     val remove: (memberId: String) -> Unit,
+    val mark: (memberId: String, RunMark) -> Unit,
 )
 
 @Composable
 fun RidersScreen(onBack: () -> Unit, model: RidersViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
-    val actions = RidersActions(model::join, model::setVolume, model::setMusicOn, model::setMusicVolume, model::remove)
+    val actions = RidersActions(model::join, model::setVolume, model::setMusicOn, model::setMusicVolume, model::remove, model::mark)
     ui?.let { RidersContent(it, actions, onBack) }
 }
 
@@ -82,22 +86,22 @@ private fun RiderList(ui: RidersUi, actions: RidersActions, onSelect: (String) -
         ui.tiles.forEach { ChannelTile(it) { actions.join(it.id) } }
         ui.groups.forEach { group ->
             Text(group.name ?: stringResource(R.string.riders_no_channel), style = Type.title)
-            Tiles(group.members, ui.myId, onSelect)
+            Tiles(group.members, ui, onSelect)
         }
         if (ui.web.isNotEmpty()) {
             Text(stringResource(R.string.riders_web), style = Type.title)
-            Tiles(ui.web, ui.myId, onSelect)
+            Tiles(ui.web, ui, onSelect)
         }
     }
 }
 
 /** Two in a row, like on the Ride screen. Nobody can open themselves. */
 @Composable
-private fun Tiles(members: List<Member>, myId: String?, onSelect: (String) -> Unit) {
+private fun Tiles(members: List<Member>, ui: RidersUi, onSelect: (String) -> Unit) {
     members.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(Sizes.gap)) {
             pair.forEach { member ->
-                RiderTile(member, { onSelect(member.id) }.takeIf { member.id != myId }, Modifier.weight(1f).fillMaxHeight())
+                RiderTile(member, { onSelect(member.id) }.takeIf { member.id != ui.myId }, Modifier.weight(1f).fillMaxHeight(), silenced = ui.volumes[member.name] == 0)
             }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
@@ -127,21 +131,30 @@ internal fun ChannelTile(tile: ChannelTile, onJoin: () -> Unit) {
 @Composable
 private fun RiderDetail(person: Member, ui: RidersUi, actions: RidersActions, onBack: () -> Unit) {
     Screen(person.name, onBack) {
-        RiderTile(person, null, Modifier.fillMaxWidth())
+        RiderTile(person, null, Modifier.fillMaxWidth(), silenced = ui.volumes[person.name] == 0)
         if (person.kind == MemberKind.DJ) {
             // The host has the volume in the music app.
             if (!ui.iAmHost) Card { MyVolume(ui.musicOn, ui.musicVolume, actions.setMusicOn, actions.setMusicVolume) }
         } else {
-            RiderSettings(person, ui.volumes[person.name] ?: AppSettings.NORMAL_VOLUME, ui.iAmHost, actions.setVolume, actions.remove)
+            RiderSettings(person, ui.volumes[person.name] ?: AppSettings.NORMAL_VOLUME, ui.iAmHost, actions.setVolume, actions.remove, { mark: RunMark -> actions.mark(person.id, mark) }.takeIf { ui.iAmHost && ui.racing })
         }
     }
 }
 
-/** What I can do about one rider. Mute and volume are for these ears only. */
+/** What I can do about one rider. Mute and volume are for these ears only. [mark] is there for the host while a race is on. */
 @Composable
-internal fun RiderSettings(person: Member, volume: Int, iAmHost: Boolean, setVolume: (name: String, volume: Int) -> Unit, remove: (id: String) -> Unit) {
+internal fun RiderSettings(
+    person: Member,
+    volume: Int,
+    iAmHost: Boolean,
+    setVolume: (name: String, volume: Int) -> Unit,
+    remove: (id: String) -> Unit,
+    mark: ((RunMark) -> Unit)?,
+) {
     val palette = LocalPalette.current
     var asking by rememberSaveable(person.id) { mutableStateOf(false) }
+    // First, because at the finish there is no time to look for it.
+    if (mark != null) RunButtons(person, mark)
     Hint(
         listOfNotNull(
             stringResource(person.kind.word()),
@@ -176,6 +189,23 @@ internal fun RiderSettings(person: Member, volume: Int, iAmHost: Boolean, setVol
             )
         }
         if (iAmHost) IconButton(stringResource(R.string.riders_remove), R.drawable.ic_leave, { asking = true }, one, palette.danger)
+    }
+}
+
+/** The host records the run of somebody else: go at the start, goal at the bottom. */
+@Composable
+private fun RunButtons(person: Member, mark: (RunMark) -> Unit) {
+    val palette = LocalPalette.current
+    val underWay = person.run == RunState.RUNNING
+    Text(stringResource(R.string.run_record), style = Type.strong)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        if (underWay) {
+            val time = person.runSince?.let { "  " + runTime(it.toLong()) }.orEmpty()
+            GloveButton(stringResource(R.string.run_goal) + time, R.drawable.ic_flag, { mark(RunMark.GOAL) }, Modifier.weight(1f).fillMaxHeight(), palette.talk)
+            GloveButton(stringResource(R.string.cancel), null, { mark(RunMark.CANCEL) }, Modifier.fillMaxHeight())
+        } else {
+            GloveButton(stringResource(R.string.run_go), R.drawable.ic_flag, { mark(RunMark.GO) }, Modifier.weight(1f), palette.host)
+        }
     }
 }
 

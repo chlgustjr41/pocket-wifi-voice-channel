@@ -23,8 +23,7 @@ function Screens() {
   }
   return (
     <>
-      <MovedBanner />
-      {s.view === 'start' ? <StartScreen onSettings={() => setSettings(true)} /> : <AppView onSettings={() => setSettings(true)} />}
+      {s.view === 'start' ? <><MovedBanner /><StartScreen onSettings={() => setSettings(true)} /></> : <AppView onSettings={() => setSettings(true)} />}
       {settings && <SettingsSheet onClose={() => setSettings(false)} />}
       <Toasts />
     </>

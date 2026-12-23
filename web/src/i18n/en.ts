@@ -129,7 +129,9 @@ export const en = {
   'chat.send': 'Send',
   'run.go': 'Go',
   'run.goal': 'Goal',
-  'run.raceHint': 'Race: touch Go at the start and Goal at the bottom.',
+  'run.race': 'Race',
+  'run.goHint': 'Touch at the start',
+  'run.goalHint': 'Touch when you are down',
 
   'player.idle': 'Nothing playing',
   'player.idleHint': 'Add a song to the queue.',

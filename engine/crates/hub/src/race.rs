@@ -1,12 +1,14 @@
 //! Who is down, and the race. Riders write "/go" at the start and "/goal" at the
-//! bottom, in any chat, so an iPhone with a plain Mumble app can take part too.
+//! bottom, in any chat, or the host does it for them.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use wifivc_common::model::{Race, RaceResult, RaceTry, RunState};
+use wifivc_common::model::{Race, RaceResult, RaceTry, RunMark, RunState};
 use wifivc_common::store;
+
+use crate::command::card;
 
 /// A rider who is down goes up again some time, often without a word.
 const DOWN_FOR: Duration = Duration::from_secs(15 * 60);
@@ -17,27 +19,14 @@ const KEEP_MS: u64 = 24 * 60 * 60 * 1000;
 const MOST_OLDER: usize = 20;
 /// Everybody gets the list after each run, so it must stay small.
 const MOST_TRIES: usize = 200;
+/// A longer ranking does not fit on the screen of a phone.
+const MOST_LINES: usize = 10;
 pub const COURSE_M: std::ops::RangeInclusive<u32> = 10..=20_000;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Word {
-    Go,
-    Goal,
-}
-
-/// The slash makes it a command. A plain "go" or "goal" is just chat.
-fn word(text: &str) -> Option<Word> {
-    let bare = text.trim().trim_end_matches(['!', '.', '~']).trim_end();
-    match bare.to_lowercase().as_str() {
-        "/go" | "/출발" => Some(Word::Go),
-        "/goal" | "/도착" => Some(Word::Goal),
-        _ => None,
-    }
-}
 
 #[derive(Clone, Copy)]
 enum Run {
-    Since(Instant),
+    /// And the same moment in Unix milliseconds.
+    Since(Instant, u64),
     Down(Instant),
 }
 
@@ -132,13 +121,6 @@ impl Runs {
         self.riders.clear();
         self.put_away();
         let id = self.new_id(now_ms);
-        let length = course_m.map(|m| format!("{m} m"));
-        let about: Vec<_> = slope.clone().into_iter().chain(length).collect();
-        let about = if about.is_empty() {
-            String::new()
-        } else {
-            format!(" ({})", about.join(", "))
-        };
         self.contest = Some(Contest {
             id,
             slope,
@@ -147,95 +129,142 @@ impl Runs {
             ranking: Vec::new(),
             tries: Vec::new(),
         });
-        if korean {
-            format!(
-                "레이스를 시작합니다{about}. 출발할 때 /go, 도착하면 /goal이라고 채팅에 쓰세요. 기록, 순위, 예상 속도를 여기에 알려 드립니다. 멈춘 상태에서만 쓰세요."
+        let (title, how, care) = if korean {
+            (
+                "레이스 시작",
+                [
+                    "/출발 – 출발할 때 쓰세요",
+                    "/도착 – 도착하면 쓰세요",
+                    "/순위 – 현재 순위를 봐요",
+                ],
+                "멈춘 상태에서만 쓰세요.",
             )
         } else {
-            format!(
-                "The race is on{about}. Write /go in the chat when you start and /goal when you are down. Your time, rank and estimated speed appear here. Only write while you stand still."
+            (
+                "The race is on",
+                [
+                    "/go – write it at the start",
+                    "/goal – write it when you are down",
+                    "/rank – shows the ranking",
+                ],
+                "Only write while you stand still.",
             )
+        };
+        let how = how.map(String::from).to_vec();
+        card(title, &[self.about(), how, vec![care.into()]])
+    }
+
+    /// The slope and its length, as far as they are known.
+    fn about(&self) -> Vec<String> {
+        let Some(contest) = &self.contest else {
+            return Vec::new();
+        };
+        let length = contest.course_m.map(|m| format!("{m} m"));
+        let about: Vec<_> = contest.slope.clone().into_iter().chain(length).collect();
+        if about.is_empty() {
+            Vec::new()
+        } else {
+            vec![about.join(" · ")]
         }
+    }
+
+    /// The answer to "/rank". Without a race it says what to do.
+    pub fn rank(&self, korean: bool) -> String {
+        let Some(contest) = &self.contest else {
+            let (title, line) = if korean {
+                (
+                    "진행 중인 레이스가 없어요",
+                    "호스트가 앱의 레이스에서 시작할 수 있어요.",
+                )
+            } else {
+                ("No race is on", "The host can start one in the app.")
+            };
+            return card(title, &[vec![line.into()]]);
+        };
+        let title = if korean { "현재 순위" } else { "Ranking" };
+        card(title, &[self.about(), contest.list(korean)])
+    }
+
+    pub fn is_korean(&self) -> bool {
+        self.contest.as_ref().is_some_and(|contest| contest.korean)
     }
 
     /// Ends the race and returns the result for the chat.
     pub fn stop(&mut self) -> Option<String> {
         self.put_away();
+        let about = self.about();
         let contest = self.contest.take()?;
         self.riders.retain(|_, run| matches!(run, Run::Down(_)));
-        let list = contest.list();
-        Some(match (contest.korean, list.is_empty()) {
-            (true, true) => "레이스가 끝났습니다. 기록이 없습니다.".into(),
-            (true, false) => format!("레이스가 끝났습니다. {}", list.join(", ")),
-            (false, true) => "The race is over. Nobody has a time.".into(),
-            (false, false) => format!("The race is over. {}", list.join(", ")),
-        })
+        let title = if contest.korean {
+            "레이스가 끝났어요"
+        } else {
+            "The race is over"
+        };
+        Some(card(title, &[about, contest.list(contest.korean)]))
     }
 
     /// Begins an empty ranking on the same slope and returns the old one for the chat.
     /// Who is on the way down now counts for the new one. `None` when there is nothing to reset.
     pub fn reset(&mut self, now_ms: u64) -> Option<String> {
         let id = self.new_id(now_ms);
-        let list = self.contest.as_ref()?.list();
-        if list.is_empty() {
+        let contest = self.contest.as_ref()?;
+        if contest.ranking.is_empty() {
             return None;
         }
+        let list = contest.list(contest.korean);
         self.put_away();
         let contest = self.contest.as_mut()?;
         contest.id = id;
         contest.ranking.clear();
         contest.tries.clear();
-        Some(if contest.korean {
-            format!("새 순위를 시작합니다. 이전 순위: {}", list.join(", "))
+        let (title, before) = if contest.korean {
+            ("새 순위를 시작해요", "이전 순위:")
         } else {
-            format!("A new ranking begins. The one before: {}", list.join(", "))
-        })
+            ("A new ranking begins", "The one before:")
+        };
+        let before = std::iter::once(before.to_string()).chain(list).collect();
+        Some(card(title, &[self.about(), before]))
     }
 
-    /// Reads one chat message. Returns whether something changed, and an answer
-    /// for the chat.
-    pub fn hear(
-        &mut self,
-        name: &str,
-        text: &str,
-        now: Instant,
-        now_ms: u64,
-    ) -> (bool, Option<String>) {
-        let Some(word) = word(text) else {
-            return (false, None);
-        };
+    /// A rider starts or is down. Returns an answer for the chat, if there is one.
+    pub fn mark(&mut self, name: &str, mark: RunMark, now: Instant, now_ms: u64) -> Option<String> {
         let key = name.to_lowercase();
-        let before = match word {
-            Word::Go => self.riders.insert(key, Run::Since(now)),
-            Word::Goal => self.riders.insert(key, Run::Down(now)),
+        let before = match mark {
+            RunMark::Go => self.riders.insert(key, Run::Since(now, now_ms)),
+            RunMark::Goal => self.riders.insert(key, Run::Down(now)),
+            RunMark::Cancel => self.riders.remove(&key),
         };
-        let answer = match (&mut self.contest, word, before) {
-            (Some(contest), Word::Goal, Some(Run::Since(start))) => {
+        let contest = self.contest.as_mut().filter(|_| mark == RunMark::Goal)?;
+        match before {
+            Some(Run::Since(start, _)) => {
                 self.unsaved = true;
                 Some(contest.finish(name, now.duration_since(start), now_ms))
             }
-            (Some(contest), Word::Goal, None) => Some(if contest.korean {
-                format!("{name}: 먼저 출발할 때 /go를 쓰세요.")
-            } else {
-                format!("{name}: write /go at the start first.")
-            }),
-            _ => None,
-        };
-        (true, answer)
+            Some(Run::Down(_)) => None,
+            None => {
+                let line = if contest.korean {
+                    "먼저 출발할 때 /출발을 쓰세요."
+                } else {
+                    "Write /go at the start first."
+                };
+                Some(card(name, &[vec![line.into()]]))
+            }
+        }
     }
 
     pub fn forget_old(&mut self, now: Instant) {
         self.riders.retain(|_, run| match run {
-            Run::Since(start) => now.duration_since(*start) < LONGEST_RUN,
+            Run::Since(start, _) => now.duration_since(*start) < LONGEST_RUN,
             Run::Down(since) => now.duration_since(*since) < DOWN_FOR,
         });
     }
 
-    pub fn of(&self, name: &str) -> RunState {
+    /// Where this rider is, and when the run began.
+    pub fn of(&self, name: &str) -> (RunState, Option<u64>) {
         match self.riders.get(&name.to_lowercase()) {
-            None => RunState::None,
-            Some(Run::Since(_)) => RunState::Running,
-            Some(Run::Down(_)) => RunState::Down,
+            None => (RunState::None, None),
+            Some(Run::Since(_, at)) => (RunState::Running, Some(*at)),
+            Some(Run::Down(_)) => (RunState::Down, None),
         }
     }
 
@@ -260,11 +289,27 @@ impl Runs {
 }
 
 impl Contest {
-    /// For example "1. Mina 1:02.4".
-    fn list(&self) -> Vec<String> {
+    /// For example "1. Mina · 1:02.4" in each line, or that nobody has a time.
+    fn list(&self, korean: bool) -> Vec<String> {
+        if self.ranking.is_empty() {
+            return vec![
+                if korean {
+                    "아직 기록이 없어요."
+                } else {
+                    "Nobody has a time yet."
+                }
+                .into(),
+            ];
+        }
         let all = self.ranking.iter().enumerate();
-        all.map(|(i, best)| format!("{}. {} {}", i + 1, best.name, clock(best.time)))
-            .collect()
+        let mut lines: Vec<_> = all
+            .take(MOST_LINES)
+            .map(|(i, best)| format!("{}. {} · {}", i + 1, best.name, clock(best.time)))
+            .collect();
+        if self.ranking.len() > MOST_LINES {
+            lines.push(format!("+{}", self.ranking.len() - MOST_LINES));
+        }
+        lines
     }
 
     /// The average, because the hub knows nothing but the length and the time.
@@ -302,40 +347,43 @@ impl Contest {
         let rank = self.ranking.iter().position(same).unwrap_or(0) + 1;
         let (of, first) = (self.ranking.len(), &self.ranking[0]);
 
-        let mut text = format!("{name} {}", clock(time));
-        if let Some(kmh) = self.speed(time) {
-            text += &if self.korean {
-                format!(", 약 {kmh} km/h")
-            } else {
-                format!(", about {kmh} km/h")
-            };
-        }
-        text += &if self.korean {
-            format!(". {of}명 중 {rank}위.")
+        let ko = self.korean;
+        let mut lines = vec![if ko {
+            format!("{of}명 중 {rank}위")
         } else {
-            format!(". Rank {rank} of {of}.")
-        };
+            format!("Rank {rank} of {of}")
+        }];
+        if let Some(kmh) = self.speed(time) {
+            lines.push(if ko {
+                format!("약 {kmh} km/h")
+            } else {
+                format!("About {kmh} km/h")
+            });
+        }
         if own_best < time {
-            text += &if self.korean {
-                format!(" 내 최고 기록 {}.", clock(own_best))
+            let best = clock(own_best);
+            lines.push(if ko {
+                format!("내 최고 기록: {best}")
             } else {
-                format!(" Own best {}.", clock(own_best))
-            };
+                format!("Own best: {best}")
+            });
         } else if let Some(before) = before.filter(|before| time < *before) {
-            text += &if self.korean {
-                format!(" 최고 기록을 깼습니다. 이전 {}.", clock(before))
+            let before = clock(before);
+            lines.push(if ko {
+                format!("최고 기록 경신! 이전 기록: {before}")
             } else {
-                format!(" New own best, before {}.", clock(before))
-            };
+                format!("New own best! Before: {before}")
+            });
         }
         if rank > 1 {
-            text += &if self.korean {
-                format!(" 1위 {} {}.", first.name, clock(first.time))
+            let (name, time) = (&first.name, clock(first.time));
+            lines.push(if ko {
+                format!("1위: {name} · {time}")
             } else {
-                format!(" First: {} {}.", first.name, clock(first.time))
-            };
+                format!("First: {name} · {time}")
+            });
         }
-        text
+        card(&format!("{name} · {}", clock(time)), &[lines])
     }
 }
 
@@ -353,24 +401,14 @@ mod tests {
         Duration::from_secs(seconds)
     }
 
-    #[test]
-    fn only_a_command_counts() {
-        assert_eq!(word(" /Go! "), Some(Word::Go));
-        assert_eq!(word("/GOAL"), Some(Word::Goal));
-        assert_eq!(word("/출발"), Some(Word::Go));
-        assert_eq!(word("/도착!!"), Some(Word::Goal));
-        for text in [
-            "go",
-            "goal",
-            "출발",
-            "let's /go",
-            "/goals",
-            "/go home",
-            "",
-            "/",
-        ] {
-            assert_eq!(word(text), None, "{text}");
-        }
+    /// What a rider writes, and the answer.
+    fn say(runs: &mut Runs, name: &str, word: &str, now: Instant, now_ms: u64) -> Option<String> {
+        let mark = if word == "/go" {
+            RunMark::Go
+        } else {
+            RunMark::Goal
+        };
+        runs.mark(name, mark, now, now_ms)
     }
 
     #[test]
@@ -378,31 +416,37 @@ mod tests {
         let (mut runs, t) = (Runs::default(), Instant::now());
         let rules = runs.start(Some("Powder".into()), Some(1000), false, 1);
         assert!(
-            rules.contains("The race is on (Powder, 1000 m)."),
+            rules.starts_with("The race is on\nPowder · 1000 m\n\n/go – "),
             "{rules}"
         );
-        assert_eq!(runs.hear("Mina", "/go", t, 0), (true, None));
-        assert_eq!(runs.hear("Joon", "/go", t + s(5), 0), (true, None));
-        assert_eq!(runs.of("mina"), RunState::Running);
-        let (_, text) = runs.hear("Mina", "/goal", t + Duration::from_millis(100_450), 0);
-        assert_eq!(text.unwrap(), "Mina 1:40.4, about 36 km/h. Rank 1 of 1.");
-        let (_, text) = runs.hear("Joon", "/goal", t + s(85), 0);
-        assert_eq!(text.unwrap(), "Joon 1:20.0, about 45 km/h. Rank 1 of 2.");
-        assert_eq!(runs.of("Joon"), RunState::Down);
+        assert_eq!(say(&mut runs, "Mina", "/go", t, 9), None);
+        assert_eq!(say(&mut runs, "Joon", "/go", t + s(5), 0), None);
+        assert_eq!(runs.of("mina"), (RunState::Running, Some(9)));
+        let text = say(
+            &mut runs,
+            "Mina",
+            "/goal",
+            t + Duration::from_millis(100_450),
+            0,
+        );
+        assert_eq!(text.unwrap(), "Mina · 1:40.4\nRank 1 of 1\nAbout 36 km/h");
+        let text = say(&mut runs, "Joon", "/goal", t + s(85), 0);
+        assert_eq!(text.unwrap(), "Joon · 1:20.0\nRank 1 of 2\nAbout 45 km/h");
+        assert_eq!(runs.of("Joon"), (RunState::Down, None));
 
         // A slower second run keeps the best time.
-        runs.hear("Mina", "/go", t + s(200), 0);
-        let (_, text) = runs.hear("MINA", "/goal", t + s(320), 0);
+        say(&mut runs, "Mina", "/go", t + s(200), 0);
+        let text = say(&mut runs, "MINA", "/goal", t + s(320), 0);
         assert_eq!(
             text.unwrap(),
-            "MINA 2:00.0, about 30 km/h. Rank 2 of 2. Own best 1:40.4. First: Joon 1:20.0."
+            "MINA · 2:00.0\nRank 2 of 2\nAbout 30 km/h\nOwn best: 1:40.4\nFirst: Joon · 1:20.0"
         );
         let race = runs.race().unwrap();
         assert_eq!(race.ranking[1].runs, 2);
         assert_eq!(race.ranking[1].best_ms, 100_450);
         assert_eq!(
             runs.stop().unwrap(),
-            "The race is over. 1. Joon 1:20.0, 2. Mina 1:40.4"
+            "The race is over\nPowder · 1000 m\n\n1. Joon · 1:20.0\n2. Mina · 1:40.4"
         );
         assert!(runs.race().is_none() && runs.stop().is_none());
     }
@@ -410,31 +454,68 @@ mod tests {
     #[test]
     fn a_goal_without_a_go_gets_one_hint() {
         let (mut runs, t) = (Runs::default(), Instant::now());
-        assert!(runs.start(None, None, true, 1).contains("시작합니다."));
+        let rules = runs.start(None, None, true, 1);
+        assert!(rules.starts_with("레이스 시작\n/출발 – "), "{rules}");
         assert!(
             runs.start(None, Some(500), false, 1)
-                .contains("on (500 m).")
+                .contains("on\n500 m\n\n")
         );
         runs.start(None, None, false, 1);
-        assert!(runs.hear("Mina", "/goal", t, 0).1.unwrap().contains("/go"));
-        assert_eq!(runs.hear("Mina", "/goal", t, 0), (true, None));
+        assert!(
+            say(&mut runs, "Mina", "/goal", t, 0)
+                .unwrap()
+                .contains("/go")
+        );
+        assert_eq!(say(&mut runs, "Mina", "/goal", t, 0), None);
         assert!(runs.race().unwrap().ranking.is_empty());
         // A second "/go" is a new start.
-        runs.hear("Mina", "/go", t, 0);
-        runs.hear("Mina", "/go", t + s(10), 0);
-        let (_, text) = runs.hear("Mina", "/goal", t + s(40), 0);
-        assert_eq!(text.unwrap(), "Mina 0:30.0. Rank 1 of 1.");
+        say(&mut runs, "Mina", "/go", t, 0);
+        say(&mut runs, "Mina", "/go", t + s(10), 0);
+        let text = say(&mut runs, "Mina", "/goal", t + s(40), 0);
+        assert_eq!(text.unwrap(), "Mina · 0:30.0\nRank 1 of 1");
+    }
+
+    #[test]
+    fn the_ranking_answers_at_any_time() {
+        let (mut runs, t) = (Runs::default(), Instant::now());
+        assert_eq!(
+            runs.rank(false),
+            "No race is on\nThe host can start one in the app."
+        );
+        runs.start(Some("Powder".into()), None, false, 1);
+        assert_eq!(
+            runs.rank(false),
+            "Ranking\nPowder\n\nNobody has a time yet."
+        );
+        for i in 0..12 {
+            let name = format!("R{i}");
+            say(&mut runs, &name, "/go", t, 0);
+            say(&mut runs, &name, "/goal", t + s(60 + i), 0);
+        }
+        let text = runs.rank(true);
+        assert!(text.starts_with("현재 순위\nPowder\n\n1. R0 · 1:00.0\n2. R1 · 1:01.0"));
+        assert!(text.ends_with("10. R9 · 1:09.0\n+2"), "{text}");
+    }
+
+    #[test]
+    fn the_host_can_take_a_start_back() {
+        let (mut runs, t) = (Runs::default(), Instant::now());
+        runs.start(None, None, false, 1);
+        runs.mark("Mina", RunMark::Go, t, 5);
+        assert_eq!(runs.mark("Mina", RunMark::Cancel, t + s(3), 8), None);
+        assert_eq!(runs.of("Mina"), (RunState::None, None));
+        assert!(runs.race().unwrap().tries.is_empty());
     }
 
     #[test]
     fn without_a_race_people_can_still_be_down() {
         let (mut runs, t) = (Runs::default(), Instant::now());
-        assert_eq!(runs.hear("Mina", "/goal", t, 0), (true, None));
-        assert_eq!(runs.of("Mina"), RunState::Down);
+        assert_eq!(say(&mut runs, "Mina", "/goal", t, 0), None);
+        assert_eq!(runs.of("Mina").0, RunState::Down);
         runs.forget_old(t + s(60));
-        assert_eq!(runs.of("Mina"), RunState::Down);
+        assert_eq!(runs.of("Mina").0, RunState::Down);
         runs.forget_old(t + DOWN_FOR);
-        assert_eq!(runs.of("Mina"), RunState::None);
+        assert_eq!(runs.of("Mina").0, RunState::None);
     }
 
     #[test]
@@ -443,12 +524,12 @@ mod tests {
         runs.start(None, Some(1000), false, 7);
         let mut text = String::new();
         for (from, seconds) in [(0, 100), (200, 90), (400, 95)] {
-            runs.hear("Mina", "/go", t + s(from), 0);
+            say(&mut runs, "Mina", "/go", t + s(from), 0);
             let end = t + s(from + seconds);
-            text = runs.hear("Mina", "/goal", end, from).1.unwrap() + &text;
+            text = say(&mut runs, "Mina", "/goal", end, from).unwrap() + &text;
         }
-        assert!(text.contains("New own best, before 1:40.0."), "{text}");
-        assert!(text.contains("Own best 1:30.0."), "{text}");
+        assert!(text.contains("New own best! Before: 1:40.0"), "{text}");
+        assert!(text.contains("Own best: 1:30.0"), "{text}");
         let race = runs.race().unwrap();
         assert_eq!((race.id, race.ranking.len()), (7, 1));
         assert_eq!((race.ranking[0].best_ms, race.ranking[0].runs), (90_000, 3));
@@ -471,15 +552,15 @@ mod tests {
         assert!(!runs.is_unsaved() && runs.take_unsaved().is_none());
 
         let race = |runs: &mut Runs, name: &str| {
-            runs.hear(name, "/go", t, 0);
-            runs.hear(name, "/goal", t + s(60), 0);
+            say(runs, name, "/go", t, 0);
+            say(runs, name, "/goal", t + s(60), 0);
         };
         race(&mut runs, "Mina");
-        runs.hear("Joon", "/go", t, 0);
+        say(&mut runs, "Joon", "/go", t, 0);
         let text = runs.reset(5).unwrap();
-        assert!(text.ends_with("before: 1. Mina 1:00.0"), "{text}");
+        assert!(text.ends_with("before:\n1. Mina · 1:00.0"), "{text}");
         // Joon was on the way and counts for the new one.
-        let (_, text) = runs.hear("Joon", "/goal", t + s(70), 0);
+        let text = say(&mut runs, "Joon", "/goal", t + s(70), 0);
         assert!(text.unwrap().contains("Rank 1 of 1"));
         let now = runs.race().unwrap();
         assert_eq!((now.id, now.slope.as_deref()), (6, Some("Powder")));

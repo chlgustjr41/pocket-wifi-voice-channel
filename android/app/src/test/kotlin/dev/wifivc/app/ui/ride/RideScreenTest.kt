@@ -1,12 +1,11 @@
 package dev.wifivc.app.ui.ride
 
+import androidx.compose.ui.test.hasStateDescription
 import dev.wifivc.app.otherApp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -19,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -58,6 +56,7 @@ import dev.wifivc.engine.Link
 import dev.wifivc.engine.LinkProblem
 import dev.wifivc.engine.RoomState
 import dev.wifivc.engine.TalkMode
+import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.Role
@@ -87,6 +86,7 @@ class RideScreenTest {
         setMicVolume = { did += "mic:$it" },
         setVolume = { name, volume -> did += "volume:$name:$volume" },
         remove = { did += "remove:$it" },
+        mark = { id, mark -> did += "$mark:$id" },
         say = { did += "say:$it" },
         openWifi = { did += "wifi" },
         board = BoardActions({ did += "race:${it?.name}" }, { did += "endRace" }, { did += "reset" }, { did += "delete" }, { _, title -> did += title }),
@@ -276,6 +276,52 @@ class RideScreenTest {
         rule.waitForIdle()
         rule.press(english(R.string.run_goal))
         assertEquals(listOf("say:/go", "say:/goal"), did)
+    }
+
+    private fun racing(joon: Member, isHost: Boolean = true) = ui(
+        busyRoom.copy(
+            hub = if (isHost) hub(isMine = true, Role.HOST) else hub(),
+            race = race("Powder", 800u, emptyList()),
+            members = listOf(member("me", id = "m:me"), joon),
+        ),
+    )
+
+    @Test
+    fun theHostRecordsTheRunOfAnotherRider() {
+        val state = mutableStateOf(racing(member("Joon")))
+        rule.showApp { RideContent(state.value, false, {}, {}, fake.actions, actions) }
+        open("Joon")
+        shows(english(R.string.run_record))
+        rule.onAllNodes(hasText(english(R.string.run_go)) and hasClickAction()).assertCountEquals(1)
+        rule.press(english(R.string.run_go), exact = true)
+        state.value = racing(member("Joon", run = RunState.RUNNING, runSince = (System.currentTimeMillis() - 83_000).toULong()))
+        rule.waitForIdle()
+        rule.press(english(R.string.cancel))
+        rule.press(english(R.string.run_goal))
+        assertEquals(listOf("GO:m:Joon", "CANCEL:m:Joon", "GOAL:m:Joon"), did)
+    }
+
+    @Test
+    fun aRiderCannotRecordForSomebodyElse() {
+        show(racing(member("Joon"), isHost = false))
+        open("Joon")
+        rule.assertMissing(english(R.string.run_record))
+    }
+
+    @Test
+    fun onARunTheTimeIsThereInsteadOfTheVoice() {
+        show(racing(member("Joon", talking = true, run = RunState.RUNNING, runSince = (System.currentTimeMillis() - 83_400).toULong())))
+        rule.onNodeWithText("1:23", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun whoCannotBeHeardDoesNotLookLikeTalking() {
+        val room = busyRoom.copy(members = listOf(member("me", id = "m:me"), member("Mina", talking = true, muted = true), member("Joon", talking = true)))
+        show(ui(room, settings.copy(riderVolumes = mapOf("Joon" to 0))))
+        shows(english(R.string.rider_muted))
+        shows(english(R.string.rider_silenced))
+        rule.assertMissing(english(R.string.rider_talking))
+        rule.onAllNodes(hasStateDescription(english(R.string.rider_talking))).assertCountEquals(0)
     }
 
     @Test

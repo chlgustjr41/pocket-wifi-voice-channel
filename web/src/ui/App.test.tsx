@@ -160,8 +160,41 @@ describe('whole app against the fake hub', () => {
     await user.click(screen.getByRole('button', { name: 'Goal' }));
     expect(words()).toEqual(['/go', '/goal']);
 
-    await act(async () => hub.push({ type: 'chat', message: { id: 70, at: Date.now(), from: 'WiFiVC', text: 'Mina 1:20.1. Place 1 of 1.', source: 'race' } }));
-    expect((await screen.findByText('Mina 1:20.1. Place 1 of 1.')).closest('.msg')).toHaveClass('race');
+    await act(async () => hub.push({ type: 'chat', message: { id: 70, at: Date.now(), from: 'WiFiVC', text: 'Mina · 1:20.1\nRank 1 of 1\nAbout 36 km/h', source: 'race' } }));
+    expect((await screen.findByText('Mina · 1:20.1')).closest('.msg')).toHaveClass('race');
+    expect(screen.getByText('Rank 1 of 1')).toHaveClass('card-line');
+    await act(async () => hub.push({ type: 'chat', message: { id: 71, at: Date.now(), from: 'WiFiVC', text: 'Ranking\nPowder\n\n1. Mina · 1:20.1\n2. Jo · 1:30.0', source: 'info' } }));
+    const row = (await screen.findByText('1. Mina')).closest('.card-line');
+    expect(row).toHaveClass('sides');
+    expect(row).toHaveTextContent('1:20.1');
+  });
+
+  it('shows the time of a run, and nobody who is muted as talking', async () => {
+    const user = userEvent.setup();
+    await mount();
+    await user.type(screen.getByLabelText('Rider name'), 'Mina');
+    await user.type(screen.getByLabelText('Group PIN'), '1234');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    await user.click(await screen.findByRole('button', { name: /^Riders/ }));
+    const jun = member({ id: 'm:5', name: 'Jun', talking: true, muted: true, run: 'running', runSince: Date.now() - 65_000 });
+    await act(async () => hub.push({ type: 'members', members: [jun] }));
+    expect(screen.getByRole('timer')).toHaveTextContent('1:05');
+    expect(screen.getByText('Jun').closest('.rider')).not.toHaveClass('talking');
+    expect(screen.queryByText('Talking')).not.toBeInTheDocument();
+    expect(screen.getByText('Muted')).toBeInTheDocument();
+  });
+
+  it('goes back to the chat from the voice help on a big screen', async () => {
+    (window as unknown as { desktop?: boolean }).desktop = true;
+    const user = userEvent.setup();
+    await mount();
+    await user.type(screen.getByLabelText('Rider name'), 'Mina');
+    await user.type(screen.getByLabelText('Group PIN'), '1234');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    await user.click(await screen.findByRole('button', { name: /^Chat/ }));
+    await user.click(screen.getByRole('button', { name: 'Voice' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('log', { name: 'Chat' })).toBeInTheDocument();
   });
 
   async function joinAndOpenMusic() {

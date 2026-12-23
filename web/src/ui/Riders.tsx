@@ -3,7 +3,8 @@ import type { Channel, Member } from '../api/model';
 import { groupByChannel, ridersOnline } from '../lib/channels';
 import { useT } from '../i18n/react';
 import type { Session } from '../app/state';
-import { useAppState } from './hooks';
+import { formatDuration } from '../lib/format';
+import { useAppState, useNow } from './hooks';
 import {
   IconAlert, IconBattery, IconDeafened, IconDisc, IconFlag, IconGlobe, IconHash, IconHeadphones, IconHost, IconMicOff, IconSignal, IconWave,
 } from './Icons';
@@ -16,11 +17,21 @@ function Badge(props: { icon: ReactNode; label: string }) {
 export const isYou = (m: Member, session: Session | null): boolean =>
   session !== null && session.role !== 'guest' && (m.id === session.id || m.name === session.name);
 
+/** How long somebody is on the way down. */
+function RunTimer(props: { since: number }) {
+  const s = useAppState();
+  const { t } = useT();
+  const now = useNow(true);
+  return <span className="tag run-time" role="timer"><IconFlag size={16} /><span className="sr-only">{t('rider.running')} </span>{formatDuration(now - s.clockAhead - props.since)}</span>;
+}
+
 function Rider({ m, you }: { m: Member; you: boolean }) {
   const { t } = useT();
+  // The last sound can still be on its way when somebody mutes.
+  const talking = m.talking && !m.muted && !m.deafened;
   const initial = [...m.name][0]?.toUpperCase() ?? '?';
   return (
-    <li className={m.talking ? 'rider talking' : 'rider'}>
+    <li className={talking ? 'rider talking' : 'rider'}>
       <span className="avatar" aria-hidden="true">{initial}</span>
       <div className="rider-main">
         <span className="rider-name">
@@ -28,8 +39,8 @@ function Rider({ m, you }: { m: Member; you: boolean }) {
           {you && <span className="you"> {t('rider.you')}</span>}
         </span>
         <span className="rider-meta">
-          {m.talking && <span className="tag talk"><IconWave size={16} />{t('rider.talking')}</span>}
-          {m.run === 'running' && <span className="tag"><IconFlag size={16} />{t('rider.running')}</span>}
+          {talking && <span className="tag talk"><IconWave size={16} />{t('rider.talking')}</span>}
+          {m.run === 'running' && m.runSince === null && <span className="tag">{t('rider.running')}</span>}
           {m.run === 'down' && <span className="tag talk"><IconFlag size={16} />{t('rider.down')}</span>}
           {m.muted && <span className="tag"><IconMicOff size={16} />{t('rider.muted')}</span>}
           {m.deafened && <span className="tag"><IconDeafened size={16} />{t('rider.deafened')}</span>}
@@ -44,6 +55,7 @@ function Rider({ m, you }: { m: Member; you: boolean }) {
           {m.listening && <Badge icon={<IconHeadphones size={16} />} label={t('badge.listening')} />}
         </span>
       </div>
+      {m.run === 'running' && m.runSince !== null && <RunTimer since={m.runSince} />}
     </li>
   );
 }

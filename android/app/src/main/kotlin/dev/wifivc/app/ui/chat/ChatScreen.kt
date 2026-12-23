@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,6 +47,7 @@ import dev.wifivc.app.room.ChatLine
 import dev.wifivc.app.room.LineKind
 import dev.wifivc.app.ui.components.AppIcon
 import dev.wifivc.app.ui.components.Card
+import dev.wifivc.app.ui.components.Fact
 import dev.wifivc.app.ui.components.Field
 import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.Hint
@@ -129,13 +131,8 @@ private fun Line(line: ChatLine, before: ChatLine?, myName: String) {
             Hint(stringResource(R.string.chat_listening, line.from))
         }
         // From the app itself, so it is on nobody's side.
-        LineKind.Race -> Card {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(R.drawable.ic_flag)
-                Text(line.text, Modifier.weight(1f))
-                Hint(clockTime(line.at))
-            }
-        }
+        LineKind.Race -> HubCard(line, R.drawable.ic_flag)
+        LineKind.Info -> HubCard(line, R.drawable.ic_info)
         LineKind.Voice, LineKind.Web, LineKind.Private -> {
             val mine = line.isMine(myName)
             val you = stringResource(R.string.chat_you)
@@ -157,6 +154,30 @@ private fun Line(line: ChatLine, before: ChatLine?, myName: String) {
                 Bubble(line, mine)
             }
         }
+    }
+}
+
+/** What the hub writes: a title, then one fact in each line, and some room between the parts. */
+@Composable
+private fun HubCard(line: ChatLine, @DrawableRes icon: Int) {
+    val card = hubCard(line.text)
+    Card {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(icon)
+            Text(card.title, Modifier.weight(1f), style = Type.title)
+            Hint(clockTime(line.at))
+        }
+        card.parts.forEach { part -> Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { part.forEach { CardRow(it) } } }
+    }
+}
+
+@Composable
+private fun CardRow(line: CardLine) = when (line) {
+    is CardLine.Plain -> Text(line.text)
+    is CardLine.Place -> Fact(line.name, line.time)
+    is CardLine.Command -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(line.word, Modifier.widthIn(min = COMMAND), style = Type.strong)
+        Text(line.about, Modifier.weight(1f))
     }
 }
 
@@ -207,3 +228,6 @@ private const val COUNTER_FROM = 100
 private val SIDE = 56.dp
 private val ROUND = 18.dp
 private val TAIL = 4.dp
+
+/** The longest command fits, so that the explanations begin at the same place. */
+private val COMMAND = 132.dp

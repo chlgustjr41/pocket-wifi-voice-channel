@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatMessage } from '../api/model';
 import { dayKey, formatDay, formatTime } from '../lib/format';
 import { useT } from '../i18n/react';
 import { useAppState, useController } from './hooks';
-import { IconFlag, IconSend } from './Icons';
+import { HubCard } from './Card';
+import { IconFlag, IconInfo, IconSend } from './Icons';
 import { PinPrompt } from './PinPrompt';
 import { isYou } from './Riders';
 
@@ -32,7 +33,7 @@ function RunButton() {
   };
   return (
     <div className="run">
-      <p className="muted">{about !== '' && <strong>{about}<br /></strong>}{t('run.raceHint')}</p>
+      <p className="muted"><strong>{about !== '' ? about : t('run.race')}</strong><span>{t(word === '/go' ? 'run.goHint' : 'run.goalHint')}</span></p>
       <button type="button" className="btn primary" disabled={sending} onClick={() => void say()}>
         <IconFlag /> {t(word === '/go' ? 'run.go' : 'run.goal')}
       </button>
@@ -50,6 +51,7 @@ export function Chat() {
   const prevLen = useRef(0);
   const lastId = useRef(0);
   const anchor = useRef<{ height: number } | null>(null);
+  const atEnd = useRef(true);
 
   const messages = s.chat.messages;
   const member = s.session !== null && s.session.role !== 'guest';
@@ -75,6 +77,17 @@ export function Chat() {
     prevLen.current = messages.length;
     lastId.current = messages[messages.length - 1]?.id ?? 0;
   }, [messages, s.session?.name]);
+
+  // The keyboard makes the list shorter. The newest message stays in sight.
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => {
+      if (atEnd.current) el.scrollTop = el.scrollHeight;
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [member]);
 
   if (!member) {
     return (
@@ -106,7 +119,8 @@ export function Chat() {
         aria-label={t('chat.title')}
         onScroll={(e) => {
           const el = e.currentTarget;
-          if (el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM) setPill(false);
+          atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
+          if (atEnd.current) setPill(false);
         }}
       >
         {s.chat.hasMore && (
@@ -127,8 +141,15 @@ export function Chat() {
               {showDay && <div className="day">{formatDay(m.at, locale)}</div>}
               {m.source === 'system' ? (
                 <p className="msg system">{t('chat.listening', { name: m.from })} <time>{formatTime(m.at, locale)}</time></p>
+              ) : m.source === 'race' || m.source === 'info' ? (
+                <div className={`msg hub ${m.source}`}>
+                  <HubCard text={m.text}>
+                    {m.source === 'race' ? <IconFlag size={18} /> : <IconInfo size={18} />}
+                    <time>{formatTime(m.at, locale)}</time>
+                  </HubCard>
+                </div>
               ) : (
-                <div className={m.source === 'race' ? 'msg race' : own ? 'msg own' : 'msg'}>
+                <div className={own ? 'msg own' : 'msg'}>
                   <div className="msg-head">
                     {own ? <span className="sr-only">{t('chat.you')}</span> : !goesOn && <strong>{m.from}</strong>}
                     <time>{formatTime(m.at, locale)}</time>
@@ -166,7 +187,8 @@ export function Chat() {
           enterKeyHint="send"
         />
         {text.length > MAX - 100 && <span className="counter" aria-live="polite">{MAX - text.length}</span>}
-        <button type="submit" className="btn primary" disabled={text.trim() === ''}>
+        {/* The keyboard stays open, so that the button does not move away under the finger. */}
+        <button type="submit" className="btn primary" disabled={text.trim() === ''} onMouseDown={(e) => e.preventDefault()}>
           <IconSend /> {t('chat.send')}
         </button>
       </form>

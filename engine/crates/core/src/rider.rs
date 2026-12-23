@@ -1,8 +1,8 @@
 //! The connection of a rider phone to the hub on the host phone.
 
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
 use std::sync::{Arc, Weak};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use futures_util::{SinkExt, StreamExt};
 use parking_lot::Mutex;
@@ -41,6 +41,8 @@ pub struct RiderHub {
     http: reqwest::Client,
     token: Mutex<Option<String>>,
     state: Mutex<Option<HubState>>,
+    /// How many milliseconds the clock of this phone is ahead of the host.
+    clock_ahead: AtomicI64,
     stop: watch::Sender<bool>,
     new_pin: Notify,
     asked_for_pin: AtomicBool,
@@ -67,6 +69,7 @@ impl RiderHub {
             http,
             token: Mutex::default(),
             state: Mutex::default(),
+            clock_ahead: AtomicI64::new(0),
             stop: watch::channel(false).0,
             new_pin: Notify::new(),
             asked_for_pin: AtomicBool::new(false),
@@ -263,8 +266,16 @@ impl RiderHub {
                 }
                 None => return tracing::warn!("the hub wants to move to a strange address"),
             },
-            ServerEvent::State { state } => *self.state.lock() = Some(*state),
-            ServerEvent::Members { members } => self.change(|s| s.members = members),
+            ServerEvent::State { mut state } => {
+                let ahead = clock_ms() - state.now as i64;
+                self.clock_ahead.store(ahead, Relaxed);
+                self.on_my_clock(&mut state.members);
+                *self.state.lock() = Some(*state);
+            }
+            ServerEvent::Members { mut members } => {
+                self.on_my_clock(&mut members);
+                self.change(|s| s.members = members);
+            }
             ServerEvent::Queue { queue } => self.change(|s| s.queue = queue),
             ServerEvent::Player { player } => self.change(|s| s.player = player),
             ServerEvent::App { app } => self.change(|s| s.app = app),
@@ -276,6 +287,14 @@ impl RiderHub {
             }
         }
         core.changed();
+    }
+
+    /// The timer of a run counts on the clock of this phone.
+    fn on_my_clock(&self, members: &mut [Member]) {
+        let ahead = self.clock_ahead.load(Relaxed);
+        for since in members.iter_mut().filter_map(|m| m.run_since.as_mut()) {
+            *since = since.saturating_add_signed(ahead);
+        }
     }
 
     fn change(&self, apply: impl FnOnce(&mut HubState)) {
@@ -353,6 +372,11 @@ impl RiderHub {
         // The rider leaves anyway, so a failure does not matter.
         let _ = self.none(Method::POST, "/api/goodbye", None::<&()>).await;
     }
+}
+
+fn clock_ms() -> i64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.unwrap_or_default().as_millis() as i64
 }
 
 async fn send(socket: &mut Socket, event: &ClientEvent) -> Result<(), RoomError> {

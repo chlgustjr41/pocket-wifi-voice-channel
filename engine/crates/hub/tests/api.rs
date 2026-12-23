@@ -997,6 +997,103 @@ async fn a_stopped_hub_lets_everybody_go() {
     assert!(gone.is_ok(), "somebody still holds the DJ");
 }
 
+#[tokio::test]
+async fn commands_get_one_answer_for_everybody() {
+    let s = Setup::new().await;
+    let hub = s.hub.shared();
+    let last = || s.backend.chat.lock().last().unwrap().clone();
+    let told = || s.backend.chat.lock().len();
+    let mina = s.join("Mina", Some("2468")).await;
+    let mut socket = s.connect(&mina).await;
+    event(&mut socket, "state").await;
+
+    // From Mumble, from the page, and from the host.
+    hub.chat_from_voice("Joon", "/rank");
+    assert_eq!(last().0, "WiFiVC");
+    assert!(last().1.starts_with("No race is on\n"));
+    assert_eq!(event(&mut socket, "chat").await["message"]["from"], "Joon");
+    let answer = &event(&mut socket, "chat").await["message"];
+    assert_eq!(
+        (&answer["source"], &answer["from"]),
+        (&json!("info"), &json!("WiFiVC"))
+    );
+    let body = json!({ "text": "/help" });
+    s.call(Method::POST, "/api/chat", Some(&mina), Some(body))
+        .await;
+    assert!(last().1.contains("\n/nextTrack"));
+    hub.send_chat(&hub.host(), "/currentTrack").unwrap();
+    assert!(last().1.starts_with("Nothing is playing\n"));
+
+    // The same question at once is answered already.
+    let before = told();
+    hub.chat_from_voice("Joon", "/currentTrack");
+    assert_eq!(told(), before);
+
+    // Only who may use the buttons can skip.
+    let settings = hub.settings();
+    hub.set_settings(HubSettings {
+        riders_control: false,
+        ..settings
+    });
+    hub.chat_from_voice("Joon", "/nextTrack");
+    assert!(last().1.starts_with("Only the host can skip\n"));
+    hub.chat_from_voice("Joon", "/tmp/file is no command");
+    assert_eq!(told(), before + 1);
+}
+
+#[tokio::test]
+async fn the_host_records_the_run_of_a_rider() {
+    let s = Setup::new().await;
+    let hub = s.hub.shared();
+    let joon = VoiceUser {
+        session: 7,
+        name: "Joon".into(),
+        channel_id: 1,
+        muted: false,
+        deafened: false,
+        is_host: false,
+        is_dj: false,
+    };
+    hub.set_voice(VoiceView {
+        online: true,
+        channels: vec![],
+        host_telemetry: None,
+        users: vec![joon],
+    });
+    let mina = s.join("Mina", Some("2468")).await;
+    let mut socket = s.connect(&mina).await;
+    assert!(event(&mut socket, "state").await["state"]["now"].as_u64() > Some(0));
+    hub.start_race(None, Some(500), false).unwrap();
+    hub.mark_run("m:7", RunMark::Go).unwrap();
+    let state = hub.state(hub.host());
+    let since = state
+        .members
+        .iter()
+        .find(|m| m.id == "m:7")
+        .unwrap()
+        .run_since;
+    assert!(since.is_some_and(|at| at <= state.now && state.now - at < 5_000));
+    hub.mark_run("m:7", RunMark::Goal).unwrap();
+    let race = hub.state(hub.host()).race.unwrap();
+    assert_eq!(
+        (race.ranking.len(), race.ranking[0].name.as_str()),
+        (1, "Joon")
+    );
+    assert!(
+        s.backend
+            .chat
+            .lock()
+            .last()
+            .unwrap()
+            .1
+            .starts_with("Joon · 0:00.")
+    );
+    assert!(
+        hub.mark_run("m:99", RunMark::Go).is_err(),
+        "nobody like that"
+    );
+}
+
 async fn closed_with(socket: &mut Socket) -> u16 {
     loop {
         if let Message::Close(Some(frame)) = socket.next().await.unwrap().unwrap() {
@@ -1138,5 +1235,8 @@ async fn a_race_listens_to_every_chat() {
     assert!(hub.state(hub.host()).race.is_none());
     assert_eq!(hub.state(hub.host()).races.len(), 1);
     let last = s.backend.chat.lock().last().unwrap().1.clone();
-    assert!(last.starts_with("The race is over. 1. "), "{last}");
+    assert!(
+        last.starts_with("The race is over\nPowder · 500 m\n\n1. "),
+        "{last}"
+    );
 }

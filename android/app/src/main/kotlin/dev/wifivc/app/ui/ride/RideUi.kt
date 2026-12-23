@@ -79,7 +79,7 @@ enum class MusicButtons {
     None,
 }
 
-/** My own way down. [since] is the time of the start on the clock of this phone. */
+/** My own way down. [since] is the time of the start in milliseconds since 1970, on the clock of this phone. */
 data class RunUi(val racing: Boolean, val state: RunState, val since: Long? = null)
 
 data class RideUi(
@@ -171,7 +171,7 @@ private fun WifiView.zone() = problem?.let { Zone.WrongWifi(it, group) }
 private fun run(room: RoomState): RunUi? {
     if (!room.hub?.role.canChat || room.link != Link.Connected) return null
     val me = room.members.firstOrNull { it.id == room.myId } ?: return null
-    return RunUi(racing = room.race != null, state = me.run)
+    return RunUi(racing = room.race != null, state = me.run, since = me.runSince?.toLong())
 }
 
 private fun music(room: RoomState, settings: AppSettings): MusicBar {

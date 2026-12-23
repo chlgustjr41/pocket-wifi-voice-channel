@@ -83,6 +83,20 @@ shows your time, your rank and your estimated speed. On an iPhone use the same b
 Try again as often as you like: only a better time replaces your old one. In the app, touch the note, then **Race**, to see the ranking,
 all runs and the earlier leaderboards. **Save** keeps a leaderboard on your phone, under **Me**, **Saved leaderboards**.
 
+The host can record **Go** and **Goal** for you. While somebody is on the way, their time runs next to their name.
+
+### Commands in the chat
+
+They work in the app, on the page and in the chat of Mumble. Everybody sees the answer.
+
+| Write | What happens |
+|---|---|
+| `/go`, `/goal` | You start, you are down. Only during a race. |
+| `/rank` | The ranking of the race. |
+| `/currentTrack` | The song that plays now. |
+| `/nextTrack` | Skips the song. Only when the host lets riders control the music. |
+| `/help` | This list. |
+
 With gloves, turn on the touch sensitivity setting of your phone. On a Galaxy it is under Settings, Display.
 
 ### Sound with earwear

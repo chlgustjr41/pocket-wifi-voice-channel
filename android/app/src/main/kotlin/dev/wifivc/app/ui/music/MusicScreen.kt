@@ -9,6 +9,7 @@ import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -67,6 +68,7 @@ import dev.wifivc.app.ui.components.MyVolume
 import dev.wifivc.app.ui.components.Notice
 import dev.wifivc.app.ui.components.Rolling
 import dev.wifivc.app.ui.components.Screen
+import dev.wifivc.app.ui.components.Sideways
 import dev.wifivc.app.ui.components.gloveClick
 import dev.wifivc.app.ui.components.icon
 import dev.wifivc.app.ui.components.title
@@ -203,12 +205,7 @@ private fun DjButton(ui: MusicUi, actions: MusicActions) {
             Hint(stringResource(if (ui.connected) R.string.music_host_dj_hint else R.string.music_not_connected))
         }
         ui.app == null && !ui.canCapture -> Unit
-        ui.app == null && ui.apps.isEmpty() -> MainButton(stringResource(R.string.music_capture), R.drawable.ic_capture, { actions.startCapture(null) }, paint = palette.host)
-        ui.app == null -> {
-            Text(stringResource(R.string.music_which), style = Type.title)
-            ui.apps.forEach { look -> GloveButton(look.title, R.drawable.ic_play, { actions.startCapture(look) }, wide, look.brand) }
-            GloveButton(stringResource(R.string.music_other), R.drawable.ic_capture, { actions.startCapture(null) }, wide)
-        }
+        ui.app == null -> AppChoice(ui.apps, actions.startCapture)
         else -> {
             if (!ui.app.hasButtons) {
                 // Nothing plays yet, or Android does not tell what.
@@ -222,6 +219,31 @@ private fun DjButton(ui: MusicUi, actions: MusicActions) {
                 }
             }
             GloveButton(stringResource(R.string.music_capture_stop), R.drawable.ic_close, actions.stopCapture, wide)
+        }
+    }
+}
+
+/** First one button, then the music apps that are on this phone, and "Other" for the sound of any app. */
+@Composable
+private fun AppChoice(apps: List<MusicLook>, onStart: (MusicLook?) -> Unit) {
+    val palette = LocalPalette.current
+    val wide = Modifier.fillMaxWidth()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val start = { look: MusicLook? ->
+        choosing = false
+        onStart(look)
+    }
+    BackHandler(choosing) { choosing = false }
+    Sideways(choosing, { if (it) 1 else 0 }, wide) { open ->
+        if (!open) {
+            MainButton(stringResource(R.string.music_capture), R.drawable.ic_capture, { if (apps.isEmpty()) onStart(null) else choosing = true }, paint = palette.host)
+            return@Sideways
+        }
+        Column(wide, Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.music_which), style = Type.title)
+            apps.forEach { look -> GloveButton(look.title, R.drawable.ic_play, { start(look) }, wide, look.brand) }
+            GloveButton(stringResource(R.string.music_other), R.drawable.ic_capture, { start(null) }, wide)
+            GloveButton(stringResource(R.string.cancel), null, { choosing = false }, wide)
         }
     }
 }

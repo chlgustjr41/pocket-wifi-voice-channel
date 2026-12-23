@@ -67,6 +67,8 @@
     <string name="rider_running">On the way</string>
     <string name="run_go">Go</string>
     <string name="run_goal">Goal</string>
+    <string name="run_record">Record this run</string>
+    <string name="rider_silenced">Muted</string>
     <string name="zone_no_wifi">No Wi-Fi</string>
     <string name="zone_other_wifi">Other Wi-Fi</string>
     <string name="zone_wifi_hint">Join the Wi-Fi of the group. Touch to open the Wi-Fi list.</string>

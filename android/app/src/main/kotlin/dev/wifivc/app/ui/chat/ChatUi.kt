@@ -65,3 +65,31 @@ private const val SAME_TALK_MS = 5 * 60_000L
 /** For example "14:05". */
 internal fun clockTime(at: Long, zone: TimeZone = TimeZone.getDefault()): String =
     SimpleDateFormat("HH:mm", Locale.ROOT).apply { timeZone = zone }.format(at)
+
+/** What the hub writes for everybody, ready to draw. */
+internal data class HubCard(val title: String, val parts: List<List<CardLine>>)
+
+internal sealed interface CardLine {
+    data class Plain(val text: String) : CardLine
+
+    /** For example "1. Mina" and "1:02.4". */
+    data class Place(val name: String, val time: String) : CardLine
+
+    /** For example "/go" and "you start". */
+    data class Command(val word: String, val about: String) : CardLine
+}
+
+/** The first line is the title, and an empty line begins a new part. */
+internal fun hubCard(text: String): HubCard {
+    val parts = text.substringAfter('\n', "").split("\n\n").filter { it.isNotBlank() }
+    return HubCard(text.substringBefore('\n'), parts.map { part -> part.trim('\n').lines().map(::cardLine) })
+}
+
+private fun cardLine(text: String): CardLine {
+    PLACE.matchEntire(text)?.destructured?.let { (name, time) -> return CardLine.Place(name, time) }
+    COMMAND.matchEntire(text)?.destructured?.let { (word, about) -> return CardLine.Command(word, about) }
+    return CardLine.Plain(text)
+}
+
+private val PLACE = Regex("""(\d+\. .+) · ([\d:.]+)""")
+private val COMMAND = Regex("""(/\S+) – (.+)""")

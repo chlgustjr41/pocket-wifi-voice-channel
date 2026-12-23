@@ -161,10 +161,10 @@ class RideUiTest {
 
     @Test
     fun `my own run needs a hub that lets me write`() {
-        val me = member("me", id = "m:me", run = RunState.RUNNING)
+        val me = member("me", id = "m:me", run = RunState.RUNNING, runSince = 5u)
         val room = connected { copy(members = listOf(me), hub = hub(), race = race("Powder", null, emptyList())) }
-        assertEquals(RunUi(racing = true, state = RunState.RUNNING), ui(room).run)
-        assertEquals(RunUi(racing = false, state = RunState.RUNNING), ui(room.copy(race = null)).run)
+        assertEquals(RunUi(racing = true, state = RunState.RUNNING, since = 5), ui(room).run)
+        assertEquals(RunUi(racing = false, state = RunState.RUNNING, since = 5), ui(room.copy(race = null)).run)
         assertEquals(null, ui(room.copy(hub = null)).run)
         assertEquals(null, ui(room.copy(hub = hub(role = Role.GUEST))).run)
     }

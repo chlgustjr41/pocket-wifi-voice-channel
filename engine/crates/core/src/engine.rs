@@ -10,7 +10,9 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::runtime::Runtime;
-use wifivc_common::model::{AppPlayer, ChatPage, LibraryPage, PlayerAction, Role, Telemetry};
+use wifivc_common::model::{
+    AppPlayer, ChatPage, LibraryPage, PlayerAction, Role, RunMark, Telemetry,
+};
 use wifivc_common::store;
 use wifivc_hub::marker;
 use wifivc_hub::{Failure, voice_id};
@@ -438,6 +440,11 @@ impl Engine {
     pub fn reset_race(&self) -> Result<(), RoomError> {
         self.host()?.hub().reset_race();
         Ok(())
+    }
+
+    /// Records the start or the arrival of a rider who cannot write now.
+    pub fn mark_run(&self, member_id: String, mark: RunMark) -> Result<(), RoomError> {
+        Ok(self.host()?.hub().mark_run(&member_id, mark)?)
     }
 
     /// Deletes one of the older leaderboards for everybody.

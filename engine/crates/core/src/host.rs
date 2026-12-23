@@ -386,11 +386,13 @@ struct HubBackend(Weak<Core>);
 impl Backend for HubBackend {
     fn relay_chat(&self, source: ChatSource, name: &str, text: &str) {
         let Some(core) = self.0.upgrade() else { return };
-        let (name, text) = (escape_html(name), escape_html(text));
+        // Closed tags, because some Mumble apps read this as XML.
+        let (name, text) = (escape_html(name), escape_html(text).replace('\n', "<br/>"));
         core.say(&match source {
             ChatSource::Voice => text,
             ChatSource::Web => format!("[Web] {name}: {text}"),
-            ChatSource::System | ChatSource::Race => format!("* {text}"),
+            ChatSource::System => format!("* {text}"),
+            ChatSource::Race | ChatSource::Info => card_html(&text),
         });
     }
 
@@ -557,5 +559,13 @@ async fn feed_voices(core: Weak<Core>, hub: Weak<Shared>) {
             }
         }
         timer.tick().await;
+    }
+}
+
+/// The first line of a card is its title.
+fn card_html(html: &str) -> String {
+    match html.split_once("<br/>") {
+        Some((title, rest)) => format!("<b>{title}</b><br/>{rest}"),
+        None => format!("<b>{html}</b>"),
     }
 }

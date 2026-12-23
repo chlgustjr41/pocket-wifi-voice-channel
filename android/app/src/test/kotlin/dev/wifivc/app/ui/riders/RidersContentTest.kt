@@ -33,6 +33,7 @@ internal class RidersContentTest(language: Language) : InBothLanguages(language)
         setMusicOn = { calls += "on:$it" },
         setMusicVolume = { calls += "music:$it" },
         remove = { calls += "remove:$it" },
+        mark = { id, mark -> calls += "$mark:$id" },
     )
 
     private val members = listOf(

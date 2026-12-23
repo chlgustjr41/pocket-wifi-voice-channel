@@ -18,6 +18,7 @@ use wifivc_common::text::{MAX_CHAT_CHARS, clean, clean_name};
 use wifivc_dj::{Dj, DjError, DjSnapshot, Library};
 
 use crate::chat::Chat;
+use crate::command::{self, Command, ONE_ANSWER_WITHIN, Skip};
 use crate::marker::HubMarker;
 use crate::members::{self, VoiceView};
 use crate::race::{COURSE_M, Runs};
@@ -70,7 +71,11 @@ struct Inner {
     talking: BTreeSet<u32>,
     members: Vec<Member>,
     music: DjSnapshot,
+    /// When `music` was true.
+    music_at: Instant,
     runs: Runs,
+    /// The last command that got an answer.
+    answered: Option<(Command, Instant)>,
 }
 
 pub struct Shared {
@@ -124,7 +129,9 @@ impl Shared {
                 talking: BTreeSet::new(),
                 members: Vec::new(),
                 music: dj.snapshot(),
+                music_at: Instant::now(),
                 runs,
+                answered: None,
             }),
             saving: Mutex::new(()),
             dj,
@@ -178,6 +185,7 @@ impl Shared {
             let player = (inner.music.player != music.player).then(|| music.player.clone());
             let queue = (inner.music.queue != music.queue).then(|| music.queue.clone());
             inner.music = music;
+            inner.music_at = Instant::now();
             (app, player, queue)
         };
         if let Some(app) = app {
@@ -194,7 +202,7 @@ impl Shared {
     /// `text` must be plain text already.
     pub fn chat_from_voice(&self, name: &str, text: &str) {
         self.add_chat(name, text, ChatSource::Voice);
-        self.hear(name, text);
+        self.hear(name, text, false);
     }
 
     pub fn announce_range(&self, name: &str, change: RangeChange) {
@@ -456,6 +464,7 @@ impl Shared {
             app,
             race,
             races,
+            now: now_ms(),
         }
     }
 
@@ -488,7 +497,7 @@ impl Shared {
         };
         self.add_chat(&you.name, &text, source);
         self.backend.relay_chat(source, &you.name, &text);
-        self.hear(&you.name, &text);
+        self.hear(&you.name, &text, you.role == Role::Host);
         Ok(())
     }
 
@@ -540,17 +549,80 @@ impl Shared {
         }
     }
 
-    /// Looks for "/go" and "/goal" in what somebody has written.
-    fn hear(&self, name: &str, text: &str) {
+    /// The host stands at the bottom and records the run of a rider.
+    pub fn mark_run(&self, member_id: &str, mark: RunMark) -> Result<(), Failure> {
+        let name = {
+            let inner = self.inner.lock();
+            let member = inner.members.iter().find(|m| m.id == member_id);
+            let member = member.ok_or(Failure(ErrorCode::NotFound))?;
+            if member.kind == MemberKind::Dj {
+                return Err(Failure(ErrorCode::Forbidden));
+            }
+            member.name.clone()
+        };
+        self.mark(&name, mark);
+        Ok(())
+    }
+
+    fn mark(&self, name: &str, mark: RunMark) {
         let now = Instant::now();
-        let (changed, answer) = self.inner.lock().runs.hear(name, text, now, now_ms());
-        if changed {
-            self.refresh_members();
-        }
+        let answer = self.inner.lock().runs.mark(name, mark, now, now_ms());
+        self.refresh_members();
         if let Some(answer) = answer {
             self.race_changed();
             self.tell_all(ChatSource::Race, &answer);
         }
+    }
+
+    /// Looks for a command in what somebody has written, and answers it for everybody.
+    fn hear(&self, name: &str, text: &str, is_host: bool) {
+        let Some((command, korean)) = command::parse(text) else {
+            return;
+        };
+        match command {
+            Command::Go => return self.mark(name, RunMark::Go),
+            Command::Goal => return self.mark(name, RunMark::Goal),
+            _ => {}
+        }
+        let (answer, skips) = {
+            let inner = &mut *self.inner.lock();
+            let now = Instant::now();
+            // Two riders often have the same idea. That must not skip two songs.
+            if inner
+                .answered
+                .is_some_and(|(last, at)| last == command && now - at < ONE_ANSWER_WITHIN)
+            {
+                return;
+            }
+            inner.answered = Some((command, now));
+            let korean = korean || inner.runs.is_korean();
+            let (player, app) = (&inner.music.player, inner.music.app.as_ref());
+            match command {
+                Command::Rank => (inner.runs.rank(korean), false),
+                Command::Help => (command::help(korean), false),
+                Command::CurrentTrack => {
+                    let since = now - inner.music_at;
+                    (command::current_track(player, app, since, korean), false)
+                }
+                Command::NextTrack => {
+                    let can = app.is_none_or(|app| app.name.is_some());
+                    let skip = match &player.item {
+                        _ if !is_host && !inner.settings.riders_control => Skip::NotAllowed,
+                        Some(item) if can => Skip::Done {
+                            skipped: item.track.title.clone(),
+                        },
+                        _ => Skip::Impossible,
+                    };
+                    let done = matches!(skip, Skip::Done { .. });
+                    (command::next_track(&skip, korean), done)
+                }
+                Command::Go | Command::Goal | Command::Unknown => (command::unknown(korean), false),
+            }
+        };
+        if skips {
+            self.dj.act(PlayerAction::Next);
+        }
+        self.tell_all(ChatSource::Info, &answer);
     }
 
     fn race_changed(&self) {
@@ -772,7 +844,7 @@ impl Shared {
             let people = inner.sessions.presences();
             let mut fresh = members::build(&inner.voice, &people, &inner.talking, Instant::now());
             for member in &mut fresh {
-                member.run = inner.runs.of(&member.name);
+                (member.run, member.run_since) = inner.runs.of(&member.name);
             }
             let ranges: Vec<_> = fresh
                 .iter()

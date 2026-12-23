@@ -52,6 +52,8 @@ export interface AppState {
   hubReachable: boolean;
   /** `Date.now()` when the player snapshot arrived, to count the position on locally. */
   playerAt: number;
+  /** How many milliseconds this device is ahead of the clock of the host. */
+  clockAhead: number;
   link: Link;
   voice: VoiceServer | null;
   chat: ChatState;
@@ -71,6 +73,7 @@ export const initialState = (prefs: Prefs): AppState => ({
   hub: null,
   hubReachable: true,
   playerAt: 0,
+  clockAhead: 0,
   link: 'connecting',
   voice: null,
   chat: { messages: [], hasMore: false, loaded: false, loadingOlder: false, unread: 0, visible: false },
@@ -112,7 +115,7 @@ export function applyServerEvent(s: AppState, ev: ServerEvent, now: number): App
         s.session && you.id !== ''
           ? { ...s.session, id: you.id, name: you.name, role: you.role }
           : s.session;
-      return { ...s, hub: ev.state, session, playerAt: now, hubReachable: true };
+      return { ...s, hub: ev.state, session, playerAt: now, clockAhead: clockAhead(ev.state, now), hubReachable: true };
     }
     case 'members':
       return s.hub ? { ...s, hub: { ...s.hub, members: ev.members } } : s;
@@ -158,4 +161,9 @@ export function applyServerEvent(s: AppState, ev: ServerEvent, now: number): App
     case 'pong':
       return s;
   }
+}
+
+/** An older hub does not send its clock. */
+function clockAhead(state: HubState, now: number): number {
+  return state.now > 0 ? now - state.now : 0;
 }

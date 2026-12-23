@@ -10,6 +10,7 @@ import { PlayerBar } from './Player';
 import { ChannelList, RiderGroups } from './Riders';
 import { Sheet } from './Settings';
 import { PlatformSwitch, Step, StepConnect, StepGet, useInVoice } from './Steps';
+import { MovedBanner } from './Toasts';
 import type { Key } from '../i18n';
 
 type Tab = 'music' | 'chat' | 'riders' | 'connect';
@@ -39,6 +40,7 @@ function Banners() {
   const { t } = useT();
   return (
     <>
+      <MovedBanner />
       {s.hub && !s.hub.hub.online && (
         <div className="banner warn" role="status"><IconAlert /> <span>{t('banner.voiceOffline')}</span></div>
       )}
@@ -57,9 +59,15 @@ export function AppView(props: { onSettings: () => void }) {
   const [tab, setTab] = useState<Tab>('music');
   const hub = s.hub;
 
-  const centre = tab === 'chat' ? 'chat' : 'music';
+  // On a big screen the voice help lies over the music or the chat, and leads back there.
+  const [behind, setBehind] = useState<'music' | 'chat'>('music');
+  const centre = tab === 'chat' || (tab === 'connect' && behind === 'chat') ? 'chat' : 'music';
+  const openVoice = () => {
+    setBehind(centre);
+    setTab('connect');
+  };
   const chatShown = tab === 'chat';
-  const music = <Music onVoice={() => setTab('connect')} />;
+  const music = <Music onVoice={openVoice} />;
   useEffect(() => {
     c.setChatVisible(chatShown);
     return () => c.setChatVisible(false);
@@ -81,7 +89,7 @@ export function AppView(props: { onSettings: () => void }) {
         <span className="muted">{hub ? `${hub.hub.hostName} · ${tn('status.riders', ridersOnline(hub.members))}` : t('status.looking')}</span>
       </div>
       {desktop && (
-        <button type="button" className="btn" onClick={() => setTab('connect')}><IconPlug /> {t('tab.connect')}</button>
+        <button type="button" className="btn" onClick={openVoice}><IconPlug /> {t('tab.connect')}</button>
       )}
       <button type="button" className="icon-btn" onClick={props.onSettings} aria-label={t('settings.title')}><IconSettings /></button>
     </header>
@@ -119,7 +127,7 @@ export function AppView(props: { onSettings: () => void }) {
         </div>
         <PlayerBar />
         {tab === 'connect' && (
-          <Sheet title={t('tab.connect')} onClose={() => setTab('music')}><ConnectPanel /></Sheet>
+          <Sheet title={t('tab.connect')} onClose={() => setTab(behind)}><ConnectPanel /></Sheet>
         )}
       </div>
     );

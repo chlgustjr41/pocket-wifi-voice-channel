@@ -21,6 +21,7 @@ data class RidersUi(
     val volumes: Map<String, Int>,
     val musicOn: Boolean,
     val musicVolume: Int,
+    val racing: Boolean = false,
 ) {
     fun find(id: String): Member? = (groups.flatMap { it.members } + web).firstOrNull { it.id == id }
 }
@@ -38,6 +39,7 @@ internal fun ridersUi(room: RoomState, settings: AppSettings): RidersUi {
         volumes = settings.riderVolumes,
         musicOn = settings.musicOn,
         musicVolume = settings.musicVolume,
+        racing = room.race != null,
     )
 }
 

@@ -3,11 +3,14 @@ package dev.wifivc.app.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
@@ -69,3 +72,20 @@ internal fun <T> Rolling(value: T, modifier: Modifier = Modifier, content: @Comp
         label = "rolling",
     ) { content(it) }
 }
+
+/** The next page comes from the side where its tab is. [position] counts the tabs from the left. */
+@Composable
+internal fun <T> Sideways(page: T, position: (T) -> Int, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+    AnimatedContent(
+        page,
+        modifier,
+        transitionSpec = {
+            val side = if (position(targetState) > position(initialState)) 1 else -1
+            slideInHorizontally(tween(PAGE_MS)) { side * it / 5 } + fadeIn(tween(PAGE_MS)) togetherWith
+                slideOutHorizontally(tween(PAGE_MS)) { -side * it / 5 } + fadeOut(tween(PAGE_MS / 2))
+        },
+        label = "page",
+    ) { content(it) }
+}
+
+private const val PAGE_MS = 260

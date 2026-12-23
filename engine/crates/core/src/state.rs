@@ -463,6 +463,7 @@ fn add_hub_knowledge(members: &mut Vec<Member>, from_hub: &[Member]) {
             mine.signal_dbm = theirs.signal_dbm;
             mine.at_risk = theirs.at_risk;
             mine.run = theirs.run;
+            mine.run_since = theirs.run_since;
         }
     }
     sort_members(members);
