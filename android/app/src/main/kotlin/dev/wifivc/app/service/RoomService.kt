@@ -34,7 +34,7 @@ import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.SettingsStore
-import dev.wifivc.app.settings.levelToGain
+import dev.wifivc.app.settings.volumeToGain
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.Notice
 import dev.wifivc.engine.ServerProfile
@@ -215,6 +215,7 @@ class RoomService : LifecycleService() {
         if (all.alerts.speech) speech.start(texts.textLocale) else speech.stop()
         keys.set(all.talk)
         val talk = all.talk
+        room.engine.setMicVolume(volumeToGain(all.micVolume))
         room.engine.setTalk(
             TalkSettings(talk.mode, talk.thresholdDb.toFloat(), talk.holdMs.toUInt(), talk.tapLimitS.toUInt(), talk.bitrate.toUInt()),
         )
@@ -224,16 +225,16 @@ class RoomService : LifecycleService() {
     /** The host has no volume for the music in this app, so nothing old may make it silent. */
     private fun setVolumes(all: AppSettings, dj: String?, hosting: Boolean) {
         // Somebody who is back to normal is no longer in the list.
-        (changedRiders - all.riderLevels.keys).forEach { room.engine.setVolume(it, levelToGain(AppSettings.NORMAL_LEVEL)) }
-        changedRiders = all.riderLevels.keys
-        all.riderLevels.forEach { (name, level) -> room.engine.setVolume(name, levelToGain(level)) }
-        if (dj != null) room.engine.setVolume(dj, if (hosting) levelToGain(AppSettings.NORMAL_LEVEL) else if (all.musicOn) levelToGain(all.musicLevel) else 0f)
+        (changedRiders - all.riderVolumes.keys).forEach { room.engine.setVolume(it, volumeToGain(AppSettings.NORMAL_VOLUME)) }
+        changedRiders = all.riderVolumes.keys
+        all.riderVolumes.forEach { (name, volume) -> room.engine.setVolume(name, volumeToGain(volume)) }
+        if (dj != null) room.engine.setVolume(dj, if (hosting) volumeToGain(AppSettings.NORMAL_VOLUME) else if (all.musicOn) volumeToGain(all.musicVolume) else 0f)
     }
 
     private suspend fun onNotice(notice: Notice) {
         val all = settings.now()
         if (notice is Notice.NewServer) settings.changeServer(all.serverId) { it.copy(fingerprint = notice.fingerprint) }
-        Announcer(cues, speech).announce(notice, all.alerts, texts)
+        Announcer(cues, speech).announce(notice, all, texts)
     }
 
     /**

@@ -28,7 +28,6 @@
     <string name="host_channel_page">채널 페이지</string>
     <string name="host_qr">채널 페이지 주소의 QR 코드</string>
     <string name="host_qr_hint">카메라로 찍으세요. 누르면 커져요.</string>
-    <string name="host_open_music">음악 열기</string>
     <string name="host_open_page">채널 페이지 열기</string>
     <string name="host_no_browser">이 휴대폰에는 브라우저가 없어요.</string>
 
@@ -58,17 +57,13 @@
     <string name="host_router">공유기</string>
     <string name="race_title">레이스</string>
     <string name="race_course">슬로프 길이</string>
-    <string name="race_course_none">설정 안 함</string>
     <string name="race_metres">%1$d m</string>
     <string name="race_start">레이스 시작</string>
     <string name="race_stop">레이스 끝내기</string>
     <string name="race_no_times">레이스 중이에요. 아직 기록이 없어요.</string>
-    <string name="race_kmh">%1$d km/h</string>
     <string name="host_what">라이더에게 채팅과 곡 페이지가 열려요. 이 휴대폰은 DJ도 돼요.</string>
     <string name="host_advanced">고급 호스트 설정</string>
     <string name="race_measure">슬로프 재기</string>
-    <string name="race_by_hand">길이 직접 정하기</string>
-    <string name="race_what_for">평균 속도 계산에 써요.</string>
     <string name="race_error">오차 약 %1$d m</string>
     <string name="race_measure_how">출발점에 멈춰 서서 버튼을 누르세요. 도착점에서도 똑같이 하세요.</string>
     <string name="race_measure_next">이제 내려가세요. 도착점에서 두 번째 버튼을 누르세요.</string>
@@ -83,12 +78,9 @@
     <string name="race_too_short">두 곳이 너무 가까워요.</string>
     <string name="race_open_location">위치 설정 열기</string>
     <string name="race_stop_ask">레이스를 끝낼까요? 결과가 채팅에 나와요.</string>
-    <string name="host_change_pin">그룹 PIN 바꾸기</string>
     <string name="host_no_short">slope.lan이 아직 여기로 연결되지 않아요. 공유기를 열고 로그인하세요.</string>
     <string name="race_by_hand_hint">슬로프 지도에 있는 길이를 써도 돼요.</string>
     <string name="race_range">10 m에서 20 km까지</string>
-    <string name="race_use">이 길이 쓰기</string>
-    <string name="race_clear">길이 지우기</string>
     <string name="host_chat">채팅 기록</string>
     <string name="host_chat_always">계속 보관</string>
     <string name="host_chat_day">24시간</string>
@@ -99,4 +91,16 @@
     <string name="host_chat_clear_ask">모두의 채팅을 전부 지울까요? 되돌릴 수 없어요.</string>
     <string name="host_chat_cleared">채팅을 지웠어요.</string>
     <string name="host_chat_not_hosting">호스트일 때 채팅을 지울 수 있어요.</string>
+    <string name="host_pin_off">꺼짐</string>
+    <string name="host_pin_ask">PIN 물어보기</string>
+    <string name="host_pin_ask_hint">끄면 이 Wi-Fi에 있는 모두가 채팅하고 음악을 고를 수 있고, 접속 안내 페이지에 음성 비밀번호가 보여요.</string>
+    <string name="race_slopes">저장한 슬로프</string>
+    <string name="race_add">슬로프 추가</string>
+    <string name="race_name">슬로프 이름</string>
+    <string name="race_save">슬로프 저장</string>
+    <string name="race_remove">%1$s 지우기</string>
+    <string name="race_which">어느 슬로프인가요?</string>
+    <string name="race_no_slope">길이 없이, 속도 없이</string>
+    <string name="race_edit">슬로프 편집</string>
+    <string name="race_about_kmh">약 %1$d km/h</string>
 </resources>

@@ -44,7 +44,7 @@ internal fun ComposeContentTestRule.showApp(
             LocalDensity provides Density(density.density, fontScale ?: density.fontScale),
             LocalTouchGuard provides touch,
         ) {
-            WiFiVcTheme(palette, content)
+            WiFiVcTheme(palette, content = content)
         }
     }
 }

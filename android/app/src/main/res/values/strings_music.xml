@@ -52,4 +52,5 @@
     <string name="music_settings">Music settings</string>
     <string name="music_help">Help</string>
     <string name="music_volume_help">Each rider sets their own volume. As the DJ you use the music app and the volume keys of the phone.</string>
+    <string name="music_for_me">Music for you</string>
 </resources>

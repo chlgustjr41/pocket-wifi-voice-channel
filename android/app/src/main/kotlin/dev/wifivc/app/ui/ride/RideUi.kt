@@ -9,6 +9,7 @@ import dev.wifivc.app.room.canChat
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.AudioMode
 import dev.wifivc.app.settings.Server
+import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.ui.riders.ChannelTile
 import dev.wifivc.app.ui.riders.channelTiles
 import dev.wifivc.engine.Link
@@ -21,6 +22,7 @@ import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.Player
 import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.Race
+import dev.wifivc.engine.model.Repeat
 import dev.wifivc.engine.model.RunState
 
 /** The one word at the top. The first that fits, from bad to good. */
@@ -49,13 +51,18 @@ sealed interface MusicBar {
     data class Music(
         /** Null when nothing plays, or when it is not known. */
         val title: String?,
+        val artist: String?,
         val buttons: MusicButtons,
         val playing: Boolean,
+        /** Null when another app plays, which has its own order. */
+        val order: Order?,
         /** Null for the host, who plays the music and has the volume in the music app. */
         val volume: Volume?,
     ) : MusicBar
 
     data class Volume(val on: Boolean, val level: Int)
+
+    data class Order(val shuffle: Boolean, val repeat: Repeat)
 }
 
 enum class MusicButtons {
@@ -76,7 +83,12 @@ data class RideUi(
     val signalDbm: Int?,
     val audioMode: AudioMode,
     val audio: AudioView,
+    /** Everybody in this channel. My own name is the first. */
     val riders: List<Member>,
+    val myId: String?,
+    /** How loud I hear the riders whose volume differs from normal, by name. */
+    val volumes: Map<String, Int>,
+    val micVolume: Int,
     val zone: Zone,
     val music: MusicBar,
     val unread: Int,
@@ -86,8 +98,7 @@ data class RideUi(
     val run: RunUi?,
     val race: Race?,
     val iAmHost: Boolean,
-    /** The length of the race course. 0 when it is not known. */
-    val courseM: Int,
+    val slopes: List<Slope>,
 ) {
     /** The voice channel that this rider is in. */
     val channel: String? get() = channels.firstOrNull { it.mine }?.name
@@ -106,7 +117,10 @@ internal fun rideUi(room: RoomState, settings: AppSettings, audio: AudioView, ph
     signalDbm = phone.signalDbm,
     audioMode = settings.audioMode,
     audio = audio,
-    riders = room.members.filter { it.kind != MemberKind.DJ && it.id != room.myId && it.channelId != null && it.channelId == room.channelId },
+    riders = room.members.filter { it.kind != MemberKind.DJ && it.channelId != null && it.channelId == room.channelId }.sortedBy { it.id != room.myId },
+    myId = room.myId,
+    volumes = settings.riderVolumes,
+    micVolume = settings.micVolume,
     zone = zone(room, settings, phone),
     music = music(room, settings),
     unread = unread,
@@ -115,7 +129,7 @@ internal fun rideUi(room: RoomState, settings: AppSettings, audio: AudioView, ph
     run = run(room),
     race = room.race,
     iAmHost = room.hub?.isMine == true,
-    courseM = settings.host.courseM,
+    slopes = settings.host.slopes,
 )
 
 private fun status(room: RoomState): RideStatus = when (room.link) {
@@ -154,9 +168,11 @@ private fun run(room: RoomState): RunUi? {
 private fun music(room: RoomState, settings: AppSettings): MusicBar {
     val hub = room.hub
     if (hub?.isMine != true && room.members.none { it.kind == MemberKind.DJ }) return MusicBar.NoDj
-    val title = room.player?.item?.track?.title
+    val track = room.player?.item?.track
+    val title = track?.title
     val mayControl = hub != null && (hub.isMine || hub.ridersControl && hub.role.canChat) && room.app.hasButtons
     val buttons = if (mayControl && title != null) MusicButtons.Player else MusicButtons.None
-    val volume = if (hub?.isMine == true) null else MusicBar.Volume(settings.musicOn, settings.musicLevel)
-    return MusicBar.Music(title, buttons, room.player?.status == PlayerStatus.PLAYING, volume)
+    val volume = if (hub?.isMine == true) null else MusicBar.Volume(settings.musicOn, settings.musicVolume)
+    val order = room.player?.takeIf { room.app == null }?.let { MusicBar.Order(it.shuffle, it.repeat) }
+    return MusicBar.Music(title, track?.artist, buttons, room.player?.status == PlayerStatus.PLAYING, order, volume)
 }

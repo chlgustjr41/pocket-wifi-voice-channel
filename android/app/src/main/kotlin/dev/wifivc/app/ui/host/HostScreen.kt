@@ -3,13 +3,21 @@ package dev.wifivc.app.ui.host
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +27,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,9 +50,9 @@ import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.Hint
 import dev.wifivc.app.ui.components.IconButton
-import dev.wifivc.app.ui.components.ListStepper
 import dev.wifivc.app.ui.components.MainButton
 import dev.wifivc.app.ui.components.Notice
+import dev.wifivc.app.ui.components.NumberInput
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.SwitchRow
 import dev.wifivc.app.ui.components.gloveClick
@@ -108,7 +118,10 @@ internal fun HostContent(ui: HostUi, actions: HostActions, go: (Place) -> Unit) 
         }
         Group {
             // While hosting, the PIN is already big on the card above.
-            FoldRow(stringResource(R.string.host_change_pin), R.drawable.ic_lock, ui.choice.pin.takeIf { status == null }) { Pin(ui.choice.pin, actions) }
+            FoldRow(stringResource(R.string.host_pin), R.drawable.ic_lock, if (ui.choice.pinOn) ui.choice.pin.takeIf { status == null } else stringResource(R.string.host_pin_off)) {
+                SwitchRow(stringResource(R.string.host_pin_ask), ui.choice.pinOn, { on -> actions.change { it.copy(pinOn = on) } }, hint = stringResource(R.string.host_pin_ask_hint))
+                if (ui.choice.pinOn) Pin(ui.choice.pin, actions)
+            }
             FoldRow(stringResource(R.string.host_chat), R.drawable.ic_chat, ui.choice.chatKeep.title()) { ChatHistory(ui, actions) }
             FoldRow(stringResource(R.string.host_advanced), R.drawable.ic_settings) { Advanced(ui, actions) }
         }
@@ -119,22 +132,39 @@ internal fun HostContent(ui: HostUi, actions: HostActions, go: (Place) -> Unit) 
 /** Everything that a rider needs to come in: the code, the short address and the PIN. */
 @Composable
 private fun ChannelPage(ui: HostUi, status: HostStatus, actions: HostActions) {
-    var big by rememberSaveable { mutableStateOf(false) }
-    val code = stringResource(R.string.host_qr)
     Card(title = stringResource(R.string.host_channel_page)) {
-        if (big) QrCode(status.url, code, Modifier.gloveClick { big = false })
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            if (!big) QrCode(status.url, code, Modifier.weight(1f).gloveClick { big = true })
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.host_pin), style = Type.strong)
-                Text(ui.choice.pin, style = Type.talk, maxLines = 1)
-                Hint(stringResource(R.string.host_qr_hint))
-            }
-        }
+        GrowingCode(status.url, ui.choice.pin.takeIf { ui.choice.pinOn })
         Text(if (ui.choice.shortAddress) HostControl.SHORT_URL else status.url, style = Type.strong)
         if (ui.hasRouter && !ui.choice.shortAddress) Hint(stringResource(R.string.host_no_short))
         GloveButton(stringResource(R.string.host_open_page), R.drawable.ic_globe, actions.openPage, Modifier.fillMaxWidth())
     }
+}
+
+/** A touch makes the code as wide as the card. The PIN moves from its side to below it. */
+@Composable
+private fun GrowingCode(url: String, pin: String?) {
+    var big by rememberSaveable { mutableStateOf(false) }
+    val grown by animateFloatAsState(if (big) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow), label = "code")
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth
+        val small = (wide - Sizes.gap) / 2
+        Column {
+            Box(Modifier.fillMaxWidth()) {
+                Column(Modifier.align(Alignment.CenterEnd).width(small).alpha((1 - 2 * grown).coerceIn(0f, 1f))) { if (grown < 0.5f) JoinWords(pin) }
+                QrCode(url, stringResource(R.string.host_qr), Modifier.width(lerp(small, wide, grown.coerceIn(0f, 1f))).gloveClick { big = !big })
+            }
+            AnimatedVisibility(big) { Column(Modifier.padding(top = 12.dp)) { JoinWords(pin) } }
+        }
+    }
+}
+
+@Composable
+private fun JoinWords(pin: String?) {
+    if (pin != null) {
+        Text(stringResource(R.string.host_pin), style = Type.strong)
+        Text(pin, style = Type.talk, maxLines = 1)
+    }
+    Hint(stringResource(R.string.host_qr_hint))
 }
 
 @Composable
@@ -193,13 +223,7 @@ private fun ChatHistory(ui: HostUi, actions: HostActions) {
 @Composable
 private fun Advanced(ui: HostUi, actions: HostActions) {
     val choice = ui.choice
-    ListStepper(
-        stringResource(R.string.host_listeners_max),
-        choice.maxListeners.toString(),
-        LISTENERS,
-        choice.maxListeners,
-        { value -> actions.change { it.copy(maxListeners = value) } },
-    )
+    NumberInput(stringResource(R.string.host_listeners_max), choice.maxListeners, LISTENERS, { value -> actions.change { it.copy(maxListeners = value) } })
     SwitchRow(stringResource(R.string.host_offer_app), choice.offerApp, { on -> actions.change { it.copy(offerApp = on) } })
     val status = ui.status ?: return
     Column {
@@ -236,4 +260,4 @@ private fun StopHosting(onStop: () -> Unit) {
 }
 
 private const val PIN_LENGTH = 4
-private val LISTENERS = (0..5).toList()
+private val LISTENERS = 0..5

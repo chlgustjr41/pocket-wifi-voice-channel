@@ -10,7 +10,6 @@ import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.wifivc.app.core.may
-import dev.wifivc.app.settings.SettingsStore
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.TimeoutCancellationException
@@ -43,10 +42,15 @@ data class SlopeState(
  * length goes to the group.
  */
 @Singleton
-class SlopeMeter @Inject constructor(@ApplicationContext private val context: Context, private val settings: SettingsStore) {
+class SlopeMeter @Inject constructor(@ApplicationContext private val context: Context) {
     private val manager = context.getSystemService(LocationManager::class.java)
     private val _state = MutableStateFlow(SlopeState())
     val state: StateFlow<SlopeState> = _state
+
+    /** Forgets both places, for the next slope. */
+    fun clear() {
+        _state.value = SlopeState()
+    }
 
     /** Ends when the place is known, or with a problem. Cancelling stops the GPS. */
     suspend fun measure(end: SlopeEnd) {
@@ -68,10 +72,9 @@ class SlopeMeter @Inject constructor(@ApplicationContext private val context: Co
         }
     }
 
-    private suspend fun finish(finish: Spot) {
+    private fun finish(finish: Spot) {
         val length = slopeLength(_state.value.start ?: return, finish)
         if (length == null) return _state.update { it.copy(problem = SlopeProblem.TooShort) }
-        settings.change { it.copy(host = it.host.copy(courseM = length.metres)) }
         _state.update { it.copy(length = length) }
     }
 

@@ -7,16 +7,12 @@ internal const val METER_MIN_DB = -80f
 internal const val METER_MAX_DB = 0f
 internal const val THRESHOLD_MIN_DB = -60
 internal const val THRESHOLD_MAX_DB = -10
-internal const val THRESHOLD_STEP_DB = 3
 internal const val WEAK_MIN_DBM = -90
 internal const val WEAK_MAX_DBM = -50
 internal const val EDGE_MIN_DBM = -100
 
 /** How far the bar of the level meter is filled, from 0 to 1. */
 internal fun meterShare(db: Float): Float = ((db - METER_MIN_DB) / (METER_MAX_DB - METER_MIN_DB)).coerceIn(0f, 1f)
-
-internal fun TalkChoice.moveThreshold(steps: Int): TalkChoice =
-    copy(thresholdDb = (thresholdDb + steps * THRESHOLD_STEP_DB).coerceIn(THRESHOLD_MIN_DB, THRESHOLD_MAX_DB))
 
 internal fun TalkChoice.normalPreset(): TalkChoice = copy(thresholdDb = TalkChoice.NORMAL_DB, holdMs = TalkChoice.NORMAL_HOLD_MS)
 

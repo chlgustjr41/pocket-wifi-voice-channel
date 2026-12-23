@@ -12,8 +12,8 @@ use serde_json::json;
 use tokio::runtime::Runtime;
 use wifivc_common::model::{AppPlayer, ChatPage, LibraryPage, PlayerAction, Role, Telemetry};
 use wifivc_common::store;
-use wifivc_hub::Failure;
 use wifivc_hub::marker;
+use wifivc_hub::{Failure, voice_id};
 use wifivc_mumble::Identity;
 use wifivc_router::{Router, RouterError};
 
@@ -249,9 +249,24 @@ impl Engine {
             .wait_for_sound(Duration::from_millis(limit_ms))
     }
 
-    /// How loud this phone plays one person: 0.0 is silent, 2.0 the loudest.
+    /// How loud this phone plays one person: 0.0 is silent, 1.0 normal, 4.0 the loudest.
     pub fn set_volume(&self, name: String, gain: f32) {
         self.core.set_gain(&name, gain);
+    }
+
+    /// How loud everybody else hears this phone, in the same numbers.
+    pub fn set_mic_volume(&self, gain: f32) {
+        self.core.voice.set_mic_gain(gain);
+    }
+
+    /// How loud each member speaks right now, from 0.0 to 1.0. Only who can be heard is in
+    /// it. Ask many times a second while it is on the screen.
+    pub fn voice_levels(&self) -> HashMap<String, f32> {
+        let levels = self.core.voice.levels();
+        levels
+            .into_iter()
+            .map(|(session, level)| (voice_id(session), level))
+            .collect()
     }
 
     // The state of this phone.
@@ -403,9 +418,14 @@ impl Engine {
     }
 
     /// Everybody gets the rules in the chat, in Korean or in English. The length
-    /// of the course is only needed for the speed.
-    pub fn start_race(&self, course_m: Option<u32>, korean: bool) -> Result<(), RoomError> {
-        Ok(self.host()?.hub().start_race(course_m, korean)?)
+    /// of the slope is only needed for the speed.
+    pub fn start_race(
+        &self,
+        slope: Option<String>,
+        course_m: Option<u32>,
+        korean: bool,
+    ) -> Result<(), RoomError> {
+        Ok(self.host()?.hub().start_race(slope, course_m, korean)?)
     }
 
     /// Everybody gets the ranking in the chat.

@@ -93,5 +93,5 @@ class AppViewModel @Inject constructor(
 
     fun closeMessage() = messages.close()
 
-    fun play(cue: Cue) = cues.play(cue)
+    fun play(cue: Cue) = cues.play(cue, sound = cue != Cue.Press || ui.value?.settings?.alerts?.touchSound != false)
 }

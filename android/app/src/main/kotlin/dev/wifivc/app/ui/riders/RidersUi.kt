@@ -17,10 +17,10 @@ data class RidersUi(
     val web: List<Member>,
     val myId: String?,
     val iAmHost: Boolean,
-    /** Riders whose level differs from normal, by name. */
-    val levels: Map<String, Int>,
+    /** Riders whose volume differs from normal, by name. */
+    val volumes: Map<String, Int>,
     val musicOn: Boolean,
-    val musicLevel: Int,
+    val musicVolume: Int,
 ) {
     fun find(id: String): Member? = (groups.flatMap { it.members } + web).firstOrNull { it.id == id }
 }
@@ -35,9 +35,9 @@ internal fun ridersUi(room: RoomState, settings: AppSettings): RidersUi {
         web = room.members.filter { it.kind == MemberKind.WEB },
         myId = room.myId,
         iAmHost = room.hub?.isMine == true,
-        levels = settings.riderLevels,
+        volumes = settings.riderVolumes,
         musicOn = settings.musicOn,
-        musicLevel = settings.musicLevel,
+        musicVolume = settings.musicVolume,
     )
 }
 
@@ -48,7 +48,7 @@ internal fun channelTiles(room: RoomState): List<ChannelTile> = room.channels.ma
 }
 
 /** Normal is the same as nothing set, so it is not stored. */
-internal fun withRiderLevel(levels: Map<String, Int>, name: String, level: Int): Map<String, Int> {
-    val kept = level.coerceIn(0, AppSettings.MAX_LEVEL)
-    return if (kept == AppSettings.NORMAL_LEVEL) levels - name else levels + (name to kept)
+internal fun withRiderVolume(volumes: Map<String, Int>, name: String, volume: Int): Map<String, Int> {
+    val kept = volume.coerceIn(0, AppSettings.MAX_VOLUME)
+    return if (kept == AppSettings.NORMAL_VOLUME) volumes - name else volumes + (name to kept)
 }

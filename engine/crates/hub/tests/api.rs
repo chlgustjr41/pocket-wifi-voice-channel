@@ -309,13 +309,8 @@ async fn the_router_finds_the_hub() {
     let question = script.split_once("\"$hub/").unwrap().1;
     let path = question.split_once('"').unwrap().0;
     let s = Setup::new().await;
-    let says = async || {
-        let answer = reqwest::get(format!("{}/{path}", s.hub.url())).await;
-        answer.unwrap().text().await.unwrap()
-    };
-    assert_eq!(says().await, "on");
-    set_pin(&s, "");
-    assert_eq!(says().await, "open");
+    let answer = reqwest::get(format!("{}/{path}", s.hub.url())).await;
+    assert_eq!(answer.unwrap().status(), StatusCode::OK);
 }
 
 fn set_pin(s: &Setup, pin: &str) {
@@ -1055,9 +1050,14 @@ async fn a_race_listens_to_every_chat() {
         users: vec![host, user],
     });
 
-    assert!(hub.start_race(Some(5), false).is_err(), "too short");
-    hub.start_race(Some(500), false).unwrap();
-    assert_eq!(event(&mut socket, "race").await["race"]["courseM"], 500);
+    assert!(hub.start_race(None, Some(5), false).is_err(), "too short");
+    let name = Some("Powder\n".into());
+    hub.start_race(name, Some(500), false).unwrap();
+    let race = &event(&mut socket, "race").await["race"];
+    assert_eq!(
+        (&race["courseM"], &race["slope"]),
+        (&json!(500), &json!("Powder"))
+    );
     let rules = event(&mut socket, "chat").await;
     assert_eq!(rules["message"]["source"], "race");
     assert_eq!(rules["message"]["from"], "WiFiVC");
@@ -1087,7 +1087,7 @@ async fn a_race_listens_to_every_chat() {
     assert!(race.ranking.iter().all(|r| r.runs == 1 && r.kmh.is_some()));
     // The voice channel sees the results too.
     let told = s.backend.chat.lock().clone();
-    let results = told.iter().filter(|(_, text)| text.contains("Place"));
+    let results = told.iter().filter(|(_, text)| text.contains("Rank"));
     assert_eq!(results.count(), 3);
     hub.stop_race();
     assert!(hub.state(hub.host()).race.is_none());

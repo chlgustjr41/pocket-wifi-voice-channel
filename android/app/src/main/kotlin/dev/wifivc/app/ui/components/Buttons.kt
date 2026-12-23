@@ -139,7 +139,7 @@ fun Badge(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Minus, the value, plus. There are no sliders, because gloves cannot use them. */
+/** Minus, the value, plus: for the few values of a list. A free number has a [NumberInput]. */
 @Composable
 fun Stepper(
     label: String,
@@ -150,17 +150,17 @@ fun Stepper(
     canLess: Boolean = true,
     canMore: Boolean = true,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = Type.strong)
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Sizes.gap), Alignment.CenterVertically) {
-            IconButton(stringResource(R.string.less), R.drawable.ic_minus, onLess, Modifier.weight(1f), enabled = canLess)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            BareButton(stringResource(R.string.less), R.drawable.ic_minus, onLess, enabled = canLess)
             Text(
                 value,
                 Modifier.weight(1f).semantics { stateDescription = label },
                 style = Type.title,
                 textAlign = TextAlign.Center,
             )
-            IconButton(stringResource(R.string.more), R.drawable.ic_plus, onMore, Modifier.weight(1f), enabled = canMore)
+            BareButton(stringResource(R.string.more), R.drawable.ic_plus, onMore, enabled = canMore)
         }
     }
 }

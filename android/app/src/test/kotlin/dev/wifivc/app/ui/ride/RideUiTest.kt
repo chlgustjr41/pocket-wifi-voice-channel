@@ -26,6 +26,7 @@ import dev.wifivc.engine.SignalLevel
 import dev.wifivc.engine.TalkMode
 import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.PlayerStatus
+import dev.wifivc.engine.model.Repeat
 import dev.wifivc.engine.model.Role
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -133,7 +134,7 @@ class RideUiTest {
     @Test
     fun `the host plays and pauses for everybody, and has the volume in the music app`() {
         val playing = connected { copy(hub = hub(isMine = true, Role.HOST), player = wind) }
-        assertEquals(MusicBar.Music("Wind", MusicButtons.Player, playing = true, volume = null), music(playing))
+        assertEquals(MusicBar.Music("Wind", "Band", MusicButtons.Player, playing = true, MusicBar.Order(shuffle = false, Repeat.OFF), volume = null), music(playing))
         assertFalse(music(playing.copy(player = player(PlayerStatus.PAUSED, queueItem(1UL, "Wind")))).playing)
         assertEquals(MusicButtons.None, music(playing.copy(player = null)).buttons)
     }
@@ -145,7 +146,7 @@ class RideUiTest {
         assertEquals(MusicButtons.None, music(room.copy(hub = hub(ridersControl = false))).buttons)
         assertEquals(MusicButtons.None, music(room.copy(hub = hub(role = Role.GUEST))).buttons)
         assertEquals(MusicButtons.None, music(room.copy(hub = null)).buttons)
-        val quiet = music(room, settings.copy(musicOn = false, musicLevel = 3))
+        val quiet = music(room, settings.copy(musicOn = false, musicVolume = 3))
         assertEquals(MusicBar.Volume(on = false, level = 3), quiet.volume)
     }
 
@@ -161,7 +162,7 @@ class RideUiTest {
     @Test
     fun `my own run needs a hub that lets me write`() {
         val me = member("me", id = "m:me", run = RunState.RUNNING)
-        val room = connected { copy(members = listOf(me), hub = hub(), race = Race(null, emptyList())) }
+        val room = connected { copy(members = listOf(me), hub = hub(), race = Race("Powder", null, emptyList())) }
         assertEquals(RunUi(racing = true, state = RunState.RUNNING), ui(room).run)
         assertEquals(RunUi(racing = false, state = RunState.RUNNING), ui(room.copy(race = null)).run)
         assertEquals(null, ui(room.copy(hub = null)).run)
@@ -232,7 +233,7 @@ class RideUiTest {
                 ),
             )
         }
-        assertEquals(listOf("Mina"), ui(room).riders.map { it.name })
+        assertEquals(listOf("me", "Mina"), ui(room).riders.map { it.name })
     }
 
     @Test

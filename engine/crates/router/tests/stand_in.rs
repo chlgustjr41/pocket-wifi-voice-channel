@@ -331,7 +331,7 @@ async fn the_join_prompt_leads_to_the_hub() {
     const OFF: &str = "<body class=\"off\">";
     const IPHONE_WINDOW: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
     let router = ready().await;
-    router.set_hub(None).await.unwrap();
+    router.set_hub(None, false).await.unwrap();
     router.set_prompt(prompt(PromptMode::Once)).await.unwrap();
     inside(ROUTER, "ifup wan");
     until("no prompt with internet", 20, async || {
@@ -374,10 +374,11 @@ async fn the_join_prompt_leads_to_the_hub() {
     assert!(get(STATE).starts_with("off"));
 
     // The host starts. The window keeps the page, a real browser gets the dashboard.
-    let hub_says = |word: &str| inside(PHONE, &format!("echo {word} >/hub/api/hub"));
-    hub_says("on");
+    let hub = || Some(format!("{HUB}/"));
+    // Whatever answers there cannot make the router show the password.
+    inside(PHONE, "echo open >/hub/api/hub");
     inside(PHONE, "busybox-extras httpd -p 8080 -h /hub");
-    router.set_hub(Some(format!("{HUB}/"))).await.unwrap();
+    router.set_hub(hub(), false).await.unwrap();
     assert_eq!(router.status().await.unwrap().hub_url.as_deref(), Some(HUB));
     let dashboard = format!("302 {HUB}/");
     let in_window = |url: &str| get(&format!("-A '{IPHONE_WINDOW}' {url}"));
@@ -397,11 +398,9 @@ async fn the_join_prompt_leads_to_the_hub() {
     // The password shows only when the host asks for no PIN.
     let password = "data-copy=\"test-voice\"";
     assert!(!page.contains("test-voice"), "{page}");
-    hub_says("open");
-    until("the password on the page", 10, async || {
-        in_window(APPLE).contains(password)
-    })
-    .await;
+    router.set_hub(hub(), true).await.unwrap();
+    let page = in_window(APPLE);
+    assert!(page.contains(password), "{page}");
 
     // The button lets this phone go, in this mode only.
     let page = in_window("http://slope.lan/release");

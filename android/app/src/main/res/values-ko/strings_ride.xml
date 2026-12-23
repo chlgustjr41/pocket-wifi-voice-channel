@@ -17,8 +17,6 @@
     <!-- Between the riders and the talk zone -->
     <string name="lock">잠금</string>
     <string name="other_app">다른 앱 소리</string>
-    <string name="music_on">음악 켜짐</string>
-    <string name="music_off">음악 꺼짐</string>
     <string name="unlock">2초 동안 눌러 잠금 해제</string>
 
     <!-- The talk zone -->
@@ -31,7 +29,7 @@
     <string name="zone_muted">마이크 꺼짐</string>
     <string name="zone_muted_hint">누르면 켜져요</string>
     <string name="zone_hold">누르고 말하기</string>
-    <string name="zone_tap">눌러서 말하기</string>
+    <string name="zone_tap">눌러서 켜고 끄기</string>
     <string name="zone_stop_tap">누르면 끝나요</string>
     <string name="zone_voice">그냥 말하세요</string>
     <string name="zone_voice_hint">누르면 마이크가 꺼져요</string>
@@ -65,8 +63,6 @@
     <string name="ride_mic_off">마이크 꺼짐</string>
     <string name="ride_sound">소리</string>
     <string name="ride_sound_off">소리 꺼짐</string>
-    <string name="ride_music_less">내 음악 작게</string>
-    <string name="ride_music_more">내 음악 크게</string>
     <string name="rider_down">도착</string>
     <string name="rider_running">내려오는 중</string>
     <string name="run_go">출발</string>
@@ -75,7 +71,6 @@
     <string name="zone_other_wifi">다른 Wi-Fi</string>
     <string name="zone_wifi_hint">그룹 Wi-Fi에 연결하세요. 누르면 Wi-Fi 목록이 열려요.</string>
     <string name="zone_retry_hint">누르면 다시 시도해요</string>
-    <string name="ride_controls">조작</string>
     <string name="ride_no_dj">아직 DJ가 없어요. 음악 열기</string>
     <string name="wifi_open">Wi-Fi</string>
     <string name="wifi_wrong_name">다른 Wi-Fi: %1$s</string>
@@ -84,4 +79,9 @@
     <string name="wifi_right_spoken">맞는 Wi-Fi: %1$s</string>
     <string name="zone_wifi_hint_name">%1$s에 연결하세요. 누르면 Wi-Fi 목록이 열려요.</string>
     <string name="ride_change_channel">채널 바꾸기</string>
+    <string name="ride_me">%1$s (나)</string>
+    <string name="ride_media">음악과 레이스</string>
+    <string name="ride_leave">나가기</string>
+    <string name="ride_leave_ask">지금 호스트예요. 나가면 모두의 음악과 채널 페이지가 멈춰요.</string>
+    <string name="ride_mic_volume">다른 사람에게 들리는 내 목소리</string>
 </resources>

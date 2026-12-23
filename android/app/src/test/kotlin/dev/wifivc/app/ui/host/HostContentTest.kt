@@ -1,6 +1,7 @@
 package dev.wifivc.app.ui.host
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import dev.wifivc.app.InBothLanguages
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
@@ -16,6 +17,7 @@ import dev.wifivc.engine.HostStatus
 import dev.wifivc.engine.ScanResult
 import dev.wifivc.engine.model.ChatKeep
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,7 +84,7 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
     @Test
     fun `a new PIN can be asked for`() {
         show(ui())
-        rule.press(text(R.string.host_change_pin))
+        rule.press(text(R.string.host_pin))
         rule.press(text(R.string.host_new_pin))
         assertEquals(listOf("newPin"), calls)
     }
@@ -194,5 +196,36 @@ internal class HostContentTest(language: Language) : InBothLanguages(language) {
         rule.waitForIdle()
         rule.assertShows(text(R.string.host_no_short))
         rule.assertShows(status.url)
+    }
+
+    @Test
+    fun `the host can switch the PIN off`() {
+        show(ui())
+        rule.press(text(R.string.host_pin))
+        rule.press(text(R.string.host_pin_ask))
+        assertEquals(false, changed.pinOn)
+    }
+
+    @Test
+    fun `without a PIN none is shown`() {
+        show(ui(status = status).copy(choice = HostChoice(pin = "1234", pinOn = false)))
+        rule.assertMissing("1234")
+        rule.assertShows(text(R.string.host_pin_off))
+    }
+
+    @Test
+    fun `the code grows and shrinks, and the PIN stays`() {
+        show(ui(status = status))
+        val code = { rule.onNodeWithContentDescription(text(R.string.host_qr)).fetchSemanticsNode().size.width }
+        val small = code()
+        rule.press(text(R.string.host_qr))
+        rule.mainClock.advanceTimeBy(100)
+        rule.waitForIdle()
+        assertTrue("${code()} is not much more than $small", code() > small * 1.8)
+        rule.assertShows("1234")
+        rule.press(text(R.string.host_qr))
+        rule.waitForIdle()
+        assertEquals(small, code())
+        rule.assertShows("1234")
     }
 }

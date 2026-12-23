@@ -94,7 +94,7 @@ internal class MusicActions(
     val allowApp: () -> Unit,
     val openApp: () -> Unit,
     val setMusicOn: (Boolean) -> Unit,
-    val setMusicLevel: (Int) -> Unit,
+    val setMusicVolume: (Int) -> Unit,
 )
 
 @Composable
@@ -120,7 +120,7 @@ fun MusicScreen(go: (Place) -> Unit, model: MusicViewModel = hiltViewModel()) {
         allowApp = context::openMusicAppAccess,
         openApp = { if (!context.openMusicApp()) model.noMusicApp() },
         setMusicOn = model::setMusicOn,
-        setMusicLevel = model::setMusicLevel,
+        setMusicVolume = model::setMusicVolume,
     )
     ui?.let { MusicContent(it, actions) { MusicSettingsGroup() } }
 }
@@ -157,7 +157,7 @@ internal fun MusicContent(ui: MusicUi, actions: MusicActions, settings: @Composa
         if (ui.isHost || !ui.available) DjButton(ui, actions)
         if (ui.available && !ui.isHost) {
             if (ui.isMember && !ui.mayControl && ui.now != null) SkipButton(ui, actions.skipVote)
-            Card { MyVolume(ui.musicOn, ui.musicLevel, actions.setMusicOn, actions.setMusicLevel) }
+            Card { MyVolume(ui.musicOn, ui.musicVolume, actions.setMusicOn, actions.setMusicVolume) }
             if (!ui.isMember && ui.role != null) {
                 Hint(stringResource(R.string.music_need_pin))
                 GloveButton(stringResource(R.string.pin_enter), R.drawable.ic_unlock, actions.askForPin, Modifier.fillMaxWidth())
@@ -330,7 +330,7 @@ private fun Queue(ui: MusicUi, actions: MusicActions) {
     if (ui.isMember) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
             GloveButton(stringResource(R.string.music_add_songs), R.drawable.ic_plus, actions.addSongs, Modifier.weight(1f).fillMaxHeight())
-            if (ui.mayControl && ui.queue.isNotEmpty()) QueueOrder(ui, actions.player)
+            if (ui.mayControl && ui.queue.isNotEmpty()) OrderButtons(ui.shuffle, ui.repeat, actions.player)
         }
     }
     if (ui.queue.isEmpty()) return
@@ -365,16 +365,17 @@ private fun Queue(ui: MusicUi, actions: MusicActions) {
     }
 }
 
+/** In which order the songs come. */
 @Composable
-private fun QueueOrder(ui: MusicUi, onAction: (PlayerAction) -> Unit) {
+internal fun OrderButtons(shuffle: Boolean, repeat: Repeat, onAction: (PlayerAction) -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    val (repeatText, next) = when (ui.repeat) {
+    val (repeatText, next) = when (repeat) {
         Repeat.OFF -> R.string.music_repeat_off to Repeat.ALL
         Repeat.ALL -> R.string.music_repeat_all to Repeat.ONE
         Repeat.ONE -> R.string.music_repeat_one to Repeat.OFF
     }
-    BareButton(stringResource(if (ui.shuffle) R.string.music_shuffle_on else R.string.music_shuffle_off), R.drawable.ic_shuffle, { onAction(PlayerAction.Shuffle(!ui.shuffle)) }, paint = if (ui.shuffle) palette.main else palette.plain)
-    BareButton(stringResource(repeatText), if (ui.repeat == Repeat.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat, { onAction(PlayerAction.Repeat(next)) }, paint = if (ui.repeat == Repeat.OFF) palette.plain else palette.main)
+    BareButton(stringResource(if (shuffle) R.string.music_shuffle_on else R.string.music_shuffle_off), R.drawable.ic_shuffle, { onAction(PlayerAction.Shuffle(!shuffle)) }, modifier, if (shuffle) palette.main else palette.plain)
+    BareButton(stringResource(repeatText), if (repeat == Repeat.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat, { onAction(PlayerAction.Repeat(next)) }, modifier, if (repeat == Repeat.OFF) palette.plain else palette.main)
 }
 
 @Composable

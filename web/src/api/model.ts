@@ -23,6 +23,7 @@ export interface Member {
 export type RunState = 'none' | 'running' | 'down';
 
 export interface Race {
+  slope: string | null;
   courseM: number | null;
   /** The best run of each rider, the fastest first. */
   ranking: { name: string; bestMs: number; runs: number; kmh: number | null }[];

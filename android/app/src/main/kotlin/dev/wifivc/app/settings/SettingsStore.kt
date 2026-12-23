@@ -16,6 +16,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -48,11 +49,11 @@ internal fun <T> jsonStore(context: Context, scope: CoroutineScope, file: String
 class SettingsStore @Inject constructor(@ApplicationContext context: Context, @AppScope scope: CoroutineScope) {
     private val store = jsonStore(context, scope, "settings.json", AppSettings.serializer(), AppSettings())
 
-    val settings: Flow<AppSettings> = store.data
+    val settings: Flow<AppSettings> = store.data.map { it.upgraded() }
 
     suspend fun now(): AppSettings = settings.first()
 
-    suspend fun change(update: (AppSettings) -> AppSettings): AppSettings = store.updateData { update(it) }
+    suspend fun change(update: (AppSettings) -> AppSettings): AppSettings = store.updateData { update(it.upgraded()) }
 
     suspend fun changeServer(id: String, update: (Server) -> Server) {
         change { all -> all.copy(servers = all.servers.map { if (it.id == id) update(it) else it }) }

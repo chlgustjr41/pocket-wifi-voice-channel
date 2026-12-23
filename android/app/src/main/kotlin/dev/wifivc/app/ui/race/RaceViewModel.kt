@@ -8,6 +8,7 @@ import dev.wifivc.app.core.orTell
 import dev.wifivc.app.host.HostControl
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.slope.SlopeEnd
 import dev.wifivc.app.slope.SlopeMeter
 import dev.wifivc.app.slope.SlopeState
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class RaceUi(
-    val courseM: Int,
+    val slopes: List<Slope>,
     val slope: SlopeState = SlopeState(),
     /** The race that is on now. */
     val race: Race? = null,
@@ -41,7 +42,7 @@ class RaceViewModel @Inject constructor(
     private var measuring: Job? = null
 
     val ui: StateFlow<RaceUi?> = combine(settings.settings, meter.state, room.state) { all, slope, state ->
-        RaceUi(all.host.courseM, slope, state.race, mayStart = state.hub?.isMine == true)
+        RaceUi(all.host.slopes, slope, state.race, mayStart = state.hub?.isMine == true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 
     /** Goes on while the host looks at another page. */
@@ -57,12 +58,18 @@ class RaceViewModel @Inject constructor(
         measuring?.cancel()
     }
 
-    fun setLength(metres: Int) {
-        viewModelScope.launch { settings.change { it.copy(host = it.host.copy(courseM = metres)) } }
+    /** A slope with the same name gets the new length. */
+    fun save(slope: Slope) {
+        meter.clear()
+        viewModelScope.launch { settings.change { it.copy(host = it.host.copy(slopes = it.host.slopes.with(slope))) } }
     }
 
-    fun start(korean: Boolean) {
-        viewModelScope.launch { host.startRace(korean).orTell(messages) }
+    fun remove(slope: Slope) {
+        viewModelScope.launch { settings.change { it.copy(host = it.host.copy(slopes = it.host.slopes - slope)) } }
+    }
+
+    fun start(slope: Slope?, korean: Boolean) {
+        host.startRace(slope, korean).orTell(messages)
     }
 
     fun stop() {
@@ -73,3 +80,6 @@ class RaceViewModel @Inject constructor(
         const val KEEP_MS = 5_000L
     }
 }
+
+internal fun List<Slope>.with(slope: Slope): List<Slope> =
+    if (any { it.name == slope.name }) map { if (it.name == slope.name) slope else it } else this + slope

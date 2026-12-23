@@ -29,16 +29,16 @@ import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.Hint
 import dev.wifivc.app.ui.components.LinkRow
-import dev.wifivc.app.ui.components.ListStepper
 import dev.wifivc.app.ui.components.Notice
+import dev.wifivc.app.ui.components.NumberInput
 import dev.wifivc.app.ui.components.PlainRow
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.Segments
-import dev.wifivc.app.ui.components.Stepper
 import dev.wifivc.app.ui.components.SwitchRow
 import dev.wifivc.app.ui.components.title
 import dev.wifivc.app.ui.hasHostTab
 import dev.wifivc.app.ui.theme.LocalPalette
+import dev.wifivc.app.ui.theme.SIZE_CHOICES
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
 import kotlinx.coroutines.flow.map
@@ -87,6 +87,11 @@ internal fun MeContent(ui: SettingsUi, version: String, onChange: Change, go: (P
             PlainRow {
                 Text(stringResource(R.string.settings_theme), style = Type.strong)
                 Segments(ThemeChoice.entries.map { it to it.title() }, settings.theme, { theme -> onChange { it.copy(theme = theme) } })
+            }
+            PlainRow {
+                Text(stringResource(R.string.settings_size), style = Type.strong)
+                Segments(SIZE_CHOICES.map { it to stringResource(R.string.percent, it) }, settings.sizePercent, { size -> onChange { it.copy(sizePercent = size) } })
+                Hint(stringResource(R.string.settings_size_hint))
             }
         }
         Group(title = stringResource(R.string.me_app)) {
@@ -156,53 +161,36 @@ private fun ScreenSwitches(settings: AppSettings, onChange: Change) {
     SwitchRow(stringResource(R.string.settings_keep_on), settings.keepScreenOn, { on -> onChange { it.copy(keepScreenOn = on) } })
     SwitchRow(stringResource(R.string.settings_over_lock), settings.overLockScreen, { on -> onChange { it.copy(overLockScreen = on) } })
     SwitchRow(stringResource(R.string.settings_bright), settings.brightSnow, { on -> onChange { it.copy(brightSnow = on) } })
-    ListStepper(
+    val never = stringResource(R.string.settings_never)
+    NumberInput(
         stringResource(R.string.settings_auto_lock),
-        if (settings.touch.autoLockS == 0) stringResource(R.string.settings_never) else stringResource(R.string.settings_seconds, settings.touch.autoLockS),
-        AUTO_LOCKS,
         settings.touch.autoLockS,
+        AUTO_LOCK_S,
         { value -> onChange { it.copy(touch = it.touch.copy(autoLockS = value)) } },
-    )
+        step = 5,
+    ) { if (it == 0) never else stringResource(R.string.settings_seconds, it) }
 }
 
 /** Numbers that are right for almost everybody, and tools for when something does not work. */
 @Composable
 private fun Advanced(settings: AppSettings, onChange: Change, go: (Place) -> Unit) {
     val (touch, alerts) = settings.touch to settings.alerts
-    Stepper(
-        stringResource(R.string.settings_weak),
-        stringResource(R.string.riders_dbm, alerts.weakDbm),
-        onLess = { onChange { it.copy(alerts = it.alerts.withWeak(it.alerts.weakDbm - 1)) } },
-        onMore = { onChange { it.copy(alerts = it.alerts.withWeak(it.alerts.weakDbm + 1)) } },
-        canLess = alerts.weakDbm > WEAK_MIN_DBM,
-        canMore = alerts.weakDbm < WEAK_MAX_DBM,
-    )
-    Stepper(
-        stringResource(R.string.settings_edge),
-        stringResource(R.string.riders_dbm, alerts.edgeDbm),
-        onLess = { onChange { it.copy(alerts = it.alerts.withEdge(it.alerts.edgeDbm - 1)) } },
-        onMore = { onChange { it.copy(alerts = it.alerts.withEdge(it.alerts.edgeDbm + 1)) } },
-        canLess = alerts.edgeDbm > EDGE_MIN_DBM,
-        canMore = alerts.edgeDbm < alerts.weakDbm - 1,
-    )
-    ListStepper(
-        stringResource(R.string.settings_shortest),
-        stringResource(R.string.settings_ms, touch.shortestTouchMs),
-        SHORTEST_TOUCHES,
-        touch.shortestTouchMs,
-        { value -> onChange { it.copy(touch = it.touch.copy(shortestTouchMs = value)) } },
-    )
-    ListStepper(
-        stringResource(R.string.settings_edge_ignored),
-        stringResource(R.string.settings_dp, touch.edgeDp),
-        EDGES,
-        touch.edgeDp,
-        { value -> onChange { it.copy(touch = it.touch.copy(edgeDp = value)) } },
-    )
+    NumberInput(stringResource(R.string.settings_weak), alerts.weakDbm, WEAK_MIN_DBM..WEAK_MAX_DBM, { value -> onChange { it.copy(alerts = it.alerts.withWeak(value)) } }) {
+        stringResource(R.string.riders_dbm, it)
+    }
+    NumberInput(stringResource(R.string.settings_edge), alerts.edgeDbm, EDGE_MIN_DBM..alerts.weakDbm - 1, { value -> onChange { it.copy(alerts = it.alerts.withEdge(value)) } }) {
+        stringResource(R.string.riders_dbm, it)
+    }
+    NumberInput(stringResource(R.string.settings_shortest), touch.shortestTouchMs, SHORTEST_TOUCH_MS, { value -> onChange { it.copy(touch = it.touch.copy(shortestTouchMs = value)) } }, step = 10) {
+        stringResource(R.string.settings_ms, it)
+    }
+    NumberInput(stringResource(R.string.settings_edge_ignored), touch.edgeDp, EDGE_DP, { value -> onChange { it.copy(touch = it.touch.copy(edgeDp = value)) } }) {
+        stringResource(R.string.settings_dp, it)
+    }
     GloveButton(stringResource(R.string.settings_diagnostics), R.drawable.ic_info, { go(Place.Diagnostics) }, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
     GloveButton(stringResource(R.string.settings_setup), R.drawable.ic_reload, { go(Place.Setup) }, Modifier.fillMaxWidth(), height = Sizes.indoorTouch)
 }
 
-private val AUTO_LOCKS = listOf(0, 10, 20, 30, 60, 120)
-private val SHORTEST_TOUCHES = listOf(0, 20, 40, 60, 80, 100)
-private val EDGES = listOf(0, 8, 12, 16, 24, 32)
+private val AUTO_LOCK_S = 0..300
+private val SHORTEST_TOUCH_MS = 0..100
+private val EDGE_DP = 0..32

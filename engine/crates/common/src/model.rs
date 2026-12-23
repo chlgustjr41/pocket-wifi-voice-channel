@@ -89,6 +89,9 @@ pub enum RunState {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct Race {
+    /// The name of the slope.
+    #[serde(default)]
+    pub slope: Option<String>,
     pub course_m: Option<u32>,
     /// The best run of each rider, the fastest first.
     pub ranking: Vec<RaceResult>,

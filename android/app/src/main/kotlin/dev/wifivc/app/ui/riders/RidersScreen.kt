@@ -31,11 +31,12 @@ import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.ui.components.AppIcon
 import dev.wifivc.app.ui.components.Card
 import dev.wifivc.app.ui.components.ConfirmCard
-import dev.wifivc.app.ui.components.Fact
 import dev.wifivc.app.ui.components.GloveButton
+import dev.wifivc.app.ui.components.Hint
+import dev.wifivc.app.ui.components.IconButton
 import dev.wifivc.app.ui.components.MyVolume
 import dev.wifivc.app.ui.components.Screen
-import dev.wifivc.app.ui.components.Stepper
+import dev.wifivc.app.ui.components.VolumeInput
 import dev.wifivc.app.ui.components.gloveClick
 import dev.wifivc.app.ui.components.painted
 import dev.wifivc.app.ui.components.title
@@ -46,29 +47,27 @@ import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.MemberKind
 import kotlin.math.min
-import kotlinx.coroutines.flow.first
 
 internal class RidersActions(
     val join: (UInt) -> Unit,
-    val setLevel: (name: String, level: Int) -> Unit,
+    val setVolume: (name: String, volume: Int) -> Unit,
     val setMusicOn: (Boolean) -> Unit,
-    val setMusicLevel: (Int) -> Unit,
+    val setMusicVolume: (Int) -> Unit,
     val remove: (memberId: String) -> Unit,
 )
 
 @Composable
-fun RidersScreen(onBack: () -> Unit, first: String? = null, model: RidersViewModel = hiltViewModel()) {
+fun RidersScreen(onBack: () -> Unit, model: RidersViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
-    val actions = RidersActions(model::join, model::setLevel, model::setMusicOn, model::setMusicLevel, model::remove)
-    ui?.let { RidersContent(it, actions, onBack, first) }
+    val actions = RidersActions(model::join, model::setVolume, model::setMusicOn, model::setMusicVolume, model::remove)
+    ui?.let { RidersContent(it, actions, onBack) }
 }
 
-/** [first] is the rider to begin with. The way back from there skips the list. */
 @Composable
-internal fun RidersContent(ui: RidersUi, actions: RidersActions, onBack: () -> Unit, first: String? = null) {
-    var selected by rememberSaveable { mutableStateOf(first) }
+internal fun RidersContent(ui: RidersUi, actions: RidersActions, onBack: () -> Unit) {
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val person = selected?.let(ui::find)
-    val close = { if (selected == first) onBack() else selected = null }
+    val close = { selected = null }
     BackHandler(enabled = person != null, onBack = close)
     if (person == null) {
         RiderList(ui, actions, onSelect = { selected = it }, onBack)
@@ -115,7 +114,7 @@ internal fun ChannelTile(tile: ChannelTile, onJoin: () -> Unit) {
             Arrangement.spacedBy(12.dp),
             Alignment.CenterVertically,
         ) {
-            AppIcon(if (tile.mine) R.drawable.ic_check else R.drawable.ic_hash)
+            AppIcon(R.drawable.ic_hash)
             Column(Modifier.weight(1f)) {
                 Text(tile.name, style = Type.name)
                 Text(stringResource(R.string.riders_people, tile.people), style = Type.strong)
@@ -127,56 +126,56 @@ internal fun ChannelTile(tile: ChannelTile, onJoin: () -> Unit) {
 
 @Composable
 private fun RiderDetail(person: Member, ui: RidersUi, actions: RidersActions, onBack: () -> Unit) {
-    var asking by rememberSaveable { mutableStateOf(false) }
     Screen(person.name, onBack) {
         RiderTile(person, null, Modifier.fillMaxWidth())
-        Card {
-            Fact(stringResource(R.string.riders_uses), stringResource(person.kind.word()))
-            person.battery?.let { Fact(stringResource(R.string.riders_battery), stringResource(R.string.percent, it.toInt())) }
-            person.signalDbm?.let { Fact(stringResource(R.string.riders_signal), stringResource(R.string.riders_dbm, it)) }
-        }
         if (person.kind == MemberKind.DJ) {
             // The host has the volume in the music app.
-            if (!ui.iAmHost) Card { MyVolume(ui.musicOn, ui.musicLevel, actions.setMusicOn, actions.setMusicLevel) }
-        } else if (person.kind != MemberKind.WEB) {
-            Hearing(person, ui.levels[person.name] ?: AppSettings.NORMAL_LEVEL, actions.setLevel)
-        }
-        if (ui.iAmHost && person.kind != MemberKind.DJ) {
-            if (asking) {
-                ConfirmCard(
-                    stringResource(R.string.riders_remove_ask, person.name),
-                    stringResource(R.string.riders_remove),
-                    onYes = {
-                        asking = false
-                        actions.remove(person.id)
-                    },
-                    onNo = { asking = false },
-                )
-            } else {
-                GloveButton(stringResource(R.string.riders_remove), R.drawable.ic_leave, { asking = true }, Modifier.fillMaxWidth(), LocalPalette.current.danger)
-            }
+            if (!ui.iAmHost) Card { MyVolume(ui.musicOn, ui.musicVolume, actions.setMusicOn, actions.setMusicVolume) }
+        } else {
+            RiderSettings(person, ui.volumes[person.name] ?: AppSettings.NORMAL_VOLUME, ui.iAmHost, actions.setVolume, actions.remove)
         }
     }
 }
 
-/** Mute and volume for these ears only. */
+/** What I can do about one rider. Mute and volume are for these ears only. */
 @Composable
-private fun Hearing(person: Member, level: Int, onLevel: (name: String, level: Int) -> Unit) {
+internal fun RiderSettings(person: Member, volume: Int, iAmHost: Boolean, setVolume: (name: String, volume: Int) -> Unit, remove: (id: String) -> Unit) {
     val palette = LocalPalette.current
-    Card(title = stringResource(R.string.riders_for_you)) {
-        if (level == 0) {
-            GloveButton(stringResource(R.string.riders_unmute), R.drawable.ic_volume, { onLevel(person.name, AppSettings.NORMAL_LEVEL) }, Modifier.fillMaxWidth(), palette.warn)
-        } else {
-            GloveButton(stringResource(R.string.riders_mute), R.drawable.ic_deafened, { onLevel(person.name, 0) }, Modifier.fillMaxWidth())
-        }
-        Stepper(
-            stringResource(R.string.riders_volume),
-            stringResource(R.string.level_value, level, AppSettings.MAX_LEVEL),
-            onLess = { onLevel(person.name, level - 1) },
-            onMore = { onLevel(person.name, level + 1) },
-            canLess = level > 0,
-            canMore = level < AppSettings.MAX_LEVEL,
+    var asking by rememberSaveable(person.id) { mutableStateOf(false) }
+    Hint(
+        listOfNotNull(
+            stringResource(person.kind.word()),
+            person.battery?.let { stringResource(R.string.riders_battery) + " " + stringResource(R.string.percent, it.toInt()) },
+            person.signalDbm?.let { stringResource(R.string.riders_signal) + " " + stringResource(R.string.riders_dbm, it) },
+        ).joinToString(" · "),
+    )
+    val isHeard = person.kind != MemberKind.WEB
+    if (isHeard) VolumeInput(stringResource(R.string.riders_volume), volume, { setVolume(person.name, it) }, hint = stringResource(R.string.volume_hint))
+    if (asking) {
+        ConfirmCard(
+            stringResource(R.string.riders_remove_ask, person.name),
+            stringResource(R.string.riders_remove),
+            onYes = {
+                asking = false
+                remove(person.id)
+            },
+            onNo = { asking = false },
         )
+        return
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        val one = Modifier.weight(1f).fillMaxHeight()
+        if (isHeard) {
+            val muted = volume == 0
+            IconButton(
+                stringResource(if (muted) R.string.riders_unmute else R.string.riders_mute),
+                if (muted) R.drawable.ic_volume else R.drawable.ic_deafened,
+                { setVolume(person.name, if (muted) AppSettings.NORMAL_VOLUME else 0) },
+                one,
+                if (muted) palette.warn else palette.plain,
+            )
+        }
+        if (iAmHost) IconButton(stringResource(R.string.riders_remove), R.drawable.ic_leave, { asking = true }, one, palette.danger)
     }
 }
 

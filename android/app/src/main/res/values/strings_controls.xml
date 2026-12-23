@@ -2,7 +2,6 @@
 <resources>
     <!-- Shared by several screens -->
     <string name="cancel">Cancel</string>
-    <string name="level_value">%1$d / %2$d</string>
     <string name="fold_open">Open</string>
     <string name="fold_closed">Closed</string>
 </resources>

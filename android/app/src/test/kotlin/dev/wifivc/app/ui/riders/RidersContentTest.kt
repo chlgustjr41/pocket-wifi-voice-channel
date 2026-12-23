@@ -29,9 +29,9 @@ internal class RidersContentTest(language: Language) : InBothLanguages(language)
 
     private val actions = RidersActions(
         join = { calls += "join:$it" },
-        setLevel = { name, level -> calls += "level:$name:$level" },
+        setVolume = { name, volume -> calls += "volume:$name:$volume" },
         setMusicOn = { calls += "on:$it" },
-        setMusicLevel = { calls += "music:$it" },
+        setMusicVolume = { calls += "music:$it" },
         remove = { calls += "remove:$it" },
     )
 
@@ -42,15 +42,15 @@ internal class RidersContentTest(language: Language) : InBothLanguages(language)
         member("Visitor", id = "w:9", kind = MemberKind.WEB, channelId = null),
     )
 
-    private fun ui(iAmHost: Boolean = false, levels: Map<String, Int> = emptyMap()) = RidersUi(
+    private fun ui(iAmHost: Boolean = false, volumes: Map<String, Int> = emptyMap()) = RidersUi(
         tiles = listOf(ChannelTile(1u, "Slope", 2, mine = true), ChannelTile(2u, "Lift", 0, mine = false)),
         groups = listOf(RiderGroup("Slope", members.take(3))),
         web = members.drop(3),
         myId = "m:me",
         iAmHost = iAmHost,
-        levels = levels,
+        volumes = volumes,
         musicOn = true,
-        musicLevel = 5,
+        musicVolume = 25,
     )
 
     private fun show(ui: RidersUi) = rule.showApp(language = language) { RidersContent(ui, actions, {}) }
@@ -76,18 +76,18 @@ internal class RidersContentTest(language: Language) : InBothLanguages(language)
     fun `a rider opens to show facts and mute`() {
         show(ui())
         rule.press("Mina")
-        rule.assertShows(text(R.string.riders_uses))
+        rule.assertShows(text(R.string.riders_kind_app))
         rule.assertShows(text(R.string.riders_dbm, -60))
         rule.press(text(R.string.riders_mute))
-        assertEquals(listOf("level:Mina:0"), calls)
+        assertEquals(listOf("volume:Mina:0"), calls)
     }
 
     @Test
     fun `a muted rider can be heard again`() {
-        show(ui(levels = mapOf("Mina" to 0)))
+        show(ui(volumes = mapOf("Mina" to 0)))
         rule.press("Mina")
         rule.press(text(R.string.riders_unmute))
-        assertEquals(listOf("level:Mina:5"), calls)
+        assertEquals(listOf("volume:Mina:25"), calls)
     }
 
     @Test
@@ -96,7 +96,7 @@ internal class RidersContentTest(language: Language) : InBothLanguages(language)
         rule.press("Mina")
         rule.press(text(R.string.more))
         rule.press(text(R.string.less))
-        assertEquals(listOf("level:Mina:6", "level:Mina:4"), calls)
+        assertEquals(listOf("volume:Mina:26", "volume:Mina:24"), calls)
     }
 
     @Test
@@ -122,7 +122,7 @@ internal class RidersContentTest(language: Language) : InBothLanguages(language)
         show(ui(iAmHost = false))
         rule.press("DJ_Host")
         rule.assertMissing(text(R.string.riders_remove))
-        rule.press(text(R.string.music_on))
+        rule.press(text(R.string.music_for_me))
         assertEquals(listOf("on:false"), calls)
     }
 

@@ -2,6 +2,7 @@ package dev.wifivc.app.settings
 
 import dev.wifivc.engine.TalkMode
 import dev.wifivc.engine.model.ChatKeep
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 enum class Language(val tag: String?) { System(null), English("en"), Korean("ko") }
@@ -69,6 +70,10 @@ data class Alerts(
     val mySignal: Boolean = true,
     val connection: Boolean = true,
     val riders: Boolean = true,
+    /** The short sound of every button. */
+    val touchSound: Boolean = true,
+    /** The sound when the voice itself opens or closes the microphone. */
+    val voiceSound: Boolean = true,
     val weakDbm: Int = -75,
     val edgeDbm: Int = -82,
 )
@@ -82,9 +87,15 @@ data class TouchGuard(
     val autoLockS: Int = 20,
 )
 
+/** A way down for the race. */
+@Serializable
+data class Slope(val name: String, val metres: Int)
+
 @Serializable
 data class HostChoice(
     val pin: String = "",
+    /** Off: everybody on the Wi-Fi of the group belongs to it. */
+    val pinOn: Boolean = true,
     val folders: List<String> = emptyList(),
     val musicBitrate: Int = 96_000,
     val duck: Boolean = true,
@@ -96,8 +107,10 @@ data class HostChoice(
     val ridersControl: Boolean = true,
     val offerApp: Boolean = true,
     val chatKeep: ChatKeep = ChatKeep.ALWAYS,
-    /** The length of the race course in metres. 0 when it is not known. */
-    val courseM: Int = 0,
+    val slopes: List<Slope> = emptyList(),
+    /** What older versions have saved: one length without a name. */
+    @SerialName("courseM")
+    val oldCourseM: Int = 0,
     /** The router sends everybody who opens slope.lan to this phone. */
     val shortAddress: Boolean = false,
 )
@@ -129,20 +142,45 @@ data class AppSettings(
     val alerts: Alerts = Alerts(),
     val touch: TouchGuard = TouchGuard(),
     val musicOn: Boolean = true,
-    /** 0 to 10, where 5 is the normal level. */
-    val musicLevel: Int = NORMAL_LEVEL,
+    /** 0 to 100, where 100 is the loudest that is possible. */
+    val musicVolume: Int = NORMAL_VOLUME,
     /** The same for riders, by name. Only those who differ from normal. */
-    val riderLevels: Map<String, Int> = emptyMap(),
+    val riderVolumes: Map<String, Int> = emptyMap(),
+    /** The same for my own voice, as everybody else hears it. */
+    val micVolume: Int = NORMAL_VOLUME,
+    /** How big everything in the app is. */
+    val sizePercent: Int = 100,
+    /** What older versions have saved: 0 to 10, where 5 was normal. */
+    @SerialName("musicLevel")
+    val oldMusicLevel: Int = OLD_NORMAL,
+    @SerialName("riderLevels")
+    val oldRiderLevels: Map<String, Int> = emptyMap(),
     val host: HostChoice = HostChoice(),
     val router: RouterChoice = RouterChoice(),
 ) {
     val server: Server get() = servers.first { it.id == serverId }
 
+    /** Takes over what an older version has saved. The sound stays as loud as it was. */
+    fun upgraded(): AppSettings {
+        val isNew = oldMusicLevel == OLD_NORMAL && oldRiderLevels.isEmpty() && host.oldCourseM == 0
+        if (isNew) return this
+        val slope = host.oldCourseM.takeIf { it > 0 }?.let { Slope("$it m", it) }
+        return copy(
+            musicVolume = if (oldMusicLevel == OLD_NORMAL) musicVolume else oldMusicLevel * OLD_STEP,
+            riderVolumes = oldRiderLevels.mapValues { it.value * OLD_STEP } + riderVolumes,
+            oldMusicLevel = OLD_NORMAL,
+            oldRiderLevels = emptyMap(),
+            host = host.copy(slopes = host.slopes + listOfNotNull(slope), oldCourseM = 0),
+        )
+    }
+
     companion object {
-        const val NORMAL_LEVEL = 5
-        const val MAX_LEVEL = 10
+        const val NORMAL_VOLUME = 25
+        const val MAX_VOLUME = 100
+        private const val OLD_NORMAL = 5
+        private const val OLD_STEP = 5
     }
 }
 
-/** From silent over normal to twice as loud. */
-fun levelToGain(level: Int): Float = level.toFloat() / AppSettings.NORMAL_LEVEL
+/** From silent over normal to four times as loud. */
+fun volumeToGain(volume: Int): Float = volume.toFloat() / AppSettings.NORMAL_VOLUME

@@ -7,15 +7,13 @@
     <string name="riders_web">웹 페이지만 연 사람</string>
     <string name="riders_people">지금 %1$d명</string>
     <string name="riders_here">여기에 있어요</string>
-    <string name="riders_uses">사용 중</string>
     <string name="riders_kind_app">WiFiVC 앱</string>
     <string name="riders_battery">배터리</string>
     <string name="riders_signal">신호</string>
     <string name="riders_dbm">%1$d dBm</string>
-    <string name="riders_for_you">나에게만</string>
-    <string name="riders_mute">나에게만 끄기</string>
+    <string name="riders_mute">끄기</string>
     <string name="riders_unmute">다시 듣기</string>
     <string name="riders_volume">이 사람의 볼륨</string>
-    <string name="riders_remove">채널에서 내보내기</string>
+    <string name="riders_remove">내보내기</string>
     <string name="riders_remove_ask">%1$s님을 채널에서 내보낼까요?</string>
 </resources>

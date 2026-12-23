@@ -423,6 +423,38 @@ async fn speech_opens_the_microphone_and_a_quiet_room_does_not() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the test servers"]
+async fn everybody_sees_who_speaks_and_how_loud() {
+    let mina = Phone::join(UMURMUR, "Mina").await;
+    let joon = Phone::join(UMURMUR, "Joon").await;
+    let mina_id = mina.state().my_id.unwrap();
+    assert!(joon.engine.voice_levels().is_empty());
+
+    // Speaks for a second. The levels are from the middle of it.
+    let speak = async |gain: f32| {
+        mina.engine.set_mic_volume(gain);
+        mina.engine.talk_key(true);
+        let look = async {
+            tokio::time::sleep(SECOND * 7 / 10).await;
+            (mina.engine.voice_levels(), joon.engine.voice_levels())
+        };
+        let sound = mina.sound_at_mic(500.0, 0.05, SECOND);
+        let (_, _, (own, other)) = tokio::join!(sound, joon.listen(SECOND), look);
+        mina.engine.talk_key(false);
+        tokio::time::sleep(SECOND).await;
+        println!("gain {gain}: own {own:?}, other {other:?}");
+        assert_eq!(own.len(), 1);
+        assert_eq!(other.len(), 1);
+        (own[&mina_id], other[&mina_id])
+    };
+    let (own, other) = speak(1.0).await;
+    assert!(own > 0.2 && (own - other).abs() < 0.1);
+    let (own_loud, other_loud) = speak(4.0).await;
+    assert!(own_loud > own + 0.2 && other_loud > other + 0.2);
+    assert!(mina.engine.voice_levels().is_empty() && joon.engine.voice_levels().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the test servers"]
 async fn chat_reaches_everybody_once() {
     let host = Phone::host(UMURMUR, "Jacob", &[]).await;
     // A-8: the address comes on connect and when somebody asks.

@@ -5,6 +5,7 @@ import dev.wifivc.app.core.AppResult
 import dev.wifivc.app.core.AppScope
 import dev.wifivc.app.core.Problem
 import dev.wifivc.app.host.HostControl
+import dev.wifivc.app.host.HubPage
 import dev.wifivc.app.network.WifiLink
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.settings.SecretStore
@@ -231,27 +232,27 @@ class RouterControl @Inject constructor(
         scope.launch {
             host.page.filterNotNull().collectLatest { page ->
                 if (page.url == null) {
-                    tellPage(null)
+                    tellPage(page)
                 } else {
                     // A router that was off has forgotten it. And the host may sign in to it after the start.
                     combine(wifi.state.map { it?.router }.distinctUntilChanged(), news) { router, _ -> router }
-                        .collectLatest { if (it != null) tellPage(page.url) }
+                        .collectLatest { if (it != null) tellPage(page) }
                 }
             }
         }
     }
 
-    private suspend fun tellPage(url: String?) {
-        val isTold = secrets.get(SecretStore.ROUTER).isNotEmpty() && sendPage(url)
+    private suspend fun tellPage(page: HubPage) {
+        val isTold = secrets.get(SecretStore.ROUTER).isNotEmpty() && sendPage(page)
         // Never show riders a short address that leads nowhere.
-        if (url != null) host.useShortAddress(isTold)
+        if (page.url != null) host.useShortAddress(isTold)
     }
 
-    /** True when the router now sends everybody to [url]. */
-    private suspend fun sendPage(url: String?): Boolean {
+    /** True when the router now sends everybody to [page]. */
+    private suspend fun sendPage(page: HubPage): Boolean {
         repeat(TRIES) {
             val told = wifi.use {
-                ask { status().hasPrompt.also { if (it) setHub(url) } }
+                ask { status().hasPrompt.also { if (it) setHub(page.url, page.open) } }
             }
             closeWhenUnused()
             if (told is AppResult.Done) return told.value

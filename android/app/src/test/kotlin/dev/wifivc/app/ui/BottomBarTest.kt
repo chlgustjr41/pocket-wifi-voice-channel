@@ -12,7 +12,6 @@ import dev.wifivc.app.settings.Language
 import dev.wifivc.app.showApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,14 +53,5 @@ internal class BottomBarTest(language: Language) : InBothLanguages(language) {
         navigator.back()
         assertEquals(Place.Ride, navigator.place)
         assertFalse(navigator.canGoBack)
-    }
-
-    @Test
-    fun `a rider from the home screen opens first, the list does not remember them`() {
-        navigator.openRider("m:7")
-        assertEquals("m:7", navigator.rider)
-        navigator.back()
-        navigator.go(Place.Riders)
-        assertNull(navigator.rider)
     }
 }

@@ -124,7 +124,7 @@ fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit, modif
     }
 }
 
-/** One of several, as a list of big lines. The chosen one has a check mark and a color. */
+/** One of several, as a list of big lines. The chosen one has its own color. */
 @Composable
 fun <T> Choices(options: List<Triple<T, String, String?>>, chosen: T, onChoose: (T) -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
@@ -148,7 +148,6 @@ fun <T> Choices(options: List<Triple<T, String, String?>>, chosen: T, onChoose: 
                         Text(text, style = Type.strong)
                         if (hint != null) Text(hint, style = Type.hint)
                     }
-                    if (isChosen) AppIcon(R.drawable.ic_check)
                 }
             }
         }
@@ -165,6 +164,7 @@ fun Field(
     hint: String? = null,
     error: String? = null,
     secret: Boolean = false,
+    placeholder: String? = null,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     actions: KeyboardActions = KeyboardActions.Default,
 ) {
@@ -175,6 +175,7 @@ fun Field(
             modifier = Modifier.fillMaxWidth(),
             textStyle = Type.body,
             label = { Text(label, style = Type.hint) },
+            placeholder = placeholder?.let { { Text(it, color = LocalPalette.current.quiet) } },
             isError = error != null,
             singleLine = true,
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,

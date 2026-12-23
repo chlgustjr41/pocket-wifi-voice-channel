@@ -81,4 +81,7 @@
     <string name="other_host_keep">Stay the host</string>
     <string name="link_no_answer">No answer</string>
     <string name="trouble_no_answer">The voice server did not answer for 5 minutes. Check that the router is on. The phone tries again by itself when the Wi-Fi comes back.</string>
+    <string name="number_type">Type the number</string>
+    <string name="number_use">Use this number</string>
+    <string name="volume_hint">25 is normal, 100 is the loudest.</string>
 </resources>

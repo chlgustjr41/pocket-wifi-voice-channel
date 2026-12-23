@@ -30,6 +30,7 @@ const EVENT_BUFFER: usize = 256;
 pub const DJ_PREFIX: &str = "DJ_";
 /// Who speaks when the hub itself writes into the chat.
 const HUB_NAME: &str = "WiFiVC";
+const MAX_SLOPE_CHARS: usize = 40;
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 /// One second of both sound streams.
 const SOUND_BUFFER: usize = 100;
@@ -300,10 +301,6 @@ impl Shared {
         self.chat_removed(removed);
     }
 
-    pub(crate) fn needs_pin(&self) -> bool {
-        !self.inner.lock().settings.pin.is_empty()
-    }
-
     fn chat_removed(&self, until: Option<u64>) {
         if let Some(until) = until {
             self.send(&ServerEvent::ChatRemoved { until });
@@ -481,11 +478,19 @@ impl Shared {
     }
 
     /// Starts the race again from zero. Everybody gets the rules in the chat.
-    pub fn start_race(&self, course_m: Option<u32>, korean: bool) -> Result<(), Failure> {
+    pub fn start_race(
+        &self,
+        slope: Option<String>,
+        course_m: Option<u32>,
+        korean: bool,
+    ) -> Result<(), Failure> {
         if course_m.is_some_and(|m| !COURSE_M.contains(&m)) {
             return Err(Failure(ErrorCode::BadRequest));
         }
-        let rules = self.inner.lock().runs.start(course_m, korean);
+        let slope = slope
+            .map(|name| clean(&name, MAX_SLOPE_CHARS))
+            .filter(|name| !name.is_empty());
+        let rules = self.inner.lock().runs.start(slope, course_m, korean);
         self.race_changed();
         self.tell_all(ChatSource::Race, &rules);
         Ok(())

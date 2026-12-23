@@ -11,6 +11,9 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -37,9 +40,12 @@ import dev.wifivc.app.press
 import dev.wifivc.app.queueItem
 import dev.wifivc.app.room.EMPTY_ROOM
 import dev.wifivc.app.settings.AppSettings
+import dev.wifivc.app.settings.HostChoice
 import dev.wifivc.app.settings.Language
+import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.settings.TalkChoice
 import dev.wifivc.app.showApp
+import dev.wifivc.app.tap
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.theme.Night
 import dev.wifivc.app.ui.theme.Palette
@@ -75,13 +81,16 @@ class RideScreenTest {
         silence = { did += "silence:$it" },
         player = { did += it.javaClass.simpleName },
         setMusicOn = { did += "on:$it" },
-        setMusicLevel = { did += "level:$it" },
+        setMusicVolume = { did += "music:$it" },
+        setMicVolume = { did += "mic:$it" },
+        setVolume = { name, volume -> did += "volume:$name:$volume" },
+        remove = { did += "remove:$it" },
         say = { did += "say:$it" },
-        openRider = { did += "rider:$it" },
         openWifi = { did += "wifi" },
-        startRace = { did += "race" },
+        startRace = { did += "race:${it?.name}" },
         stopRace = { did += "endRace" },
         changeChannel = { did += "channel:$it" },
+        leave = { did += "leave" },
     )
 
     private fun ui(room: RoomState = connected(), chosen: AppSettings = settings, mayRecord: Boolean = true) =
@@ -106,10 +115,12 @@ class RideScreenTest {
         go: (Place) -> Unit = {},
     ) = rule.showApp(palette, language, fontScale = fontScale) { RideContent(ui, locked, onLock, go, fake.actions, actions) }
 
-    private fun openControls() {
-        rule.press(english(R.string.ride_controls))
+    private fun open(name: String) {
+        rule.press(name)
         rule.waitForIdle()
     }
+
+    private fun openMedia() = open(english(R.string.ride_media))
 
     /** A word can be on the screen twice, for example in the status and in the zone. */
     private fun shows(text: String) = rule.assertShows(text)
@@ -129,63 +140,129 @@ class RideScreenTest {
     }
 
     @Test
-    fun everyControlIsAtLeast72dpWide_andHigh() {
-        show(ui(busyRoom))
-        openControls()
-        repeat(rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().size) { index ->
-            rule.onAllNodes(hasClickAction())[index].assertWidthIsAtLeast(72.dp).assertHeightIsAtLeast(72.dp)
+    fun everythingInThePanelsIsAtLeast72dpWide_andHigh() {
+        show(ui(busyRoom.copy(hub = hub(isMine = true, Role.HOST)), settings.copy(host = HostChoice(slopes = listOf(Slope("Powder", 800))))))
+        // A switch reacts with its whole line, but it is as high as on the other pages.
+        for (name in listOf("Slope", english(R.string.ride_media), "Mina", english(R.string.ride_me, "me"))) {
+            open(name)
+            repeat(rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().size) { index ->
+                rule.onAllNodes(hasClickAction())[index].assertWidthIsAtLeast(72.dp).assertHeightIsAtLeast(72.dp)
+            }
         }
     }
 
-    @Test
-    fun theTalkZoneIsBigEnough() {
-        show(ui())
+    private fun shareOfTheZone(): Float {
         val zone = rule.onNodeWithText(english(R.string.zone_hold))
-        zone.assertHeightIsAtLeast(240.dp)
-        val share = zone.getUnclippedBoundsInRoot().height.value / rule.onRoot().getUnclippedBoundsInRoot().height.value
-        assertTrue("The zone is $share of the screen", share >= 0.35f)
+        zone.assertHeightIsAtLeast(168.dp)
+        return zone.getUnclippedBoundsInRoot().height.value / rule.onRoot().getUnclippedBoundsInRoot().height.value
+    }
+
+    @Test
+    fun theTalkZoneIsBigEnoughAndLeavesRoom() {
+        show(ui())
+        assertTrue("${shareOfTheZone()}", shareOfTheZone() in 0.2f..0.3f)
     }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-xxhdpi")
-    fun theTalkZoneIsBigOnASmallPhoneToo() {
+    fun onASmallPhoneTheZoneIsNotSmaller() {
         show(ui())
-        val zone = rule.onNodeWithText(english(R.string.zone_hold))
-        zone.assertHeightIsAtLeast(240.dp)
-        val share = zone.getUnclippedBoundsInRoot().height.value / rule.onRoot().getUnclippedBoundsInRoot().height.value
-        assertTrue("The zone is $share of the screen", share >= 0.35f)
+        assertTrue("${shareOfTheZone()}", shareOfTheZone() in 0.25f..0.33f)
     }
 
-    // Everything within one touch
+    // Panels in the place of the talk zone
 
     @Test
-    fun theMusicAndMyOwnVolumeAreInTheSecondView() {
+    fun theMusicOpensInThePlaceOfTheTalkZone() {
         show(ui(busyRoom))
         rule.assertMissing("Wind")
-        openControls()
-        listOf(R.string.action_pause, R.string.action_next, R.string.ride_music_less, R.string.ride_music_more).forEach { rule.press(english(it)) }
-        assertEquals(listOf("Pause", "Next", "level:4", "level:6"), did)
+        openMedia()
+        rule.assertMissing(english(R.string.zone_hold))
+        shows("Mina")
+        listOf(R.string.music_previous, R.string.action_pause, R.string.action_next, R.string.music_shuffle_off, R.string.less, R.string.more, R.string.music_for_me).forEach { rule.press(english(it)) }
+        assertEquals(listOf("Previous", "Pause", "Next", "Shuffle", "music:24", "music:26", "on:false"), did)
+        rule.press(english(R.string.close))
+        rule.waitForIdle()
+        shows(english(R.string.zone_hold))
+    }
+
+    @Test
+    fun aPanelClosesByItselfWhenNobodyTouchesIt() {
+        rule.mainClock.autoAdvance = false
+        show(ui(busyRoom))
+        rule.mainClock.advanceTimeBy(500)
+        rule.press("Joon")
+        rule.mainClock.advanceTimeBy(PANEL_CLOSES_MS - 3_000)
+        shows(english(R.string.riders_volume))
+        // A touch starts the time again.
+        rule.press(english(R.string.more))
+        rule.mainClock.advanceTimeBy(PANEL_CLOSES_MS - 3_000)
+        shows(english(R.string.riders_volume))
+        rule.mainClock.advanceTimeBy(4_000)
+        rule.assertMissing(english(R.string.riders_volume))
+        shows(english(R.string.zone_hold))
     }
 
     @Test
     fun aRiderOpensTheirOwnVolume() {
-        show(ui(busyRoom))
-        rule.press("Joon")
-        assertEquals(listOf("rider:m:Joon"), did)
+        show(ui(busyRoom, settings.copy(riderVolumes = mapOf("Joon" to 60))))
+        open("Joon")
+        rule.press(english(R.string.more))
+        rule.press(english(R.string.riders_mute))
+        assertEquals(listOf("volume:Joon:61", "volume:Joon:0"), did)
+        rule.assertMissing(english(R.string.riders_remove))
+        // The next rider takes the place, and a second touch closes it.
+        open("Mina")
+        rule.press(english(R.string.more))
+        assertEquals("volume:Mina:26", did.last())
+        rule.onAllNodesWithText("Mina").onFirst().tap()
+        rule.waitForIdle()
+        shows(english(R.string.zone_hold))
     }
 
     @Test
-    fun microphoneAndSoundHaveTheirOwnButtons() {
+    fun myNameIsTheFirstAndHasMyMicrophoneAndSound() {
         show(ui(busyRoom))
-        openControls()
+        rule.assertMissing(english(R.string.ride_mic_volume))
+        open(english(R.string.ride_me, "me"))
+        rule.press(english(R.string.more))
         rule.press(english(R.string.ride_mic), exact = true)
         rule.press(english(R.string.ride_sound), exact = true)
-        assertEquals(listOf("mute:true", "silence:true"), did)
+        assertEquals(listOf("mic:26", "mute:true", "silence:true"), did)
+        assertEquals("me", ui(busyRoom).riders.first().name)
+    }
+
+    @Test
+    fun theLeaveButtonIsAlwaysThereAndTheHostGetsAQuestion() {
+        val state = mutableStateOf(ui(busyRoom))
+        rule.showApp { RideContent(state.value, false, {}, {}, fake.actions, actions) }
+        rule.press(english(R.string.ride_leave))
+        assertEquals(listOf("leave"), did)
+        state.value = ui(busyRoom.copy(hub = hub(isMine = true, Role.HOST)))
+        rule.waitForIdle()
+        open(english(R.string.ride_leave))
+        shows(english(R.string.ride_leave_ask))
+        assertEquals(1, did.size)
+        rule.onAllNodesWithText(english(R.string.ride_leave)).onLast().tap()
+        assertEquals(listOf("leave", "leave"), did)
+        state.value = ui(EMPTY_ROOM)
+        rule.waitForIdle()
+        rule.assertMissing(english(R.string.ride_leave))
+    }
+
+    @Test
+    fun theVoiceBarsKeepTheLastMoments() {
+        var voices = Voices().next(mapOf("m:1" to 0.5f)).next(mapOf("m:1" to 0.9f, "m:2" to 0.2f))
+        assertEquals(listOf(0f, 0.5f, 0.9f), voices.of("m:1").takeLast(3))
+        assertEquals(Voices.BARS, voices.of("m:2").size)
+        assertTrue(voices.of("m:3").all { it == 0f })
+        repeat(Voices.BARS) { voices = voices.next(emptyMap()) }
+        assertEquals(Voices(), voices)
     }
 
     private fun running(state: RunState, racing: Boolean) = ui(
         connected {
-            copy(members = listOf(member("me", id = "m:me", run = state)), hub = hub(), race = if (racing) Race(800u, emptyList()) else null)
+            copy(members = listOf(member("me", id = "m:me", run = state)), hub = hub(), race = if (racing) Race("Powder", 800u, emptyList()) else null)
         },
     )
 
@@ -205,63 +282,45 @@ class RideScreenTest {
         show(running(RunState.NONE, racing = false))
         rule.assertMissing(english(R.string.run_go))
         rule.assertMissing(english(R.string.run_goal))
-        openControls()
+        openMedia()
         rule.assertMissing(english(R.string.race_start))
     }
 
     @Test
     fun theChannelOpensTheListAndTheOtherOneIsOneTouchAway() {
         show(ui(busyRoom.copy(channels = listOf(channel(1u, "Slope"), channel(2u, "Lift"), channel(3u, "Lodge")))))
-        rule.press("Slope", exact = true)
-        rule.waitForIdle()
-        rule.assertMissing("Mina")
-        rule.press("Lodge")
+        rule.onNodeWithText("Slope").tap()
         rule.waitForIdle()
         shows("Mina")
+        rule.press("Lodge")
+        rule.waitForIdle()
+        shows(english(R.string.zone_hold))
         assertEquals(listOf("channel:3"), did)
         // My own channel only closes the list.
-        rule.press("Slope", exact = true)
+        rule.onNodeWithText("Slope").tap()
         rule.waitForIdle()
         rule.press(english(R.string.riders_here))
         rule.waitForIdle()
-        shows("Mina")
+        shows(english(R.string.zone_hold))
         assertEquals(1, did.size)
-    }
-
-    @Test
-    fun theControlsButtonIsOnWhileTheControlsShow() {
-        show(ui(busyRoom))
-        val button = rule.onNodeWithContentDescription(english(R.string.ride_controls))
-        button.assertIsNotSelected()
-        openControls()
-        button.assertIsSelected()
-        shows("Wind")
-        openControls()
-        button.assertIsNotSelected()
-        shows("Mina")
-    }
-
-    @Test
-    fun aSwipeOpensTheControlsToo() {
-        show(ui(busyRoom))
-        rule.onNodeWithText("Mina").performTouchInput { swipeLeft(startX = right, endX = left - 600) }
-        rule.waitForIdle()
-        shows("Wind")
     }
 
     @Test
     fun theHostStartsARaceHereAndHasNoMusicVolume() {
         val room = busyRoom.copy(hub = hub(isMine = true, Role.HOST))
-        val state = mutableStateOf(ui(room))
+        val chosen = settings.copy(host = HostChoice(slopes = listOf(Slope("Powder", 800))))
+        val state = mutableStateOf(ui(room, chosen))
         rule.showApp { RideContent(state.value, false, {}, { did += it.name }, fake.actions, actions) }
-        openControls()
+        openMedia()
         rule.assertMissing(english(R.string.music_my_volume))
-        rule.press(english(R.string.race_measure))
+        rule.press(english(R.string.race_title), exact = true)
         rule.press(english(R.string.race_start))
-        state.value = ui(room.copy(race = Race(800u, emptyList())))
+        rule.press("Powder")
+        state.value = ui(room.copy(race = Race("Powder", 800u, emptyList())), chosen)
         rule.waitForIdle()
+        shows("Powder · " + english(R.string.race_metres, 800))
         rule.press(english(R.string.race_stop))
-        assertEquals(listOf("Race", "race"), did)
+        assertEquals(listOf("race:Powder"), did)
         // Only after the question.
         rule.press(english(R.string.race_stop))
         assertEquals("endRace", did.last())
@@ -371,7 +430,7 @@ class RideScreenTest {
         check(ui(connected { copy(talking = true) }), R.string.zone_talking)
         check(ui(connected(), settings.copy(talk = TalkChoice(mode = TalkMode.TAP))), R.string.zone_tap)
         check(ui(connected(), settings.copy(talk = TalkChoice(mode = TalkMode.VOICE))), R.string.zone_voice, R.string.zone_voice_hint)
-        check(ui(connected { copy(channels = listOf(channel(1u, "Slope"))) }), R.string.lock, R.string.ride_controls)
+        check(ui(connected { copy(channels = listOf(channel(1u, "Slope"))) }), R.string.lock, R.string.ride_media)
     }
 
     @Test
@@ -397,7 +456,7 @@ class RideScreenTest {
         rule.onNodeWithText(words(language, R.string.zone_hold)).assertIsDisplayed()
         shows("Mina")
         shows("Slope Wi-Fi")
-        rule.press(words(language, R.string.ride_controls))
+        rule.press(words(language, R.string.ride_media))
         rule.waitForIdle()
         shows("Wind")
     }

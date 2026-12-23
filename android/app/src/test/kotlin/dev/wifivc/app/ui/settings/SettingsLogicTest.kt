@@ -56,15 +56,6 @@ class SettingsLogicTest {
     }
 
     @Test
-    fun `the threshold moves in steps of 3 dB and stops at its ends`() {
-        val talk = TalkChoice(thresholdDb = -42)
-        assertEquals(-39, talk.moveThreshold(1).thresholdDb)
-        assertEquals(-45, talk.moveThreshold(-1).thresholdDb)
-        assertEquals(THRESHOLD_MAX_DB, talk.copy(thresholdDb = -11).moveThreshold(1).thresholdDb)
-        assertEquals(THRESHOLD_MIN_DB, talk.copy(thresholdDb = -59).moveThreshold(-1).thresholdDb)
-    }
-
-    @Test
     fun `the presets are recognised`() {
         val normal = TalkChoice().normalPreset()
         val wind = TalkChoice().windPreset()
@@ -72,7 +63,7 @@ class SettingsLogicTest {
         assertFalse(normal.isWindPreset)
         assertTrue(wind.isWindPreset)
         assertFalse(wind.isNormalPreset)
-        assertFalse(normal.moveThreshold(1).isNormalPreset)
+        assertFalse(normal.copy(thresholdDb = -41).isNormalPreset)
     }
 
     @Test

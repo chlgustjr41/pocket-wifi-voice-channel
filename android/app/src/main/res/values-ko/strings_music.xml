@@ -52,4 +52,5 @@
     <string name="music_settings">음악 설정</string>
     <string name="music_help">도움말</string>
     <string name="music_volume_help">볼륨은 각자 정해요. DJ는 음악 앱과 휴대폰 볼륨 키를 쓰세요.</string>
+    <string name="music_for_me">나에게 음악 들려주기</string>
 </resources>

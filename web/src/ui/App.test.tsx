@@ -154,7 +154,7 @@ describe('whole app against the fake hub', () => {
     await screen.findByRole('log', { name: 'Chat' });
     expect(screen.queryByRole('button', { name: /^(Go|Goal)$/ })).not.toBeInTheDocument();
 
-    await act(async () => hub.push({ type: 'race', race: { courseM: 800, ranking: [] } }));
+    await act(async () => hub.push({ type: 'race', race: { slope: 'Powder', courseM: 800, ranking: [] } }));
     await user.click(screen.getByRole('button', { name: 'Go' }));
     await me('running');
     await user.click(screen.getByRole('button', { name: 'Goal' }));

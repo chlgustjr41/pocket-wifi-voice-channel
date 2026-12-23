@@ -10,6 +10,7 @@ import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.app.settings.Slope
 import dev.wifivc.engine.HostSettings
 import dev.wifivc.engine.HostStatus
 import dev.wifivc.engine.HubLimits
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface ScanState {
@@ -32,8 +34,11 @@ sealed interface ScanState {
     data class Done(val result: ScanResult) : ScanState
 }
 
-/** Where riders find the page of the group. [url] is null when there is no host any more. */
-data class HubPage(val url: String?)
+/**
+ * Where riders find the page of the group. [url] is null when there is no host any more.
+ * [open]: the host wants no PIN.
+ */
+data class HubPage(val url: String?, val open: Boolean = false)
 
 /** Turns this phone into the host: the DJ and the web page for the group. */
 @Singleton
@@ -61,7 +66,7 @@ class HostControl @Inject constructor(
         val all = settings.change { if (it.host.pin.isEmpty()) it.copy(host = it.host.copy(pin = newPin())) else it }
         val started = room.ask { startHost(engineSettings(all, address)) }
         _status.value = room.engine.hostStatus()
-        _status.value?.let { _page.value = HubPage(it.url) }
+        _status.value?.let { _page.value = HubPage(it.url, open = !all.host.pinOn) }
         if (started is AppResult.Done) {
             // The app of the host has no volume for everybody. Each rider has an own one.
             room.ask { player(PlayerAction.Volume(GROUP_VOLUME)) }
@@ -82,8 +87,10 @@ class HostControl @Inject constructor(
     /** Takes over changed settings while the host mode runs. */
     suspend fun applySettings() {
         val address = wifi.state.value?.address ?: return
-        val changed = engineSettings(settings.now(), address)
+        val all = settings.now()
+        val changed = engineSettings(all, address)
         result { room.engine.setHostSettings(changed) }
+        if (_status.value != null) _page.update { it?.copy(open = !all.host.pinOn) }
     }
 
     /** [on]: the router sends everybody who opens [SHORT_URL] to this phone. */
@@ -94,10 +101,7 @@ class HostControl @Inject constructor(
     }
 
     /** The rules go to everybody, in the language of the host. */
-    suspend fun startRace(korean: Boolean): AppResult<Unit> {
-        val length = settings.now().host.courseM
-        return result { room.engine.startRace(length.takeIf { it > 0 }?.toUInt(), korean) }
-    }
+    fun startRace(slope: Slope?, korean: Boolean): AppResult<Unit> = result { room.engine.startRace(slope?.name, slope?.metres?.toUInt(), korean) }
 
     fun stopRace(): AppResult<Unit> = result { room.engine.stopRace() }
 
@@ -124,7 +128,7 @@ class HostControl @Inject constructor(
         val host = all.host
         return HostSettings(
             name = all.riderName,
-            pin = host.pin,
+            pin = if (host.pinOn) host.pin else "",
             bind = address,
             voiceAddress = server.host,
             voicePort = server.port.toUShort(),

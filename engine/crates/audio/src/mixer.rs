@@ -4,13 +4,15 @@ use std::collections::HashMap;
 
 use wifivc_mumble::IncomingVoice;
 
-use crate::{CodecError, JitterBuffer, TICK, to_f32, to_i16};
+use crate::{CodecError, JitterBuffer, TICK, level_db, to_f32, to_i16};
 
 const VOICE_DELAY_MS: u32 = 60;
 /// Music does not need a fast answer, so it can wait longer and skip less.
 const MUSIC_DELAY_MS: u32 = 140;
 /// Above this level the limiter starts to press.
 const LIMIT_START: f32 = 0.7;
+/// Loud enough to hear a quiet rider over the music of this phone.
+pub const MAX_GAIN: f32 = 4.0;
 
 struct Talker {
     jitter: JitterBuffer,
@@ -18,6 +20,8 @@ struct Talker {
     /// The gain at the end of the last tick, so that changes do not click.
     applied: f32,
     music: bool,
+    /// How loud this person speaks, before the volume.
+    level_db: f32,
 }
 
 /// The result of one 10 ms tick.
@@ -54,6 +58,7 @@ impl Mixer {
                     gain,
                     applied: gain,
                     music,
+                    level_db: level_db(&[0; TICK]),
                 })
             }
         };
@@ -61,13 +66,18 @@ impl Mixer {
         Ok(())
     }
 
-    /// 0.0 is silent, 1.0 is unchanged, 2.0 is twice as loud.
+    /// 0.0 is silent, 1.0 is unchanged, [`MAX_GAIN`] is the loudest.
     pub fn set_gain(&mut self, session: u32, gain: f32) {
-        let gain = gain.clamp(0.0, 2.0);
+        let gain = gain.clamp(0.0, MAX_GAIN);
         self.gains.insert(session, gain);
         if let Some(talker) = self.talkers.get_mut(&session) {
             talker.gain = gain;
         }
+    }
+
+    /// How loud one person speaks right now, before the volume.
+    pub fn level_db(&self, session: u32) -> Option<f32> {
+        self.talkers.get(&session).map(|t| t.level_db)
     }
 
     /// Silences everything, for "deafen".
@@ -92,7 +102,9 @@ impl Mixer {
         let master = self.master.unwrap_or(1.0);
         for talker in self.talkers.values_mut() {
             let mut sound = [0i16; TICK];
-            if !talker.jitter.pull(&mut sound) {
+            let pulled = talker.jitter.pull(&mut sound);
+            talker.level_db = level_db(&sound);
+            if !pulled {
                 talker.applied = talker.gain * master;
                 continue;
             }
@@ -113,6 +125,12 @@ impl Mixer {
             audible,
         }
     }
+}
+
+/// Makes sound louder or quieter without crackling.
+pub fn amplify<const N: usize>(sound: &[i16; N], gain: f32) -> [i16; N] {
+    let gain = gain.clamp(0.0, MAX_GAIN);
+    sound.map(|s| to_i16(limit(to_f32(s) * gain)))
 }
 
 /// Leaves normal levels alone and bends loud peaks, so that several people
@@ -200,6 +218,26 @@ mod tests {
         );
         mixer.set_gain(1, 0.0);
         assert!(run(&mut mixer, &mut tones).0 < 0.001);
+        // The level shows the voice itself, also of somebody who is silenced here.
+        assert!((mixer.level_db(1).unwrap() + 11.0).abs() < 1.5);
+        assert_eq!(mixer.level_db(2), None);
+    }
+
+    #[test]
+    fn a_quiet_voice_can_be_four_times_as_loud() {
+        let quiet = [1000i16; FRAME];
+        assert_eq!(amplify(&quiet, 1.0), quiet);
+        assert!(amplify(&quiet, 4.0)[0].abs_diff(4000) < 5);
+        assert_eq!(amplify(&quiet, 99.0), amplify(&quiet, MAX_GAIN));
+        assert_eq!(amplify(&quiet, 0.0)[0], 0);
+        assert!(amplify(&[30_000i16; FRAME], 4.0)[0] > 30_000, "no overflow");
+        let mut mixer = Mixer::default();
+        let mut tones = [(Tone::new(1, 500.0), false)];
+        tones[0].0.sound.iter_mut().for_each(|s| *s *= 0.25);
+        let (before, _) = run(&mut mixer, &mut tones);
+        mixer.set_gain(1, 4.0);
+        let (after, _) = run(&mut mixer, &mut tones);
+        assert!((after / before - 4.0).abs() < 0.4, "{before} {after}");
     }
 
     #[test]

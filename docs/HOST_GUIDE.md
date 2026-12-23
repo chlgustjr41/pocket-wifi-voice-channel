@@ -37,7 +37,7 @@ The app puts the voice password on your phone by itself.
 3. Open WiFiVC and touch **Join**.
 4. Open **Music** and touch **Host DJ**. Your phone is now the host and the DJ. If you never chose a group PIN, the app makes one.
 5. Touch **Play another app** and start your playlist. See section 4.
-6. Open **Host**. Others scan the QR code there, or open `slope.lan`. The group PIN is next to the code.
+6. Open **Host**. Others scan the QR code there, or open `slope.lan`. The group PIN is next to the code. Touch the code to make it bigger.
 
 The top of the Ride screen shows the name of your Wi-Fi, and whether it is the Wi-Fi of the group. Touch it once to allow
 the location. Android tells an app the Wi-Fi name only with this permission.
@@ -81,15 +81,17 @@ play, pause, go to the next song and choose a song, in the app and on the channe
 To keep the music to yourself, turn off **Music**, **Riders may control the music**. Riders can
 then only vote to skip a song. Quieter music while somebody talks is in the same place.
 
-Each rider sets the music volume for their own ears. You have no volume in WiFiVC while you are the DJ: use your music
+Each rider sets the music volume for their own ears, from 0 to 100. You have no volume in WiFiVC while you are the DJ: use your music
 app and the volume keys of the phone.
 
 ## 5. People
 
 - **Riders** shows everybody with battery and signal.
-- To remove a person, touch them and then **Remove from the channel**. This needs the admin password of the
+- To remove a person, touch them and then **Remove**. This needs the admin password of the
   voice server. The app knows it when it has set up the router itself.
-- Touch **Host**, **Change the group PIN**, **New PIN** when the group changes. Everybody then needs the new PIN.
+- Touch **Host**, **Group PIN**, **New PIN** when the group changes. Everybody then needs the new PIN.
+- You can turn off **Ask for a PIN** in the same place. Then everybody on your Wi-Fi can chat and choose music, and the
+  join page shows the voice password to everybody on the Wi-Fi. Do this only if you trust everybody who has the Wi-Fi password.
 
 ### Chat history
 
@@ -106,21 +108,23 @@ cannot undo it. The Mumble app keeps its own copy on each iPhone; WiFiVC cannot 
 
 ### Race
 
-1. Measure the slope, once per slope. Open **Host**, **Race**. Stand still at the start and touch **I am at the start**.
-   Ride down, stand still at the finish and touch **I am at the finish**. Each takes about 10 seconds with a good
-   signal, and up to 4 minutes without one. Or type the length from the slope map, in m, km or ft.
-2. Touch **Start a race**, there or in the controls of the Ride screen (the button with the sliders). The rules appear in the chat.
+1. Save your slopes, once per slope. Open **Host**, **Race**. Type a name and the length from the slope map, in m, km or
+   ft. Or measure the length: stand still at the start and touch **I am at the start**. Ride down, stand still at the
+   finish and touch **I am at the finish**. Each takes about 10 seconds with a good signal, and up to 4 minutes without
+   one. Then touch **Save the slope**.
+2. Touch **Start a race**, there or on the Ride screen (the note, then **Race**), and choose the slope. The rules and the
+   length appear in the chat. Without a length there is no speed.
 3. Each rider writes `/go` at the start and `/goal` at the bottom, or uses the button in the app or on the page.
    In Mumble they write it in the channel chat. The slash is important: a plain "go" is only chat.
-4. The chat shows the time, the average speed and the place. The best run of each rider counts.
+4. The chat shows the time, the estimated speed and the rank. The best run of each rider counts.
 5. Touch **End the race** two times. The chat shows the final ranking.
 
 Your phone measures the time when the command arrives. So a rider who is out of range at the start or at the bottom gets
-no exact time. The speed is an average: length divided by time.
+no exact time. The speed is an estimate: length divided by time.
 
 The length is a straight line through the air, with the height difference in it. Curves are not in it, so the real way
 is longer. The app shows how many metres the length can be wrong. It uses GPS only while you measure. It keeps the two
-places only until the app closes, and it saves and shares only the length.
+places only until the app closes, and it saves only the name and the length.
 
 ## 6. Another host
 
@@ -139,19 +143,22 @@ Under **Router**, **Join prompt**:
 
 | Setting | What riders see |
 |---|---|
-| Show once | The page opens once. It does not open again for 12 hours after **Continue**, also when you forget the Wi-Fi. After **Continue** the phone treats the Wi-Fi as normal. Good for iPhones. |
+| Show once | The page opens once. It does not open again for 12 hours after **Stay on this Wi-Fi**, also when you forget the Wi-Fi. After that the phone treats the Wi-Fi as normal. Good for iPhones. |
 | Show at every join | The page opens each time. Other apps keep their mobile data. iPhones may complain or leave the Wi-Fi. |
 | Off | Nothing opens. Riders open `slope.lan` by themselves. |
 
-The page shows the song, and after the name and the PIN the music dashboard. Before you start the host mode it says
-**No host yet**. It looks again every 5 seconds and changes by itself when you start. For this the app needs the
-router password: sign in once under **Router**. If **Host** says that `slope.lan` does not lead here yet, do that.
+The page only helps to set up the voice app: the address, the port, and what to do when it does not connect. The button
+**Open the dashboard in the browser** works while you host. Before that the page says **No host yet**. It looks again
+every 5 seconds and changes by itself. For this the app needs the router password: sign in once under **Router**. If
+**Host** says that `slope.lan` does not lead here yet, do that.
+
+The page never shows the voice password while the group has a PIN. Riders see it on the dashboard, under **Voice**.
 
 The prompt turns itself off while the router has internet.
 
 On Android it can be a notification, **Sign in to Wi-Fi network**, and not a window. If it does not come: update
 WiFiVC, sign in to the router once under **Router**, then leave the Wi-Fi and join it again. The update makes the
-prompt work on phones that did not show it before. After **Continue**, Android can say "limited connection". That is
+prompt work on phones that did not show it before. After **Stay on this Wi-Fi**, Android can say "limited connection". That is
 normal, because there is no internet.
 
 **Full admin page** opens the router's own page inside the app, for everything that WiFiVC does not show.
@@ -165,6 +172,7 @@ normal, because there is no internet.
 | You changed the Wi-Fi and cannot come back | Wait 2 minutes. The old settings return. |
 | The router does not react | Turn it off and on. Wait 2 minutes. |
 | "Other Wi-Fi" on the big button | The phone is on another Wi-Fi. Touch the button and choose the Wi-Fi of the group. |
+| Mumble or Mumla stays on "Connecting" | Turn mobile data off, only while joining. Turn VPNs off. |
 | Nothing helps | Hold the reset button of the router for 10 seconds. Then run step 1 again, or **Backup**, **Restore**. |
 | Nobody hears your music app | Does it play on the phone? Try YouTube Music to compare. Some apps do not let others record their sound. |
 | The songs of your music app do not show | **Music**, **Allow access**. Then start the song again. |

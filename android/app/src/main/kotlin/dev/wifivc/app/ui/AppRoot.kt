@@ -75,7 +75,7 @@ fun AppRoot(app: AppViewModel = hiltViewModel()) {
 
     WindowRules(now, palette, navigator.place)
     InLanguage(now.settings.language) {
-        WiFiVcTheme(palette) {
+        WiFiVcTheme(palette, now.settings.sizePercent) {
             CompositionLocalProvider(LocalCues provides app::play, LocalTouchGuard provides now.settings.touch) {
                 val mayLock = now.connected && navigator.place.riding && now.prompt == null
                 AutoLock(active = mayLock && !locked && !now.talking, seconds = now.settings.touch.autoLockS, onLock = {
@@ -102,10 +102,10 @@ fun AppRoot(app: AppViewModel = hiltViewModel()) {
 private fun Places(navigator: Navigator, locked: Boolean, onLock: (Boolean) -> Unit) {
     val back = navigator::back
     when (navigator.place) {
-        Place.Ride -> RideScreen(locked, onLock, navigator::go, navigator::openRider)
+        Place.Ride -> RideScreen(locked, onLock, navigator::go)
         Place.Me -> MeScreen(navigator::go, onLeave = navigator::ride)
         Place.Music -> MusicScreen(navigator::go)
-        Place.Riders -> RidersScreen(back, navigator.rider)
+        Place.Riders -> RidersScreen(back)
         Place.Sound -> SoundScreen(navigator::go, back)
         Place.Trouble -> TroubleScreen(navigator::go, back)
         Place.Songs -> SongsScreen(back)

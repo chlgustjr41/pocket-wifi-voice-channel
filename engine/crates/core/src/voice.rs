@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use parking_lot::{Condvar, Mutex, RwLock};
 use wifivc_audio::{
-    Encoder, FRAME, Gate, GateSettings, Mixer, Profile, STEPS_PER_FRAME, TICK, level_db,
+    Encoder, FRAME, Gate, GateSettings, Mixer, Profile, STEPS_PER_FRAME, TICK, amplify, level_db,
 };
 use wifivc_mumble::{Client, IncomingVoice, max_bitrate_for};
 
@@ -32,6 +32,10 @@ struct Microphone {
     /// Keeps the microphone on for the level meter in the settings.
     metering: bool,
     level_db: f32,
+    /// When the last sound came. An old level says nothing.
+    heard_at: Option<Instant>,
+    /// How loud everybody else hears me: 1.0 is unchanged.
+    gain: f32,
     gate: Gate,
     encoder: Option<Encoder>,
     encoder_bitrate: u32,
@@ -81,6 +85,12 @@ struct Tap {
     mine: VecDeque<i16>,
 }
 
+/// Speech between a whisper and a shout, as a part of the whole bar.
+fn share(level_db: f32) -> f32 {
+    let (quiet, loud) = (-55.0, -12.0);
+    ((level_db - quiet) / (loud - quiet)).clamp(0.0, 1.0)
+}
+
 pub struct Voice {
     client: RwLock<Option<Arc<Client>>>,
     mic: Mutex<Microphone>,
@@ -113,6 +123,8 @@ impl Voice {
                 deafened: false,
                 metering: false,
                 level_db: level_db(&[0; TICK]),
+                heard_at: None,
+                gain: 1.0,
                 gate: Gate::new(GateSettings::NORMAL),
                 encoder: None,
                 encoder_bitrate: 0,
@@ -230,6 +242,32 @@ impl Voice {
         self.mic.lock().level_db
     }
 
+    /// The volume of my own voice, for everybody else. It changes nothing about when the
+    /// voice opens the microphone.
+    pub fn set_mic_gain(&self, gain: f32) {
+        self.mic.lock().gain = gain;
+    }
+
+    /// How loud everybody speaks right now, from 0.0 to 1.0, as they send it. People who
+    /// are quiet are not in it. My own voice is there while the microphone runs.
+    pub fn levels(&self) -> Vec<(u32, f32)> {
+        let talking = self.talking();
+        let mixer = self.mixer.lock();
+        let mut levels: Vec<(u32, f32)> = talking
+            .into_iter()
+            .filter_map(|session| Some((session, share(mixer.level_db(session)?))))
+            .collect();
+        drop(mixer);
+        if let Some(client) = self.client() {
+            let mic = self.mic.lock();
+            if !mic.silenced() && mic.heard_at.is_some_and(|at| at.elapsed() < TALK_ENDS) {
+                let level = mic.level_db + 20.0 * mic.gain.max(0.001).log10();
+                levels.push((client.session(), share(level)));
+            }
+        }
+        levels
+    }
+
     /// Muted, deafened, sending, and whether the microphone should run.
     pub fn mic_state(&self) -> (bool, bool, bool, bool) {
         let online = self.client.read().is_some();
@@ -255,6 +293,7 @@ impl Voice {
     fn mic_frame(&self, mic: &mut Microphone, frame: &[i16; FRAME]) -> Option<Notice> {
         let loud = mic.gate.process(frame);
         mic.level_db = mic.gate.level_db();
+        mic.heard_at = Some(Instant::now());
         let client = self.client()?;
         let limit = Duration::from_secs(mic.settings.tap_limit_s.into());
         if mic.tapped_at.is_some_and(|at| at.elapsed() >= limit) {
@@ -309,6 +348,7 @@ impl Voice {
         let Some(encoder) = &mut mic.encoder else {
             return;
         };
+        let frame = &amplify(frame, mic.gain);
         match encoder.encode(frame) {
             Ok(opus) => {
                 mic.sequence += STEPS_PER_FRAME;

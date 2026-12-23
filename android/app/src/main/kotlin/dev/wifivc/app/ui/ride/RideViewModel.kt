@@ -10,18 +10,21 @@ import dev.wifivc.app.audio.AudioRouter
 import dev.wifivc.app.core.Messages
 import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.core.orTell
+import dev.wifivc.app.core.result
 import dev.wifivc.app.host.HostControl
 import dev.wifivc.app.network.WifiLink
 import dev.wifivc.app.network.wifiView
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.service.RoomService
-import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.SettingsStore
+import dev.wifivc.app.settings.Slope
+import dev.wifivc.app.ui.riders.withRiderVolume
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.model.PlayerAction
 import dev.wifivc.engine.model.RunState
 import javax.inject.Inject
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -72,7 +75,19 @@ class RideViewModel @Inject constructor(
         return copy(run = run?.copy(since = runningSince))
     }
 
+    /** Who speaks and how loud. It only asks while somebody looks. */
+    val voices: Flow<Voices> = flow {
+        var voices = Voices()
+        while (true) {
+            voices = voices.next(room.engine.voiceLevels())
+            emit(voices)
+            delay(Voices.EVERY_MS)
+        }
+    }.distinctUntilChanged()
+
     fun join() = RoomService.join(context)
+
+    fun leave() = RoomService.leave(context)
 
     /** The rider may have allowed something, or switched the location on. */
     fun refresh() = refreshed.update { it + 1 }
@@ -103,8 +118,8 @@ class RideViewModel @Inject constructor(
         viewModelScope.launch { room.sendChat(word).orTell(messages) }
     }
 
-    fun startRace(korean: Boolean) {
-        viewModelScope.launch { host.startRace(korean).orTell(messages) }
+    fun startRace(slope: Slope?, korean: Boolean) {
+        host.startRace(slope, korean).orTell(messages)
     }
 
     fun stopRace() {
@@ -115,8 +130,20 @@ class RideViewModel @Inject constructor(
         viewModelScope.launch { settings.change { it.copy(musicOn = on) } }
     }
 
-    fun setMusicLevel(level: Int) {
-        viewModelScope.launch { settings.change { it.copy(musicLevel = level.coerceIn(0, AppSettings.MAX_LEVEL)) } }
+    fun setMusicVolume(volume: Int) {
+        viewModelScope.launch { settings.change { it.copy(musicVolume = volume) } }
+    }
+
+    fun setVolume(name: String, volume: Int) {
+        viewModelScope.launch { settings.change { it.copy(riderVolumes = withRiderVolume(it.riderVolumes, name, volume)) } }
+    }
+
+    fun setMicVolume(volume: Int) {
+        viewModelScope.launch { settings.change { it.copy(micVolume = volume) } }
+    }
+
+    fun remove(memberId: String) {
+        result { room.engine.kick(memberId) }.orTell(messages)
     }
 
     private companion object {

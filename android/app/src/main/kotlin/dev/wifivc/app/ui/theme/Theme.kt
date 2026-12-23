@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.wifivc.app.settings.ThemeChoice
 
+/** The sizes that the rider can choose for the whole app, in percent. */
+val SIZE_CHOICES = listOf(80, 90, 100, 110, 120)
+
 /** Sizes for hands in gloves. The numbers come from the specification, section 9.1. */
 object Sizes {
     /** The smallest thing to touch while riding. */
@@ -33,9 +36,11 @@ object Sizes {
     val corner = 20.dp
     val icon = 28.dp
     val bigIcon = 40.dp
-    /** The home screen also has the music, the volume and the race, so the zone is smaller than 45 %. */
-    const val TALK_ZONE_SHARE = 0.36f
-    val talkZone = 240.dp
+    /** Big enough to hit without looking, and still small enough to see who is here. */
+    const val TALK_ZONE_SHARE = 0.24f
+    val talkZone = 168.dp
+    /** A panel takes the place of the talk zone and may be higher. */
+    const val PANEL_SHARE = 0.66f
 }
 
 object Type {
@@ -71,8 +76,9 @@ fun ThemeChoice.palette(): Palette = when (this) {
 }
 
 @Composable
-fun WiFiVcTheme(palette: Palette, content: @Composable () -> Unit) {
+fun WiFiVcTheme(palette: Palette, sizePercent: Int = 100, content: @Composable () -> Unit) {
     val density = LocalDensity.current
+    val scale = sizePercent.coerceIn(SIZE_CHOICES.first(), SIZE_CHOICES.last()) / 100f
     // Only dialogs, text fields and switches of the library look at these.
     val scheme = (if (palette.isDark) darkColorScheme() else lightColorScheme()).copy(
         primary = palette.main.area,
@@ -93,7 +99,7 @@ fun WiFiVcTheme(palette: Palette, content: @Composable () -> Unit) {
             LocalContentColor provides palette.screen.text,
             LocalTextStyle provides Type.body,
             LocalTextSelectionColors provides TextSelectionColors(palette.main.area, palette.main.area.copy(alpha = 0.3f)),
-            LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(LARGEST_FONT_SCALE)),
+            LocalDensity provides Density(density.density * scale, density.fontScale.coerceAtMost(LARGEST_FONT_SCALE)),
             content = content,
         )
     }

@@ -50,7 +50,7 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         stopCapture = { calls += "stopCapture" },
         allowApp = { calls += "allow" },
         setMusicOn = { calls += "on:$it" },
-        setMusicLevel = { calls += "level:$it" },
+        setMusicVolume = { calls += "volume:$it" },
     )
 
     private fun ui(
@@ -239,7 +239,7 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
     @Test
     fun `my ears can be switched off`() {
         show(ui(musicOn = true))
-        rule.press(text(R.string.music_on))
+        rule.press(text(R.string.music_for_me))
         assertEquals(listOf("on:false"), calls)
     }
 

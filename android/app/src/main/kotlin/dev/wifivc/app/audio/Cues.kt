@@ -74,12 +74,12 @@ class CuePlayer @Inject constructor(
     }
     private val sounds = Cue.entries.associateWith { render(it.notes, it.noteMs) }
 
-    /** Goes to the same ears as the voices. */
-    fun play(cue: Cue) {
+    /** Goes to the same ears as the voices. Without [sound] the phone only buzzes. */
+    fun play(cue: Cue, sound: Boolean = true) {
         vibrator.vibrate(VibrationEffect.createWaveform(cue.buzz, -1))
-        val sound = sounds.getValue(cue)
+        if (!sound) return
         val path = router.view.value.path
-        scope.launch { path.playOnce(sound) }
+        scope.launch { path.playOnce(sounds.getValue(cue)) }
     }
 
     internal companion object {

@@ -31,11 +31,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -46,6 +49,7 @@ import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Paint
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
+import kotlin.math.abs
 
 /** Rows that belong together, in one box with thin lines between them. */
 @Composable
@@ -120,7 +124,7 @@ private fun RowScope.RowWords(title: String, @DrawableRes icon: Int, value: Stri
     }
 }
 
-/** A few short choices side by side. The chosen one has a check mark and a color. */
+/** A few short choices side by side. The chosen one has its own color. */
 @Composable
 fun <T> Segments(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit, modifier: Modifier = Modifier, height: Dp = Sizes.indoorTouch, role: Role = Role.RadioButton) {
     val palette = LocalPalette.current
@@ -141,12 +145,18 @@ fun <T> Segments(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Uni
                     Arrangement.Center,
                     Alignment.CenterHorizontally,
                 ) {
-                    if (isChosen) AppIcon(R.drawable.ic_check, size = 20.dp)
-                    Text(text, style = Type.strong, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (options.size > 2) text.inTwoLines() else text, Modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }, style = Type.strong, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
+}
+
+/** Android breaks Korean words anywhere. This breaks at the space next to the middle. */
+internal fun String.inTwoLines(): String {
+    if (none { it in '가'..'힣' }) return this
+    val space = indices.filter { this[it] == ' ' }.minByOrNull { abs(it - length / 2) } ?: return this
+    return replaceRange(space, space + 1, "\n")
 }
 
 /** A button with only an icon. The words are for screen readers. */
@@ -167,25 +177,16 @@ fun BareButton(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifi
     }
 }
 
-/** The music for these ears only, in one line: on or off, quieter, how loud, louder. */
+/** The music for these ears only. */
 @Composable
-fun MyVolume(on: Boolean, level: Int, onOn: (Boolean) -> Unit, onLevel: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val palette = LocalPalette.current
-    val label = stringResource(R.string.music_my_volume)
+fun MyVolume(on: Boolean, volume: Int, onOn: (Boolean) -> Unit, onVolume: (Int) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
-        Text(label, color = palette.quiet, style = Type.strong)
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            BareButton(stringResource(if (on) R.string.music_on else R.string.music_off), if (on) R.drawable.ic_volume else R.drawable.ic_volume_off, { onOn(!on) }, Modifier.weight(1f), if (on) palette.plain else palette.warn)
-            BareButton(stringResource(R.string.ride_music_less), R.drawable.ic_minus, { onLevel(level - 1) }, Modifier.weight(1f), enabled = on && level > 0)
-            Text(
-                stringResource(R.string.level_value, if (on) level else 0, AppSettings.MAX_LEVEL),
-                Modifier.weight(1f).semantics { stateDescription = label },
-                style = Type.title,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
-            // Louder also means "I want to hear it again".
-            BareButton(stringResource(R.string.ride_music_more), R.drawable.ic_plus, { if (on) onLevel(level + 1) else onOn(true) }, Modifier.weight(1f), enabled = !on || level < AppSettings.MAX_LEVEL)
-        }
+        SwitchRow(stringResource(R.string.music_for_me), on, onOn)
+        if (on) VolumeInput(stringResource(R.string.music_my_volume), volume, onVolume)
     }
 }
+
+/** 0 to 100 for a voice or for the music. */
+@Composable
+fun VolumeInput(label: String, volume: Int, onVolume: (Int) -> Unit, modifier: Modifier = Modifier, hint: String? = null) =
+    NumberInput(label, volume, 0..AppSettings.MAX_VOLUME, onVolume, modifier, hint = hint)

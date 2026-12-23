@@ -28,7 +28,6 @@
     <string name="host_channel_page">Channel page</string>
     <string name="host_qr">QR code of the channel page address</string>
     <string name="host_qr_hint">Scan with the camera. Touch to make it bigger.</string>
-    <string name="host_open_music">Open music</string>
     <string name="host_open_page">Open the channel page</string>
     <string name="host_no_browser">This phone has no browser.</string>
 
@@ -58,17 +57,13 @@
     <string name="host_router">Router</string>
     <string name="race_title">Race</string>
     <string name="race_course">Length of the slope</string>
-    <string name="race_course_none">Not set</string>
     <string name="race_metres">%1$d m</string>
     <string name="race_start">Start a race</string>
     <string name="race_stop">End the race</string>
     <string name="race_no_times">The race is on. Nobody has a time yet.</string>
-    <string name="race_kmh">%1$d km/h</string>
     <string name="host_what">Riders get a page for the chat and the songs. This phone also becomes the DJ.</string>
     <string name="host_advanced">Advanced host settings</string>
     <string name="race_measure">Measure the slope</string>
-    <string name="race_by_hand">Set the length by hand</string>
-    <string name="race_what_for">For the average speed.</string>
     <string name="race_error">About %1$d m more or less</string>
     <string name="race_measure_how">Stand still at the start and touch the button. Do the same at the finish.</string>
     <string name="race_measure_next">Now ride down. Touch the second button at the finish.</string>
@@ -83,12 +78,9 @@
     <string name="race_too_short">The two places are too close together.</string>
     <string name="race_open_location">Open the location settings</string>
     <string name="race_stop_ask">End the race? The result goes into the chat.</string>
-    <string name="host_change_pin">Change the group PIN</string>
     <string name="host_no_short">slope.lan does not lead here yet. Open Router and sign in.</string>
     <string name="race_by_hand_hint">For example from the slope map.</string>
     <string name="race_range">From 10 m to 20 km</string>
-    <string name="race_use">Use this length</string>
-    <string name="race_clear">Remove the length</string>
     <string name="host_chat">Chat history</string>
     <string name="host_chat_always">Keep</string>
     <string name="host_chat_day">24 hours</string>
@@ -99,4 +91,16 @@
     <string name="host_chat_clear_ask">Delete the whole chat for everybody? This cannot be undone.</string>
     <string name="host_chat_cleared">The chat is empty now.</string>
     <string name="host_chat_not_hosting">You can clear the chat while you are the host.</string>
+    <string name="host_pin_off">Off</string>
+    <string name="host_pin_ask">Ask for a PIN</string>
+    <string name="host_pin_ask_hint">Off: everybody on your Wi-Fi can chat and choose music, and the join page shows the voice password.</string>
+    <string name="race_slopes">Saved slopes</string>
+    <string name="race_add">Add a slope</string>
+    <string name="race_name">Name of the slope</string>
+    <string name="race_save">Save the slope</string>
+    <string name="race_remove">Delete %1$s</string>
+    <string name="race_which">Which slope?</string>
+    <string name="race_no_slope">No length, no speed</string>
+    <string name="race_edit">Edit the slopes</string>
+    <string name="race_about_kmh">about %1$d km/h</string>
 </resources>

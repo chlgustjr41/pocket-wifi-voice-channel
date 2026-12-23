@@ -67,27 +67,27 @@ class RidersLogicTest {
     }
 
     @Test
-    fun `saved levels and the music level come from the settings`() {
-        val ui = ridersUi(room, AppSettings(riderLevels = mapOf("Mina" to 8), musicOn = false, musicLevel = 3))
-        assertEquals(mapOf("Mina" to 8), ui.levels)
+    fun `saved volumes come from the settings`() {
+        val ui = ridersUi(room, AppSettings(riderVolumes = mapOf("Mina" to 8), musicOn = false, musicVolume = 3))
+        assertEquals(mapOf("Mina" to 8), ui.volumes)
         assertFalse(ui.musicOn)
-        assertEquals(3, ui.musicLevel)
+        assertEquals(3, ui.musicVolume)
     }
 
     @Test
-    fun `a level is stored and changed by name`() {
-        assertEquals(mapOf("Mina" to 8), withRiderLevel(emptyMap(), "Mina", 8))
-        assertEquals(mapOf("Mina" to 2), withRiderLevel(mapOf("Mina" to 8), "Mina", 2))
+    fun `a volume is stored and changed by name`() {
+        assertEquals(mapOf("Mina" to 8), withRiderVolume(emptyMap(), "Mina", 8))
+        assertEquals(mapOf("Mina" to 2), withRiderVolume(mapOf("Mina" to 8), "Mina", 2))
     }
 
     @Test
-    fun `normal level is the same as nothing stored`() {
-        assertEquals(emptyMap<String, Int>(), withRiderLevel(mapOf("Mina" to 8), "Mina", AppSettings.NORMAL_LEVEL))
+    fun `normal volume is the same as nothing stored`() {
+        assertEquals(emptyMap<String, Int>(), withRiderVolume(mapOf("Mina" to 8), "Mina", AppSettings.NORMAL_VOLUME))
     }
 
     @Test
-    fun `a level stays between 0 and the maximum`() {
-        assertEquals(mapOf("Mina" to AppSettings.MAX_LEVEL), withRiderLevel(emptyMap(), "Mina", 99))
-        assertEquals(mapOf("Mina" to 0), withRiderLevel(emptyMap(), "Mina", -4))
+    fun `a volume stays between 0 and the maximum`() {
+        assertEquals(mapOf("Mina" to AppSettings.MAX_VOLUME), withRiderVolume(emptyMap(), "Mina", 101))
+        assertEquals(mapOf("Mina" to 0), withRiderVolume(emptyMap(), "Mina", -4))
     }
 }

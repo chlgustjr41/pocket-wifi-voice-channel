@@ -18,18 +18,18 @@
     <!-- Talking -->
     <string name="settings_talking">Talking</string>
     <string name="settings_mode_hold_hint">Talk while you touch the big button.</string>
-    <string name="settings_mode_tap_hint">Touch once to start and again to stop.</string>
-    <string name="settings_mode_voice_hint">The mic opens when you speak. Wind can open it too.</string>
+    <string name="settings_mode_tap_hint">Touch once to switch talking on and again to switch it off.</string>
+    <string name="settings_mode_voice_hint">Your mic opens by itself when you speak louder than a limit. Does it open too often or not at all? Change the limit under Advanced.</string>
     <string name="settings_tap_limit">Stop talking by itself after</string>
     <string name="settings_sensitivity">Sensitivity</string>
     <string name="settings_meter_needs_mic">The level meter needs the microphone.</string>
     <string name="settings_meter">Microphone level %1$d dB. The mic opens at %2$d dB.</string>
     <string name="settings_level_open">Level: %1$d dB. The mic is open.</string>
     <string name="settings_level_closed">Level: %1$d dB. The mic is closed.</string>
-    <string name="settings_threshold">The mic opens at</string>
+    <string name="settings_threshold">Just talk: how loud opens the mic</string>
     <string name="settings_preset_normal">Normal</string>
     <string name="settings_preset_wind">Wind</string>
-    <string name="settings_hold">Mic stays open after the last word</string>
+    <string name="settings_hold">Just talk: mic stays open after the last word</string>
     <string name="settings_key">Talk key</string>
     <string name="settings_key_none">None</string>
     <string name="settings_key_up">Volume up</string>
@@ -76,4 +76,13 @@
     <string name="sound_device">Microphone and speaker</string>
     <string name="sound_phone_mic_short">Phone mic</string>
     <string name="sound_volumes">Volume of each rider</string>
+    <string name="settings_threshold_hint">Your voice must be louder than this. Closer to -10: only a loud voice opens the mic, so wind stays out. Closer to -60: a quiet voice is enough.</string>
+    <string name="settings_hold_hint">Longer keeps short breaks inside a sentence.</string>
+    <string name="sound_effects">Sound effects</string>
+    <string name="sound_effect_touch">Button touch</string>
+    <string name="sound_effect_touch_hint">A short tone for every button. The phone still buzzes.</string>
+    <string name="sound_effect_voice">Just talk opens or closes the mic</string>
+    <string name="sound_effect_voice_hint">A tone when your voice passes the limit.</string>
+    <string name="settings_size">Button and text size</string>
+    <string name="settings_size_hint">For the whole app.</string>
 </resources>

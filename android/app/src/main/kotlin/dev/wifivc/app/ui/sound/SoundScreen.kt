@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifivc.app.R
 import dev.wifivc.app.audio.SoundPath
 import dev.wifivc.app.core.mayRecord
+import dev.wifivc.app.settings.Alerts
 import dev.wifivc.app.settings.AudioMode
 import dev.wifivc.app.settings.TalkChoice
 import dev.wifivc.app.settings.TalkKey
@@ -46,9 +47,9 @@ import dev.wifivc.app.ui.components.Hint
 import dev.wifivc.app.ui.components.LinkRow
 import dev.wifivc.app.ui.components.ListStepper
 import dev.wifivc.app.ui.components.Notice
+import dev.wifivc.app.ui.components.NumberInput
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.Segments
-import dev.wifivc.app.ui.components.Stepper
 import dev.wifivc.app.ui.components.SwitchRow
 import dev.wifivc.app.ui.components.ToggleButton
 import dev.wifivc.app.ui.components.title
@@ -59,7 +60,6 @@ import dev.wifivc.app.ui.settings.THRESHOLD_MIN_DB
 import dev.wifivc.app.ui.settings.isNormalPreset
 import dev.wifivc.app.ui.settings.isWindPreset
 import dev.wifivc.app.ui.settings.meterShare
-import dev.wifivc.app.ui.settings.moveThreshold
 import dev.wifivc.app.ui.settings.normalPreset
 import dev.wifivc.app.ui.settings.windPreset
 import dev.wifivc.app.ui.theme.LocalPalette
@@ -80,13 +80,14 @@ fun SoundScreen(go: (Place) -> Unit, onBack: () -> Unit, model: SoundViewModel =
     val metering = ui?.talk?.mode == TalkMode.VOICE && micAllowed
     // The microphone is only open while the meter is on the screen.
     val level by remember(metering) { if (metering) model.level else emptyFlow() }.collectAsStateWithLifecycle(METER_MIN_DB)
-    val actions = SoundActions(model::choose, model::changeTalk, allowMic, openRiders = { go(Place.Riders) })
+    val actions = SoundActions(model::choose, model::changeTalk, model::changeAlerts, allowMic, openRiders = { go(Place.Riders) })
     ui?.let { SoundContent(it, level.takeIf { metering }, micAllowed, actions, onBack) }
 }
 
 internal class SoundActions(
     val choose: (AudioMode) -> Unit,
     val changeTalk: ((TalkChoice) -> TalkChoice) -> Unit,
+    val changeAlerts: ((Alerts) -> Alerts) -> Unit,
     val allowMic: () -> Unit,
     val openRiders: () -> Unit,
 )
@@ -129,6 +130,10 @@ internal fun SoundContent(ui: SoundUi, level: Float?, micAllowed: Boolean, actio
                 Hint(stringResource(R.string.settings_key_hint))
                 SwitchRow(stringResource(R.string.settings_earwear_button), talk.earwearButton, { on -> actions.changeTalk { it.copy(earwearButton = on) } })
             }
+            FoldRow(stringResource(R.string.sound_effects), R.drawable.ic_bell) {
+                SwitchRow(stringResource(R.string.sound_effect_touch), ui.alerts.touchSound, { on -> actions.changeAlerts { it.copy(touchSound = on) } }, hint = stringResource(R.string.sound_effect_touch_hint))
+                SwitchRow(stringResource(R.string.sound_effect_voice), ui.alerts.voiceSound, { on -> actions.changeAlerts { it.copy(voiceSound = on) } }, hint = stringResource(R.string.sound_effect_voice_hint))
+            }
             FoldRow(stringResource(R.string.settings_advanced), R.drawable.ic_settings) { Advanced(ui, actions.changeTalk) }
         }
     }
@@ -155,21 +160,28 @@ private fun TalkKey.title() = stringResource(
 @Composable
 private fun Advanced(ui: SoundUi, change: ((TalkChoice) -> TalkChoice) -> Unit) {
     val talk = ui.talk
-    ListStepper(
-        stringResource(R.string.settings_tap_limit),
-        stringResource(R.string.settings_seconds, talk.tapLimitS),
-        TAP_LIMITS,
-        talk.tapLimitS,
-        { value -> change { it.copy(tapLimitS = value) } },
-    )
-    Stepper(
+    NumberInput(
         stringResource(R.string.settings_threshold),
-        stringResource(R.string.settings_db, talk.thresholdDb),
-        onLess = { change { it.moveThreshold(-1) } },
-        onMore = { change { it.moveThreshold(1) } },
-        canLess = talk.thresholdDb > THRESHOLD_MIN_DB,
-        canMore = talk.thresholdDb < THRESHOLD_MAX_DB,
-    )
+        talk.thresholdDb,
+        THRESHOLD_MIN_DB..THRESHOLD_MAX_DB,
+        { value -> change { it.copy(thresholdDb = value) } },
+        hint = stringResource(R.string.settings_threshold_hint),
+    ) { stringResource(R.string.settings_db, it) }
+    NumberInput(
+        stringResource(R.string.settings_hold),
+        talk.holdMs,
+        HOLD_MS,
+        { value -> change { it.copy(holdMs = value) } },
+        step = 50,
+        hint = stringResource(R.string.settings_hold_hint),
+    ) { stringResource(R.string.settings_ms, it) }
+    NumberInput(
+        stringResource(R.string.settings_tap_limit),
+        talk.tapLimitS,
+        TAP_LIMIT_S,
+        { value -> change { it.copy(tapLimitS = value) } },
+        step = 5,
+    ) { stringResource(R.string.settings_seconds, it) }
     ListStepper(
         stringResource(R.string.settings_quality),
         stringResource(R.string.settings_kbit, talk.bitrate / 1000),
@@ -177,9 +189,8 @@ private fun Advanced(ui: SoundUi, change: ((TalkChoice) -> TalkChoice) -> Unit) 
         talk.bitrate,
         { value -> change { it.copy(bitrate = value) } },
     )
+    if (!ui.active) return
     Column {
-        Fact(stringResource(R.string.settings_hold), stringResource(R.string.settings_ms, talk.holdMs))
-        if (!ui.active) return@Column
         Fact(stringResource(R.string.sound_you_hear), ui.audio.earwear ?: stringResource(R.string.sound_phone))
         Fact(stringResource(R.string.sound_microphone), if (ui.audio.phoneMic) stringResource(R.string.sound_phone) else ui.audio.earwear.orEmpty())
         Fact(
@@ -229,5 +240,6 @@ private fun LevelMeter(db: Float, thresholdDb: Int) {
     }
 }
 
-private val TAP_LIMITS = listOf(15, 30, 60, 120, 180, 300)
+private val TAP_LIMIT_S = 5..300
+private val HOLD_MS = 100..2000
 private val QUALITIES = listOf(16_000, 24_000, 32_000, 48_000)

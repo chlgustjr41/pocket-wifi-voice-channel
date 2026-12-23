@@ -7,15 +7,13 @@
     <string name="riders_web">Only on the web page</string>
     <string name="riders_people">People here: %1$d</string>
     <string name="riders_here">You are here</string>
-    <string name="riders_uses">Uses</string>
     <string name="riders_kind_app">WiFiVC app</string>
     <string name="riders_battery">Battery</string>
     <string name="riders_signal">Signal</string>
     <string name="riders_dbm">%1$d dBm</string>
-    <string name="riders_for_you">Only for you</string>
-    <string name="riders_mute">Mute for me</string>
+    <string name="riders_mute">Mute</string>
     <string name="riders_unmute">Hear again</string>
     <string name="riders_volume">Volume of this rider</string>
-    <string name="riders_remove">Remove from the channel</string>
+    <string name="riders_remove">Remove</string>
     <string name="riders_remove_ask">Remove %1$s from the channel?</string>
 </resources>

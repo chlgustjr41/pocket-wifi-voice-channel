@@ -351,11 +351,13 @@ update() {
 	prompt_apply
 }
 
-# The web page of the host phone. Empty when nobody is the host.
+# The web page of the host phone. Empty when nobody is the host. "open" is 1 when the host
+# wants no PIN: only then the join prompt shows the voice password.
 hub_set() {
-	read_values "url"
+	read_values "url open"
 	mkdir -p $STATE
 	if [ -n "$V_url" ]; then echo "$V_url" >$STATE/hub; else rm -f $STATE/hub; fi
+	if [ -n "$V_url" ] && [ "$V_open" = 1 ]; then : >$STATE/open; else rm -f $STATE/open; fi
 	rm -f $STATE/hub_seen
 }
 

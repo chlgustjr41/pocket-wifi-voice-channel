@@ -17,8 +17,6 @@
     <!-- Between the riders and the talk zone -->
     <string name="lock">Lock</string>
     <string name="other_app">Another app</string>
-    <string name="music_on">Music is on</string>
-    <string name="music_off">Music is off</string>
     <string name="unlock">Hold 2 s to unlock</string>
 
     <!-- The talk zone -->
@@ -31,7 +29,7 @@
     <string name="zone_muted">Mic is off</string>
     <string name="zone_muted_hint">Touch to switch it on</string>
     <string name="zone_hold">Hold to talk</string>
-    <string name="zone_tap">Touch to talk</string>
+    <string name="zone_tap">Toggle to talk</string>
     <string name="zone_stop_tap">Touch to stop</string>
     <string name="zone_voice">Just talk</string>
     <string name="zone_voice_hint">Touch to switch the mic off</string>
@@ -65,8 +63,6 @@
     <string name="ride_mic_off">Mic off</string>
     <string name="ride_sound">Sound</string>
     <string name="ride_sound_off">Sound off</string>
-    <string name="ride_music_less">Music quieter for you</string>
-    <string name="ride_music_more">Music louder for you</string>
     <string name="rider_down">Down</string>
     <string name="rider_running">On the way</string>
     <string name="run_go">Go</string>
@@ -75,7 +71,6 @@
     <string name="zone_other_wifi">Other Wi-Fi</string>
     <string name="zone_wifi_hint">Join the Wi-Fi of the group. Touch to open the Wi-Fi list.</string>
     <string name="zone_retry_hint">Touch to try again</string>
-    <string name="ride_controls">Controls</string>
     <string name="ride_no_dj">No DJ yet. Open Music</string>
     <string name="wifi_open">Wi-Fi</string>
     <string name="wifi_wrong_name">Wrong Wi-Fi: %1$s</string>
@@ -84,4 +79,9 @@
     <string name="wifi_right_spoken">Right Wi-Fi: %1$s</string>
     <string name="zone_wifi_hint_name">Join %1$s. Touch to open the Wi-Fi list.</string>
     <string name="ride_change_channel">Change the channel</string>
+    <string name="ride_me">%1$s (you)</string>
+    <string name="ride_media">Music and race</string>
+    <string name="ride_leave">Leave</string>
+    <string name="ride_leave_ask">You are the host. The music and the channel page stop for everybody.</string>
+    <string name="ride_mic_volume">How loud others hear you</string>
 </resources>

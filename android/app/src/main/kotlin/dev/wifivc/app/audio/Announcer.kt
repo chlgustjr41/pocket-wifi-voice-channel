@@ -4,17 +4,19 @@ import android.content.Context
 import androidx.annotation.StringRes
 import dev.wifivc.app.R
 import dev.wifivc.app.settings.Alerts
+import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.engine.Notice
 import dev.wifivc.engine.SignalLevel
+import dev.wifivc.engine.TalkMode
 import dev.wifivc.engine.model.RangeChange
 
 /** What a notice sounds like: a signal, and maybe some words. */
 internal class Announcement(val cue: Cue, @param:StringRes val words: Int? = null, val name: String? = null)
 
 /** Null when the rider does not need to hear it, or has switched it off. */
-internal fun announcement(notice: Notice, alerts: Alerts): Announcement? = when (notice) {
-    Notice.TalkStarted -> Announcement(Cue.TalkStart)
-    Notice.TalkStopped -> Announcement(Cue.TalkStop)
+internal fun announcement(notice: Notice, alerts: Alerts, mode: TalkMode): Announcement? = when (notice) {
+    Notice.TalkStarted -> Announcement(Cue.TalkStart).takeIf { alerts.voiceSound || mode != TalkMode.VOICE }
+    Notice.TalkStopped -> Announcement(Cue.TalkStop).takeIf { alerts.voiceSound || mode != TalkMode.VOICE }
     Notice.TalkTimedOut -> Announcement(Cue.TalkStop, R.string.say_talk_timed_out)
     Notice.TalkRefused -> Announcement(Cue.Refused)
     Notice.Connected -> Announcement(Cue.Connected, R.string.say_connected).takeIf { alerts.connection }
@@ -39,9 +41,9 @@ internal fun announcement(notice: Notice, alerts: Alerts): Announcement? = when 
 /** Tells riders what happened without making them look. */
 class Announcer(private val cues: CuePlayer, private val speech: Speech) {
     /** [texts] speaks the language of the app. */
-    fun announce(notice: Notice, alerts: Alerts, texts: Context) {
-        val what = announcement(notice, alerts) ?: return
+    fun announce(notice: Notice, settings: AppSettings, texts: Context) {
+        val what = announcement(notice, settings.alerts, settings.talk.mode) ?: return
         cues.play(what.cue)
-        if (alerts.speech && what.words != null) speech.say(texts.getString(what.words, what.name.orEmpty()))
+        if (settings.alerts.speech && what.words != null) speech.say(texts.getString(what.words, what.name.orEmpty()))
     }
 }

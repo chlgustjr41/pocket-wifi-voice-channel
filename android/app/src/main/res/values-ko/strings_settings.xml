@@ -18,18 +18,18 @@
     <!-- Talking -->
     <string name="settings_talking">말하기</string>
     <string name="settings_mode_hold_hint">큰 버튼을 누르는 동안 말해요.</string>
-    <string name="settings_mode_tap_hint">한 번 누르면 시작하고 다시 누르면 멈춰요.</string>
-    <string name="settings_mode_voice_hint">말하면 마이크가 열려요. 바람 소리에도 열릴 수 있어요.</string>
+    <string name="settings_mode_tap_hint">한 번 누르면 말하기가 켜지고, 다시 누르면 꺼져요.</string>
+    <string name="settings_mode_voice_hint">정한 크기보다 크게 말하면 마이크가 저절로 열려요. 너무 자주 열리거나 안 열리면 고급에서 기준 크기를 바꾸세요.</string>
     <string name="settings_tap_limit">이 시간이 지나면 저절로 멈춤</string>
     <string name="settings_sensitivity">민감도</string>
     <string name="settings_meter_needs_mic">소리 크기 표시는 마이크가 필요해요.</string>
     <string name="settings_meter">마이크 소리 크기 %1$d dB. %2$d dB부터 마이크가 열려요.</string>
     <string name="settings_level_open">소리 크기: %1$d dB. 마이크가 열렸어요.</string>
     <string name="settings_level_closed">소리 크기: %1$d dB. 마이크가 닫혀 있어요.</string>
-    <string name="settings_threshold">마이크가 열리는 크기</string>
+    <string name="settings_threshold">그냥 말하기: 마이크가 열리는 크기</string>
     <string name="settings_preset_normal">보통</string>
     <string name="settings_preset_wind">바람</string>
-    <string name="settings_hold">마지막 말 뒤에 마이크가 열려 있는 시간</string>
+    <string name="settings_hold">그냥 말하기: 말이 끝난 뒤 열려 있는 시간</string>
     <string name="settings_key">말하기 키</string>
     <string name="settings_key_none">없음</string>
     <string name="settings_key_up">볼륨 높이기</string>
@@ -76,4 +76,13 @@
     <string name="sound_device">마이크와 스피커</string>
     <string name="sound_phone_mic_short">휴대폰 마이크</string>
     <string name="sound_volumes">라이더마다 볼륨 조절</string>
+    <string name="settings_threshold_hint">목소리가 이 크기보다 커야 해요. -10에 가까우면 큰 목소리에만 열려서 바람 소리를 막아요. -60에 가까우면 작은 목소리에도 열려요.</string>
+    <string name="settings_hold_hint">길게 하면 잠깐 쉬어도 말이 끊기지 않아요.</string>
+    <string name="sound_effects">효과음</string>
+    <string name="sound_effect_touch">버튼 소리</string>
+    <string name="sound_effect_touch_hint">버튼을 누를 때 나는 짧은 소리예요. 꺼도 진동은 나요.</string>
+    <string name="sound_effect_voice">그냥 말하기로 마이크가 열리고 닫힐 때</string>
+    <string name="sound_effect_voice_hint">목소리가 기준 크기를 넘을 때 나는 소리예요.</string>
+    <string name="settings_size">버튼과 글자 크기</string>
+    <string name="settings_size_hint">앱 전체에 적용돼요.</string>
 </resources>

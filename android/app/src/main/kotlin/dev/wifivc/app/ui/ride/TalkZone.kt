@@ -5,7 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
@@ -86,12 +86,12 @@ fun TalkZone(zone: Zone, actions: ZoneActions, modifier: Modifier = Modifier) {
                 .painted(face.paint, border = 4.dp)
                 .then(touch)
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .fillMaxSize()
-                .padding(16.dp),
-            Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                .fillMaxWidth()
+                .padding(14.dp),
+            Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             Alignment.CenterHorizontally,
         ) {
-            AppIcon(face.icon, size = 64.dp)
+            AppIcon(face.icon, size = 48.dp)
             Text(face.word, style = Type.zone, textAlign = TextAlign.Center)
             if (face.hint != null) Text(face.hint, style = Type.strong, textAlign = TextAlign.Center)
         }

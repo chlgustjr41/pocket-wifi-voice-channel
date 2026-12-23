@@ -81,4 +81,7 @@
     <string name="other_host_keep">계속 호스트 하기</string>
     <string name="link_no_answer">응답 없음</string>
     <string name="trouble_no_answer">음성 서버가 5분 동안 응답하지 않았어요. 공유기가 켜져 있는지 확인하세요. Wi-Fi가 다시 연결되면 자동으로 다시 시도해요.</string>
+    <string name="number_type">숫자 입력</string>
+    <string name="number_use">이 숫자 쓰기</string>
+    <string name="volume_hint">25가 보통이고 100이 가장 커요.</string>
 </resources>

@@ -38,7 +38,7 @@ class MusicLogicTest {
                 queue = listOf(queueItem(2UL, "Snow", "Ari")),
             )
         }
-        val ui = musicUi(room, AppSettings(musicOn = false, musicLevel = 40), 5_000, voted = true, canCapture = true, appAllowed = true)
+        val ui = musicUi(room, AppSettings(musicOn = false, musicVolume = 40), 5_000, voted = true, canCapture = true, appAllowed = true)
         assertTrue(ui.isHost)
         assertTrue(ui.isMember)
         assertEquals(PlayerStatus.PAUSED, ui.status)
@@ -50,7 +50,7 @@ class MusicLogicTest {
         assertTrue(ui.voted)
         assertEquals(listOf(MusicRow(2UL, "Snow", "Band", "Ari", mine = false)), ui.queue)
         assertFalse(ui.musicOn)
-        assertEquals(40, ui.musicLevel)
+        assertEquals(40, ui.musicVolume)
         assertTrue(ui.canCapture)
     }
 

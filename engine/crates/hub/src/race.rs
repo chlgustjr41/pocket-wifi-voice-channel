@@ -41,6 +41,7 @@ struct Best {
 }
 
 struct Contest {
+    slope: Option<String>,
     course_m: Option<u32>,
     korean: bool,
     /// The fastest rider first.
@@ -56,21 +57,28 @@ pub struct Runs {
 
 impl Runs {
     /// Starts a new race and returns the rules for the chat.
-    pub fn start(&mut self, course_m: Option<u32>, korean: bool) -> String {
+    pub fn start(&mut self, slope: Option<String>, course_m: Option<u32>, korean: bool) -> String {
         self.riders.clear();
+        let length = course_m.map(|m| format!("{m} m"));
+        let about: Vec<_> = slope.clone().into_iter().chain(length).collect();
+        let about = if about.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", about.join(", "))
+        };
         self.contest = Some(Contest {
+            slope,
             course_m,
             korean,
             ranking: Vec::new(),
         });
-        let length = course_m.map_or_else(String::new, |m| format!(" ({m} m)"));
         if korean {
             format!(
-                "레이스를 시작합니다{length}. 출발할 때 /go, 도착하면 /goal이라고 채팅에 쓰세요. 기록과 순위를 여기에 알려 드립니다. 멈춘 상태에서만 쓰세요."
+                "레이스를 시작합니다{about}. 출발할 때 /go, 도착하면 /goal이라고 채팅에 쓰세요. 기록, 순위, 예상 속도를 여기에 알려 드립니다. 멈춘 상태에서만 쓰세요."
             )
         } else {
             format!(
-                "The race is on{length}. Write /go in the chat when you start and /goal when you are down. Your time and place appear here. Only write while you stand still."
+                "The race is on{about}. Write /go in the chat when you start and /goal when you are down. Your time, rank and estimated speed appear here. Only write while you stand still."
             )
         }
     }
@@ -135,6 +143,7 @@ impl Runs {
 
     pub fn race(&self) -> Option<Race> {
         self.contest.as_ref().map(|contest| Race {
+            slope: contest.slope.clone(),
             course_m: contest.course_m,
             ranking: contest
                 .ranking
@@ -172,17 +181,21 @@ impl Contest {
             time
         };
         self.ranking.sort_by_key(|best| best.time);
-        let place = self.ranking.iter().position(same).unwrap_or(0) + 1;
+        let rank = self.ranking.iter().position(same).unwrap_or(0) + 1;
         let (of, first) = (self.ranking.len(), &self.ranking[0]);
 
         let mut text = format!("{name} {}", clock(time));
         if let Some(kmh) = self.speed(time) {
-            text += &format!(", {kmh} km/h");
+            text += &if self.korean {
+                format!(", 약 {kmh} km/h")
+            } else {
+                format!(", about {kmh} km/h")
+            };
         }
         text += &if self.korean {
-            format!(". {of}명 중 {place}위.")
+            format!(". {of}명 중 {rank}위.")
         } else {
-            format!(". Place {place} of {of}.")
+            format!(". Rank {rank} of {of}.")
         };
         if own_best < time {
             text += &if self.korean {
@@ -191,7 +204,7 @@ impl Contest {
                 format!(" Own best {}.", clock(own_best))
             };
         }
-        if place > 1 {
+        if rank > 1 {
             text += &if self.korean {
                 format!(" 1위 {} {}.", first.name, clock(first.time))
             } else {
@@ -239,14 +252,18 @@ mod tests {
     #[test]
     fn a_race_ranks_the_best_runs() {
         let (mut runs, t) = (Runs::default(), Instant::now());
-        assert!(runs.start(Some(1000), false).contains("(1000 m)"));
+        let rules = runs.start(Some("Powder".into()), Some(1000), false);
+        assert!(
+            rules.contains("The race is on (Powder, 1000 m)."),
+            "{rules}"
+        );
         assert_eq!(runs.hear("Mina", "/go", t), (true, None));
         assert_eq!(runs.hear("Joon", "/go", t + s(5)), (true, None));
         assert_eq!(runs.of("mina"), RunState::Running);
         let (_, text) = runs.hear("Mina", "/goal", t + Duration::from_millis(100_450));
-        assert_eq!(text.unwrap(), "Mina 1:40.4, 36 km/h. Place 1 of 1.");
+        assert_eq!(text.unwrap(), "Mina 1:40.4, about 36 km/h. Rank 1 of 1.");
         let (_, text) = runs.hear("Joon", "/goal", t + s(85));
-        assert_eq!(text.unwrap(), "Joon 1:20.0, 45 km/h. Place 1 of 2.");
+        assert_eq!(text.unwrap(), "Joon 1:20.0, about 45 km/h. Rank 1 of 2.");
         assert_eq!(runs.of("Joon"), RunState::Down);
 
         // A slower second run keeps the best time.
@@ -254,7 +271,7 @@ mod tests {
         let (_, text) = runs.hear("MINA", "/goal", t + s(320));
         assert_eq!(
             text.unwrap(),
-            "MINA 2:00.0, 30 km/h. Place 2 of 2. Own best 1:40.4. First: Joon 1:20.0."
+            "MINA 2:00.0, about 30 km/h. Rank 2 of 2. Own best 1:40.4. First: Joon 1:20.0."
         );
         let race = runs.race().unwrap();
         assert_eq!(race.ranking[1].runs, 2);
@@ -269,7 +286,9 @@ mod tests {
     #[test]
     fn a_goal_without_a_go_gets_one_hint() {
         let (mut runs, t) = (Runs::default(), Instant::now());
-        runs.start(None, false);
+        assert!(runs.start(None, None, true).contains("시작합니다."));
+        assert!(runs.start(None, Some(500), false).contains("on (500 m)."));
+        runs.start(None, None, false);
         assert!(runs.hear("Mina", "/goal", t).1.unwrap().contains("/go"));
         assert_eq!(runs.hear("Mina", "/goal", t), (true, None));
         assert!(runs.race().unwrap().ranking.is_empty());
@@ -277,7 +296,7 @@ mod tests {
         runs.hear("Mina", "/go", t);
         runs.hear("Mina", "/go", t + s(10));
         let (_, text) = runs.hear("Mina", "/goal", t + s(40));
-        assert_eq!(text.unwrap(), "Mina 0:30.0. Place 1 of 1.");
+        assert_eq!(text.unwrap(), "Mina 0:30.0. Rank 1 of 1.");
     }
 
     #[test]

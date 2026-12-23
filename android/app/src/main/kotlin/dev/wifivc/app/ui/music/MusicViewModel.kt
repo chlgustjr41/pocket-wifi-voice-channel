@@ -98,8 +98,8 @@ class MusicViewModel @Inject constructor(
         viewModelScope.launch { settings.change { it.copy(musicOn = on) } }
     }
 
-    fun setMusicLevel(level: Int) {
-        viewModelScope.launch { settings.change { it.copy(musicLevel = level) } }
+    fun setMusicVolume(volume: Int) {
+        viewModelScope.launch { settings.change { it.copy(musicVolume = volume) } }
     }
 
     private companion object {

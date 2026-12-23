@@ -26,16 +26,16 @@ class RidersViewModel @Inject constructor(
 
     fun join(channelId: UInt) = room.engine.joinChannel(channelId)
 
-    fun setLevel(name: String, level: Int) {
-        viewModelScope.launch { settings.change { it.copy(riderLevels = withRiderLevel(it.riderLevels, name, level)) } }
+    fun setVolume(name: String, volume: Int) {
+        viewModelScope.launch { settings.change { it.copy(riderVolumes = withRiderVolume(it.riderVolumes, name, volume)) } }
     }
 
     fun setMusicOn(on: Boolean) {
         viewModelScope.launch { settings.change { it.copy(musicOn = on) } }
     }
 
-    fun setMusicLevel(level: Int) {
-        viewModelScope.launch { settings.change { it.copy(musicLevel = level) } }
+    fun setMusicVolume(volume: Int) {
+        viewModelScope.launch { settings.change { it.copy(musicVolume = volume) } }
     }
 
     fun remove(memberId: String) {

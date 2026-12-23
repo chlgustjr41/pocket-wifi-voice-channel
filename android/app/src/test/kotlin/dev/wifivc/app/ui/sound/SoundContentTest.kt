@@ -10,6 +10,7 @@ import dev.wifivc.app.assertMissing
 import dev.wifivc.app.assertShows
 import dev.wifivc.app.audio.AudioView
 import dev.wifivc.app.press
+import dev.wifivc.app.settings.Alerts
 import dev.wifivc.app.settings.AudioMode
 import dev.wifivc.app.settings.Language
 import dev.wifivc.app.settings.TalkChoice
@@ -33,11 +34,12 @@ internal class SoundContentTest(language: Language) : InBothLanguages(language) 
 
     private val calls = mutableListOf<String>()
     private var talk = TalkChoice()
-    private val actions = SoundActions({ calls += it.name }, { talk = it(talk) }, { calls += "mic" }, { calls += "riders" })
+    private var alerts = Alerts()
+    private val actions = SoundActions({ calls += it.name }, { talk = it(talk) }, { alerts = it(alerts) }, { calls += "mic" }, { calls += "riders" })
 
     private fun show(mode: TalkMode = TalkMode.HOLD, level: Float? = null, micAllowed: Boolean = true, active: Boolean = true) {
         talk = talk.copy(mode = mode)
-        rule.showApp(language = language) { SoundContent(SoundUi(talk, AudioMode.Earwear, active, AudioView()), level, micAllowed, actions, {}) }
+        rule.showApp(language = language) { SoundContent(SoundUi(talk, alerts, AudioMode.Earwear, active, AudioView()), level, micAllowed, actions, {}) }
     }
 
     @Test
@@ -93,5 +95,23 @@ internal class SoundContentTest(language: Language) : InBothLanguages(language) 
         rule.press(text(R.string.settings_key))
         rule.press(text(R.string.settings_key_none), exact = true)
         assertEquals(TalkKey.None, talk.key)
+    }
+
+    @Test
+    fun `just talk says where its limit is, and the limit explains itself`() {
+        show(TalkMode.VOICE)
+        rule.assertShows(text(R.string.settings_mode_voice_hint))
+        rule.press(text(R.string.settings_advanced))
+        rule.assertShows(text(R.string.settings_threshold_hint))
+    }
+
+    @Test
+    fun `sound effects can be switched off one by one`() {
+        show()
+        rule.press(text(R.string.sound_effects))
+        rule.press(text(R.string.sound_effect_touch))
+        assertEquals(false to true, alerts.touchSound to alerts.voiceSound)
+        rule.press(text(R.string.sound_effect_voice))
+        assertEquals(false to false, alerts.touchSound to alerts.voiceSound)
     }
 }

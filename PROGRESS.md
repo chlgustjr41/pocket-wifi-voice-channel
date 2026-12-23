@@ -37,6 +37,11 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-22: The host adds and removes voice channels, 1 to 8. The limit is in the router code (`good_channels`) and in the app.
 - 2026-12-22: Chat history (Jacob's request): keep (as before), 24 hours, or this session only, and a button to clear it now. The hub deletes the messages on the phone and tells every page and app. With "this session only" a new session also starts empty when the app was killed. What Mumble shows on an iPhone cannot be deleted from here.
 - 2026-12-22: The two fixed voice servers can have an own name. Without one they are "Router" (before: "Slope") and "Home test". "Me" and the server page also show the voice channel that the rider is in.
+- 2026-12-22: Ride screen, second change (Jacob's request). It has one view. The riders are in the middle, my own name first, with bars that show who speaks and how loud. The talk zone is smaller: 24% of the screen, at least 168 dp (spec: 45%, 280 dp). Channels, music and race, one rider, or my own settings take its place for a moment. They close with a cross or after 15 seconds without a touch. To talk, the rider closes the panel first; the talk key always works. "Leave" is a red button at the top.
+- 2026-12-22: All volumes go from 0 to 100. 100 is 4 times the normal loudness and 25 is normal. A limiter keeps loud voices clean. Older settings are changed to the new numbers once. The mic volume works after the "Just talk" limit, so it does not change when the mic opens.
+- 2026-12-22: The join page only helps to set up the voice app. The dashboard opens in the browser. The page has the voice password only when the host turns the PIN off. The router learns "no PIN" only from the signed-in app, never from the answer of the host address, because anybody on the Wi-Fi could take that address.
+- 2026-12-22: Race: the host saves slopes with a name and a length and chooses one at the start. The chat says "rank" and "estimated speed".
+- 2026-12-22: Exact numbers: slide, minus and plus, or type. The app has five sizes (80% to 120%). The tones for buttons and for "Just talk" can be turned off.
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
@@ -90,11 +95,11 @@ All voices, songs and settings in these tests are generated test data.
 
 | Test | Result |
 |---|---|
-| Rust unit tests | 119 pass |
-| Live voice tests (9) and room tests (10) against the test servers | pass. The song test failed once in 14 runs, see below |
+| Rust unit tests | 121 pass |
+| Live voice tests (9) and room tests (11) against the test servers | pass. The song test failed once in 14 runs, see below |
 | Live router tests on the stand-in (6) | pass |
-| App tests (467) and Android lint | pass |
-| Web page tests (76) | pass; page is 94 KB compressed |
+| App tests (483) and Android lint | pass |
+| Web page tests (73) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
 The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 13 runs passed, 6 of them on a quiet PC, each with no gap and no missed frame.
@@ -254,8 +259,8 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 | M-11 Another music app | Section 4 of the host guide, with your own music app and a downloaded playlist. Flight mode on, Wi-Fi on. Then use the buttons on the web page. Then lock the phone for 2 minutes. | The others hear the song, also with the locked phone. They do not hear their own voices again. The page shows the playlist and its buttons work. | ok with YouTube Music, 2026-12-21. Slider of the page fixed after this test. Spotify not tried |
 | M-12 Battery | Charge to 100%. 1 hour as host with music, then 1 hour as rider. Screen off. | Host: less than 15% in the hour. Rider: less than 8%. | |
 
-| M-14 New screens | Use both views of Ride, also with a swipe: mic, sound, music, touch a rider. Then each tab at the bottom. Open and close the hidden parts. | You find each thing without a search. Nothing is cut off. | |
-| M-15 Race | Host: start a race with 800 m. One rider uses the app, one the page, one the chat of Mumble. All write `/go`, then `/goal`, or touch the button. One writes a plain "go". End the race. | The chat shows the rules, each time, the speed and the place, and the ranking at the end. The plain "go" does nothing. The Go button is only there during the race. | |
+| M-14 New screens | On Ride touch the channel, the note, a rider and your own name. Look at the bars while somebody talks. Try rider volume 100 with music. Touch **Leave**. Then each tab at the bottom. Open and close the hidden parts. | You find each thing without a search. Nothing is cut off. | |
+| M-15 Race | Host: save a slope with 800 m and start a race on it. One rider uses the app, one the page, one the chat of Mumble. All write `/go`, then `/goal`, or touch the button. One writes a plain "go". End the race. | The chat shows the rules, each time, the estimated speed and the rank, and the ranking at the end. The plain "go" does nothing. The Go button is only there during the race. | |
 | M-16 Reconnect | Turn off the router for 6 minutes, then on. Also join another Wi-Fi once. | "No Wi-Fi" or "Other Wi-Fi" on the button. The app joins by itself when the right Wi-Fi is back. | |
 | M-17 Wi-Fi name | On Ride touch **Show the Wi-Fi name** and allow the location. Then join another Wi-Fi. | The name with a check, then "Wrong Wi-Fi" with the other name. | |
 | M-18 One-touch DJ | **Music**, **Host DJ**, **Play another app**, **Open the music app**, start a playlist. | Music plays for the others. The right music app opens. | |
@@ -270,7 +275,7 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 | M-5 Bright light | Use the Snow theme in the sun. | You can read names and buttons without shade. | |
 | M-8 Range | Walk away until the connection is lost. Come back. | The app warns before the loss, and joins again by itself within 5 seconds when the Wi-Fi is back. | |
 | R-5 Join prompt, Android | Failed on the S24 Ultra with the old address. After the fix (finding 16): update the app, sign in to the router once, forget the Wi-Fi and join it again. | "Sign in" appears. One tap shows the group's page. | 2026-12-21, S24 Ultra, real router: the prompt appears. 2026-12-22: the page came, but it stayed at "No host yet" (finding 18). Repeat with the new app: host first, then join the Wi-Fi. |
-| R-6 Join prompt, iPhone | The same with an iPhone, with **Show once** and with **Show at every join**. | The page opens by itself. After **Continue** Mumble connects. Write down if mobile data still works. | |
+| R-6 Join prompt, iPhone | The same with an iPhone, with **Show once** and with **Show at every join**. | The page opens by itself. The dashboard button opens Safari, and Mumble connects. Write down what the button did, and if mobile data still works. | |
 | R-10 App from the page | On another Android phone open `slope.lan`, type the PIN, touch **Download the Android app**. | The app downloads, installs and joins. | |
 
 R-1 to R-4 and R-7 to R-9 run again on the real router when it is here. Before the first change the app saves the old settings.

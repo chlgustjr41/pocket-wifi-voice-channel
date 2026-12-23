@@ -12,6 +12,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -28,18 +34,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,29 +68,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifivc.app.R
 import dev.wifivc.app.network.NameHidden
 import dev.wifivc.app.network.WifiProblem
+import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.AppIcon
 import dev.wifivc.app.ui.components.BareButton
-import dev.wifivc.app.ui.components.Card
 import dev.wifivc.app.ui.components.Corner
 import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.IconButton
-import dev.wifivc.app.ui.components.MyVolume
 import dev.wifivc.app.ui.components.gloveClick
 import dev.wifivc.app.ui.components.icon
 import dev.wifivc.app.ui.components.painted
 import dev.wifivc.app.ui.components.title
 import dev.wifivc.app.ui.music.clockText
-import dev.wifivc.app.ui.race.Ranking
-import dev.wifivc.app.ui.race.StopRace
-import dev.wifivc.app.ui.riders.ChannelTile
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.model.Member
 import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.PlayerAction
-import dev.wifivc.engine.model.Race
 import dev.wifivc.engine.model.RunState
 import kotlin.math.min
 import kotlinx.coroutines.delay
@@ -97,20 +97,24 @@ internal class RideActions(
     val silence: (Boolean) -> Unit,
     val player: (PlayerAction) -> Unit,
     val setMusicOn: (Boolean) -> Unit,
-    val setMusicLevel: (Int) -> Unit,
+    val setMusicVolume: (Int) -> Unit,
+    val setMicVolume: (Int) -> Unit,
+    val setVolume: (name: String, volume: Int) -> Unit,
+    val remove: (id: String) -> Unit,
     /** Writes one command into the chat. */
     val say: (String) -> Unit,
-    val openRider: (id: String) -> Unit,
     /** What helps with the Wi-Fi: its name, or the list of the phone. */
     val openWifi: () -> Unit,
-    val startRace: () -> Unit,
+    val startRace: (Slope?) -> Unit,
     val stopRace: () -> Unit,
     val changeChannel: (UInt) -> Unit,
+    val leave: () -> Unit,
 )
 
 @Composable
-fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, openRider: (String) -> Unit, model: RideViewModel = hiltViewModel()) {
+fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, model: RideViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
+    val voices = model.voices.collectAsStateWithLifecycle(Voices())
     val context = LocalContext.current
     val askMicrophone = rememberMicrophoneQuestion(model::microphoneAnswered)
     val askLocation = rememberLocationQuestion(model::refresh)
@@ -133,14 +137,29 @@ fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, 
         talk = model::talk,
         toggleTalk = model::toggleTalk,
     )
-    val actions = RideActions(model::setMuted, model::setSilent, model::player, model::setMusic, model::setMusicLevel, model::say, openRider, openWifi = {
-        when (ui?.wifi?.hidden) {
-            NameHidden.NotAllowed -> askLocation()
-            NameHidden.LocationOff -> context.openLocationSettings()
-            null -> context.openWifiSettings()
-        }
-    }, startRace = { model.startRace(korean) }, stopRace = model::stopRace, changeChannel = model::changeChannel)
-    ui?.let { RideContent(it, locked, onLock, go, zone, actions) }
+    val actions = RideActions(
+        mute = model::setMuted,
+        silence = model::setSilent,
+        player = model::player,
+        setMusicOn = model::setMusic,
+        setMusicVolume = model::setMusicVolume,
+        setMicVolume = model::setMicVolume,
+        setVolume = model::setVolume,
+        remove = model::remove,
+        say = model::say,
+        openWifi = {
+            when (ui?.wifi?.hidden) {
+                NameHidden.NotAllowed -> askLocation()
+                NameHidden.LocationOff -> context.openLocationSettings()
+                null -> context.openWifiSettings()
+            }
+        },
+        startRace = { model.startRace(it, korean) },
+        stopRace = model::stopRace,
+        changeChannel = model::changeChannel,
+        leave = model::leave,
+    )
+    ui?.let { RideContent(it, locked, onLock, go, zone, actions) { voices.value } }
 }
 
 private fun Context.openWifiSettings() = startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -148,70 +167,79 @@ private fun Context.openWifiSettings() = startActivity(Intent(Settings.ACTION_WI
 internal fun Context.openLocationSettings() = startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
 /**
- * The state and the big zone always stay. Between them are two views, side by
- * side: who is here, and everything else that a ride needs.
+ * Who is here always stays in the middle. Below it is the talk zone, and a panel can
+ * take its place for a moment: the channels, the music, one rider or me.
  */
 @Composable
-internal fun RideContent(ui: RideUi, locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, zone: ZoneActions, actions: RideActions) {
+internal fun RideContent(
+    ui: RideUi,
+    locked: Boolean,
+    onLock: (Boolean) -> Unit,
+    go: (Place) -> Unit,
+    zone: ZoneActions,
+    actions: RideActions,
+    voices: () -> Voices = { Voices() },
+) {
+    var panel by rememberSaveable { mutableStateOf(Panel.None) }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    val rider = ui.riders.firstOrNull { it.id == opened }
+    // A rider can leave while their settings are open.
+    val shown = panel.takeIf { !locked && ui.isConnected && (it != Panel.Rider || rider != null) } ?: Panel.None
+    val open = { next: Panel -> panel = if (shown == next) Panel.None else next }
+    BackHandler(shown != Panel.None) { panel = Panel.None }
+    LaunchedEffect(locked) { if (locked) panel = Panel.None }
     BoxWithConstraints(Modifier.fillMaxSize().background(LocalPalette.current.screen.area).safeDrawingPadding()) {
         val zoneHeight = max(maxHeight * Sizes.TALK_ZONE_SHARE, Sizes.talkZone)
+        val panelHeight = maxHeight * Sizes.PANEL_SHARE
         Column(Modifier.fillMaxSize().padding(horizontal = Sizes.edge, vertical = 8.dp), Arrangement.spacedBy(TIGHT)) {
-            Banner(ui, actions.openWifi.takeUnless { locked })
-            when {
-                locked -> {
-                    Riders(ui, null, Modifier.weight(1f))
-                    UnlockZone(onUnlock = { onLock(false) }, Modifier.fillMaxWidth().height(zoneHeight))
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+                Banner(ui, actions.openWifi.takeUnless { locked }, Modifier.weight(1f).fillMaxHeight())
+                if (!locked && ui.status != RideStatus.Offline) {
+                    // The host takes the music and the page along, so that needs a question.
+                    val leave = { if (ui.iAmHost && ui.isConnected) open(Panel.Leave) else actions.leave() }
+                    IconButton(stringResource(R.string.ride_leave), R.drawable.ic_leave, leave, Modifier.fillMaxHeight(), LocalPalette.current.danger)
                 }
-                ui.isConnected -> {
-                    Views(ui, onLock = { onLock(true) }, go, actions, Modifier.weight(1f))
-                    if (ui.run?.racing == true) GoButton(ui.run, actions.say)
-                    TalkZone(ui.zone, zone, Modifier.fillMaxWidth().height(zoneHeight))
-                }
+            }
+            if (locked) {
+                Riders(ui, voices, null, Modifier.weight(1f))
+                UnlockZone(onUnlock = { onLock(false) }, Modifier.fillMaxWidth().height(zoneHeight))
+            } else if (!ui.isConnected) {
                 // Nothing else works yet, so there is only one thing to touch.
-                else -> TalkZone(ui.zone, zone, Modifier.fillMaxWidth().weight(1f))
+                TalkZone(ui.zone, zone, Modifier.fillMaxWidth().weight(1f))
+            } else {
+                TopButtons(ui, shown, open, onLock = { onLock(true) })
+                Riders(ui, voices, { id ->
+                    val next = if (id == ui.myId) Panel.Me else Panel.Rider
+                    panel = if (shown == next && (next == Panel.Me || opened == id)) Panel.None else next
+                    opened = id
+                }, Modifier.weight(1f), chosen = rider?.id.takeIf { shown == Panel.Rider || shown == Panel.Me })
+                if (ui.run?.racing == true) GoButton(ui.run, actions.say)
+                AnimatedContent(shown, transitionSpec = { slideInVertically { it } + fadeIn() togetherWith slideOutVertically { it } + fadeOut() }, label = "panel") { now ->
+                    if (now == Panel.None) {
+                        TalkZone(ui.zone, zone, Modifier.fillMaxWidth().heightIn(min = zoneHeight))
+                    } else {
+                        PanelBox(now, ui, rider, go, actions, onClose = { panel = Panel.None }, Modifier.heightIn(max = panelHeight))
+                    }
+                }
             }
         }
     }
 }
 
-/** The channel opens the list of channels. The button next to it, or a swipe, opens the controls. */
+/** The channel opens the list of channels, the note opens the music and the race. */
 @Composable
-private fun Views(ui: RideUi, onLock: () -> Unit, go: (Place) -> Unit, actions: RideActions, modifier: Modifier) {
-    val pager = rememberPagerState { VIEWS }
-    val scope = rememberCoroutineScope()
-    var choosing by rememberSaveable { mutableStateOf(false) }
-    val controls = !choosing && pager.targetPage == CONTROLS
-    BackHandler(choosing) { choosing = false }
-    Column(modifier, Arrangement.spacedBy(TIGHT)) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
-            ChannelButton(ui.channel, choosing, { choosing = !choosing }, Modifier.weight(1f).fillMaxHeight())
-            BareButton(
-                stringResource(R.string.ride_controls),
-                R.drawable.ic_controls,
-                {
-                    choosing = false
-                    scope.launch { pager.animateScrollToPage(if (controls) RIDERS else CONTROLS) }
-                },
-                Modifier.fillMaxHeight().semantics { selected = controls },
-                if (controls) LocalPalette.current.main else LocalPalette.current.plain,
-            )
-            BareButton(stringResource(R.string.lock), R.drawable.ic_lock, onLock, Modifier.fillMaxHeight())
-        }
-        if (choosing) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(TIGHT)) {
-                ui.channels.forEach { tile ->
-                    ChannelTile(tile) {
-                        choosing = false
-                        if (!tile.mine) actions.changeChannel(tile.id)
-                        scope.launch { pager.scrollToPage(RIDERS) }
-                    }
-                }
-            }
-        } else {
-            HorizontalPager(pager, Modifier.weight(1f), pageSpacing = Sizes.gap, verticalAlignment = Alignment.Top) { view ->
-                if (view == RIDERS) Riders(ui, actions.openRider, Modifier.fillMaxSize()) else Controls(ui, go, actions)
-            }
-        }
+private fun TopButtons(ui: RideUi, shown: Panel, open: (Panel) -> Unit, onLock: () -> Unit) {
+    val palette = LocalPalette.current
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        ChannelButton(ui.channel, shown == Panel.Channels, { open(Panel.Channels) }, Modifier.weight(1f).fillMaxHeight())
+        BareButton(
+            stringResource(R.string.ride_media),
+            R.drawable.ic_music,
+            { open(Panel.Media) },
+            Modifier.fillMaxHeight().semantics { selected = shown == Panel.Media },
+            if (shown == Panel.Media) palette.main else palette.plain,
+        )
+        BareButton(stringResource(R.string.lock), R.drawable.ic_lock, onLock, Modifier.fillMaxHeight())
     }
 }
 
@@ -231,22 +259,6 @@ private fun ChannelButton(name: String?, open: Boolean, onClick: () -> Unit, mod
             Text(name ?: change, Modifier.weight(1f), style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             AppIcon(if (open) R.drawable.ic_up else R.drawable.ic_down)
         }
-    }
-}
-
-@Composable
-private fun Controls(ui: RideUi, go: (Place) -> Unit, actions: RideActions) {
-    val palette = LocalPalette.current
-    val micOff = ui.muted || ui.deafened
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(TIGHT)) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(TIGHT)) {
-            val one = Modifier.weight(1f).fillMaxHeight()
-            IconButton(stringResource(if (micOff) R.string.ride_mic_off else R.string.ride_mic), if (micOff) R.drawable.ic_mic_off else R.drawable.ic_mic, { actions.mute(!micOff) }, one, if (micOff) palette.warn else palette.plain)
-            IconButton(stringResource(if (ui.deafened) R.string.ride_sound_off else R.string.ride_sound), if (ui.deafened) R.drawable.ic_deafened else R.drawable.ic_volume, { actions.silence(!ui.deafened) }, one, if (ui.deafened) palette.warn else palette.plain)
-            IconButton(ui.audio.earwear ?: stringResource(R.string.sound_phone), ui.audioMode.icon, { go(Place.Sound) }, one)
-        }
-        Music(ui.music, go, actions)
-        Race(ui, go, actions)
     }
 }
 
@@ -273,32 +285,9 @@ private fun GoButton(run: RunUi, say: (String) -> Unit) {
     )
 }
 
-/** The best times during a race. Before one, the host starts it here. */
-@Composable
-private fun Race(ui: RideUi, go: (Place) -> Unit, actions: RideActions) {
-    val palette = LocalPalette.current
-    val race = ui.race
-    if (race != null) {
-        Card(title = stringResource(R.string.race_title)) { Ranking(race) }
-        if (ui.iAmHost) StopRace(actions.stopRace)
-        return
-    }
-    if (ui.iAmHost) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(TIGHT)) {
-            GloveButton(stringResource(R.string.race_start), R.drawable.ic_flag, actions.startRace, Modifier.weight(1f).fillMaxHeight(), palette.host)
-            GloveButton(
-                if (ui.courseM > 0) stringResource(R.string.race_metres, ui.courseM) else stringResource(R.string.race_measure),
-                R.drawable.ic_ruler,
-                { go(Place.Race) },
-                Modifier.weight(1f).fillMaxHeight(),
-            )
-        }
-    }
-}
-
 /** One word for the voice channel, and below it the Wi-Fi: its name, and whether it is the right one. */
 @Composable
-private fun Banner(ui: RideUi, onClick: (() -> Unit)?) {
+private fun Banner(ui: RideUi, onClick: (() -> Unit)?, modifier: Modifier) {
     val palette = LocalPalette.current
     val (paint, icon, word) = when (ui.status) {
         RideStatus.Offline -> Triple(palette.card, R.drawable.ic_signal_off, R.string.status_offline)
@@ -314,8 +303,7 @@ private fun Banner(ui: RideUi, onClick: (() -> Unit)?) {
     val openWifi = stringResource(R.string.wifi_open)
     CompositionLocalProvider(LocalContentColor provides paint.text) {
         Column(
-            Modifier
-                .fillMaxWidth()
+            modifier
                 .painted(paint)
                 .then(if (onClick != null) Modifier.gloveClick(label = openWifi, onClick = onClick) else Modifier)
                 .heightIn(min = Sizes.touch)
@@ -366,17 +354,26 @@ private fun Small(@DrawableRes icon: Int, text: String, description: String) {
 }
 
 @Composable
-private fun Riders(ui: RideUi, onClick: ((String) -> Unit)?, modifier: Modifier) {
+private fun Riders(ui: RideUi, voices: () -> Voices, onClick: ((String) -> Unit)?, modifier: Modifier, chosen: String? = null) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.spacedBy(TIGHT)) {
-        if (ui.riders.isEmpty() && ui.isConnected) {
-            Box(Modifier.fillMaxWidth().padding(top = 16.dp), Alignment.Center) {
-                Text(stringResource(R.string.nobody_here), color = LocalPalette.current.quiet, style = Type.title)
-            }
-        }
         ui.riders.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(TIGHT)) {
-                pair.forEach { rider -> RiderTile(rider, onClick?.let { open -> { open(rider.id) } }, Modifier.weight(1f).fillMaxHeight()) }
+                pair.forEach { rider ->
+                    RiderTile(
+                        rider,
+                        onClick?.let { open -> { open(rider.id) } },
+                        Modifier.weight(1f).fillMaxHeight(),
+                        isMe = rider.id == ui.myId,
+                        isOpen = rider.id == chosen,
+                        levels = { voices().of(rider.id) },
+                    )
+                }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        if (ui.riders.size <= 1 && ui.isConnected) {
+            Box(Modifier.fillMaxWidth().padding(top = 16.dp), Alignment.Center) {
+                Text(stringResource(R.string.nobody_here), color = LocalPalette.current.quiet, style = Type.title)
             }
         }
     }
@@ -384,7 +381,15 @@ private fun Riders(ui: RideUi, onClick: ((String) -> Unit)?, modifier: Modifier)
 
 /** The tile of one rider. Talking changes the color, the border and the icon. */
 @Composable
-fun RiderTile(rider: Member, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun RiderTile(
+    rider: Member,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    isMe: Boolean = false,
+    /** The settings of this rider are open. */
+    isOpen: Boolean = false,
+    levels: (() -> List<Float>)? = null,
+) {
     val palette = LocalPalette.current
     val paint = when {
         rider.talking -> palette.talk
@@ -397,19 +402,22 @@ fun RiderTile(rider: Member, onClick: (() -> Unit)?, modifier: Modifier = Modifi
         Column(
             modifier
                 .painted(paint)
-                .then(if (rider.talking) Modifier.border(6.dp, palette.screen.text, Corner) else Modifier)
+                .then(if (rider.talking) Modifier.border(6.dp, palette.screen.text, Corner) else if (isOpen) Modifier.border(4.dp, palette.main.area, Corner) else Modifier)
                 .then(if (onClick != null) Modifier.gloveClick(onClick = onClick) else Modifier.semantics(mergeDescendants = true) { })
                 .semantics { stateDescription = spoken }
                 .heightIn(min = 76.dp)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             Arrangement.Center,
         ) {
-            Text(rider.name, style = Type.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (isMe) stringResource(R.string.ride_me, rider.name) else rider.name, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(state.icon, size = 22.dp)
-                val facts = listOfNotNull(rider.battery?.let { stringResource(R.string.percent, it.toInt()) }, rider.signalDbm?.toString())
+                // On the Ride screen the signal is one touch away, so the voice has room.
+                val facts = listOfNotNull(rider.battery?.let { stringResource(R.string.percent, it.toInt()) }, rider.signalDbm?.toString().takeIf { levels == null })
                 val text = if (state.isNews || facts.isEmpty()) spoken else facts.joinToString("  ")
-                Text(text, style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // The bars say that somebody talks. Then the words can make room.
+                if (levels == null || !rider.talking) Text(text, Modifier.weight(1f), style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (levels != null && (rider.talking || !state.isNews)) VoiceBars(levels, if (rider.talking) Modifier.weight(1f).height(28.dp) else Modifier.width(44.dp).height(28.dp))
             }
         }
     }
@@ -429,33 +437,6 @@ private fun Member.state(): RiderState = when {
     kind == MemberKind.WEB -> RiderState(R.drawable.ic_globe, R.string.rider_web, isNews = false)
     kind == MemberKind.APP -> RiderState(R.drawable.ic_battery, R.string.rider_here, isNews = false)
     else -> RiderState(R.drawable.ic_phone, R.string.rider_mumble)
-}
-
-/** The song with its buttons for everybody, and one line for these ears. */
-@Composable
-private fun Music(music: MusicBar, go: (Place) -> Unit, actions: RideActions) {
-    if (music !is MusicBar.Music) {
-        GloveButton(stringResource(R.string.ride_no_dj), R.drawable.ic_music, { go(Place.Music) }, Modifier.fillMaxWidth())
-        return
-    }
-    val openMusic = stringResource(R.string.host_open_music)
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(TIGHT), Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).gloveClick(label = openMusic) { go(Place.Music) }.heightIn(min = Sizes.touch),
-            Arrangement.spacedBy(8.dp),
-            Alignment.CenterVertically,
-        ) {
-            AppIcon(R.drawable.ic_music)
-            val nothing = if (music.buttons == MusicButtons.None) R.string.other_app else R.string.music_idle
-            Text(music.title ?: stringResource(nothing), style = Type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        if (music.buttons == MusicButtons.Player) {
-            val (word, icon) = if (music.playing) R.string.action_pause to R.drawable.ic_pause else R.string.action_play to R.drawable.ic_play
-            BareButton(stringResource(word), icon, { actions.player(if (music.playing) PlayerAction.Pause else PlayerAction.Play) }, paint = LocalPalette.current.main)
-            BareButton(stringResource(R.string.action_next), R.drawable.ic_next, { actions.player(PlayerAction.Next) })
-        }
-    }
-    if (music.volume != null) MyVolume(music.volume.on, music.volume.level, actions.setMusicOn, actions.setMusicLevel)
 }
 
 @Composable
@@ -487,8 +468,5 @@ private fun Activity.openAppSettings() =
 
 private const val GO = "/go"
 private const val GOAL = "/goal"
-private const val VIEWS = 2
-private const val RIDERS = 0
-private const val CONTROLS = 1
 private const val SECOND_MS = 1_000L
 private val TIGHT = 10.dp

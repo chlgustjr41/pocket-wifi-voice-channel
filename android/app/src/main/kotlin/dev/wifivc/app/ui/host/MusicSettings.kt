@@ -27,6 +27,7 @@ import dev.wifivc.app.ui.components.FoldRow
 import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.ListStepper
+import dev.wifivc.app.ui.components.NumberInput
 import dev.wifivc.app.ui.components.PlainRow
 import dev.wifivc.app.ui.components.SwitchRow
 import dev.wifivc.app.ui.components.title
@@ -101,21 +102,13 @@ private fun Advanced(choice: HostChoice, actions: MusicSettingsActions) {
         { value -> actions.change { it.copy(musicBitrate = value) } },
     )
     if (choice.duck) {
-        ListStepper(
-            stringResource(R.string.host_duck_percent),
-            stringResource(R.string.percent, choice.duckPercent),
-            DUCK_PERCENTS,
-            choice.duckPercent,
-            { value -> actions.change { it.copy(duckPercent = value) } },
-        )
+        NumberInput(stringResource(R.string.host_duck_percent), choice.duckPercent, 0..100, { value -> actions.change { it.copy(duckPercent = value) } }, step = 5) {
+            stringResource(R.string.percent, it)
+        }
     }
-    ListStepper(
-        stringResource(R.string.host_upload_max),
-        stringResource(R.string.host_mb, choice.maxUploadMb),
-        UPLOAD_MB,
-        choice.maxUploadMb,
-        { value -> actions.change { it.copy(maxUploadMb = value) } },
-    )
+    NumberInput(stringResource(R.string.host_upload_max), choice.maxUploadMb, UPLOAD_MB, { value -> actions.change { it.copy(maxUploadMb = value) } }, step = 5) {
+        stringResource(R.string.host_mb, it)
+    }
     ListStepper(
         stringResource(R.string.host_upload_total),
         if (choice.maxUploadsTotalMb >= MB_PER_GB) stringResource(R.string.host_gb, choice.maxUploadsTotalMb / MB_PER_GB) else stringResource(R.string.host_mb, choice.maxUploadsTotalMb),
@@ -140,6 +133,5 @@ private fun Advanced(choice: HostChoice, actions: MusicSettingsActions) {
 
 private const val MB_PER_GB = 1024
 private val BITRATES = listOf(64_000, 96_000, 128_000)
-private val DUCK_PERCENTS = listOf(0, 25, 50, 75)
-private val UPLOAD_MB = listOf(5, 10, 30, 50, 100, 200)
+private val UPLOAD_MB = 5..200
 private val STORAGE_MB = listOf(512, 1024, 2048, 4096, 8192)

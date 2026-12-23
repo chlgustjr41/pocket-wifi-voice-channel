@@ -2,15 +2,16 @@ package dev.wifivc.app.ui.race
 
 import android.Manifest
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,17 +20,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifivc.app.R
 import dev.wifivc.app.core.may
+import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.slope.LengthUnit
 import dev.wifivc.app.slope.SlopeEnd
 import dev.wifivc.app.slope.SlopeProblem
@@ -41,9 +45,10 @@ import dev.wifivc.app.ui.components.ConfirmCard
 import dev.wifivc.app.ui.components.Fact
 import dev.wifivc.app.ui.components.Field
 import dev.wifivc.app.ui.components.GloveButton
+import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.Hint
-import dev.wifivc.app.ui.components.MainButton
 import dev.wifivc.app.ui.components.Notice
+import dev.wifivc.app.ui.components.PlainRow
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.Segments
 import dev.wifivc.app.ui.ride.openLocationSettings
@@ -69,8 +74,9 @@ fun RaceScreen(onBack: () -> Unit, model: RaceViewModel = hiltViewModel()) {
         },
         cancel = model::cancel,
         openLocation = context::openLocationSettings,
-        setLength = model::setLength,
-        start = { model.start(korean) },
+        save = model::save,
+        remove = model::remove,
+        start = { model.start(it, korean) },
         stop = model::stop,
     )
     ui?.let { RaceContent(it, actions, onBack) }
@@ -80,77 +86,93 @@ internal class RaceActions(
     val measure: (SlopeEnd) -> Unit,
     val cancel: () -> Unit,
     val openLocation: () -> Unit,
-    val setLength: (Int) -> Unit,
-    val start: () -> Unit,
+    val save: (Slope) -> Unit,
+    val remove: (Slope) -> Unit,
+    val start: (Slope?) -> Unit,
     val stop: () -> Unit,
 )
 
 @Composable
 internal fun RaceContent(ui: RaceUi, actions: RaceActions, onBack: () -> Unit) {
+    // Without any slope, adding one is the first thing to do. A measurement goes on while the host looks around.
+    var wantsNew by rememberSaveable { mutableStateOf(false) }
+    val adding = wantsNew || ui.slope != SlopeState()
     Screen(stringResource(R.string.race_title), onBack) {
-        if (ui.race != null) {
-            Card { Ranking(ui.race) }
-            StopRace(actions.stop)
+        RaceBox(ui.race, ui.slopes, ui.mayStart, actions.start, actions.stop, onManage = null)
+        if (ui.race != null) return@Screen
+        if (ui.slopes.isNotEmpty()) {
+            Group(title = stringResource(R.string.race_slopes)) { ui.slopes.forEach { SavedSlope(it, actions.remove) } }
+        }
+        if (adding) {
+            NewSlope(ui.slope, actions, onSaved = { wantsNew = false })
         } else {
-            Length(ui, actions.setLength)
-            Measure(ui.slope, actions)
-            if (ui.slope.measuring == null) TypeLength(actions.setLength)
-            if (ui.mayStart) MainButton(stringResource(R.string.race_start), R.drawable.ic_flag, actions.start, paint = LocalPalette.current.host)
+            GloveButton(stringResource(R.string.race_add), R.drawable.ic_plus, { wantsNew = true }, Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
-private fun Int.metres() = if (this == 0) stringResource(R.string.race_course_none) else stringResource(R.string.race_metres, this)
-
-@Composable
-private fun Length(ui: RaceUi, setLength: (Int) -> Unit) {
-    Card {
-        Text(stringResource(R.string.race_course), style = Type.strong)
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Sizes.gap), Alignment.CenterVertically) {
-            Text(ui.courseM.metres(), Modifier.weight(1f), style = Type.talk)
-            if (ui.courseM > 0) BareButton(stringResource(R.string.race_clear), R.drawable.ic_trash, { setLength(0) }, height = Sizes.indoorTouch)
+private fun SavedSlope(slope: Slope, onRemove: (Slope) -> Unit) {
+    PlainRow {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(slope.name, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Hint(stringResource(R.string.race_metres, slope.metres))
+            }
+            BareButton(stringResource(R.string.race_remove, slope.name), R.drawable.ic_trash, { onRemove(slope) }, height = Sizes.indoorTouch)
         }
-        val measured = ui.slope.length?.takeIf { it.metres == ui.courseM }
-        Hint(if (measured != null) stringResource(R.string.race_error, measured.errorM) else stringResource(R.string.race_what_for))
     }
 }
 
-/** For the official length from a slope map, in the unit of the map. */
+/** The name and the length: from a slope map in the unit of the map, or measured here. */
 @Composable
-private fun TypeLength(setLength: (Int) -> Unit) {
+private fun NewSlope(slope: SlopeState, actions: RaceActions, onSaved: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
     var typed by rememberSaveable { mutableStateOf("") }
     var unit by rememberSaveable { mutableStateOf(LengthUnit.Metre) }
-    val focus = LocalFocusManager.current
     val metres = metresOf(typed, unit)
-    val save = {
-        if (metres != null) {
-            setLength(metres)
-            typed = ""
-            focus.clearFocus()
+    val measured = slope.length
+    LaunchedEffect(measured) {
+        if (measured != null) {
+            typed = measured.metres.toString()
+            unit = LengthUnit.Metre
         }
     }
-    Card(title = stringResource(R.string.race_by_hand)) {
-        Segments(LengthUnit.entries.map { it to it.symbol }, unit, { unit = it })
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Sizes.gap), Alignment.CenterVertically) {
-            Field(
-                stringResource(R.string.race_course),
-                typed,
-                { typed = it },
-                Modifier.weight(1f),
-                keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                actions = KeyboardActions(onDone = { save() }),
-            )
-            BareButton(stringResource(R.string.race_use), R.drawable.ic_check, save, paint = LocalPalette.current.main, height = Sizes.indoorTouch, enabled = metres != null)
-        }
-        Hint(
-            when {
+    Card(title = stringResource(R.string.race_add)) {
+        Field(
+            stringResource(R.string.race_name),
+            name,
+            { name = it.take(NAME_CHARS) },
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+        )
+        Field(
+            stringResource(R.string.race_course),
+            typed,
+            { typed = it },
+            hint = when {
                 typed.isBlank() -> stringResource(R.string.race_by_hand_hint)
-                metres == null -> stringResource(R.string.race_range)
+                metres == null -> null
+                measured?.metres == metres -> stringResource(R.string.race_error, measured.errorM)
                 else -> "= " + stringResource(R.string.race_metres, metres)
             },
+            error = if (typed.isNotBlank() && metres == null) stringResource(R.string.race_range) else null,
+            keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        )
+        Segments(LengthUnit.entries.map { it to it.symbol }, unit, { unit = it })
+        GloveButton(
+            stringResource(R.string.race_save),
+            R.drawable.ic_check,
+            {
+                if (metres != null) actions.save(Slope(name.trim(), metres))
+                onSaved()
+            },
+            Modifier.fillMaxWidth(),
+            LocalPalette.current.main,
+            enabled = metres != null && name.isNotBlank(),
         )
     }
+    Text(stringResource(R.string.race_measure), style = Type.title)
+    Measure(slope, actions)
 }
 
 @Composable
@@ -190,12 +212,44 @@ private fun Measure(slope: SlopeState, actions: RaceActions) {
     }
 }
 
+/**
+ * Before a race the host starts one here and says on which slope. During the race it is
+ * the ranking for everybody. [onManage] is null where the slopes are on the same page.
+ */
+@Composable
+internal fun RaceBox(race: Race?, slopes: List<Slope>, mayStart: Boolean, onStart: (Slope?) -> Unit, onStop: () -> Unit, onManage: (() -> Unit)?) {
+    val palette = LocalPalette.current
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val wide = Modifier.fillMaxWidth()
+    if (race != null) {
+        val about = listOfNotNull(race.slope, race.courseM?.let { stringResource(R.string.race_metres, it.toInt()) })
+        Card(title = (listOf(stringResource(R.string.race_title)) + about).joinToString(" · ")) { Ranking(race) }
+        if (mayStart) StopRace(onStop)
+        return
+    }
+    if (!mayStart) return
+    if (!choosing) {
+        GloveButton(stringResource(R.string.race_start), R.drawable.ic_flag, { choosing = true }, wide, palette.host)
+        return
+    }
+    val start = { slope: Slope? ->
+        choosing = false
+        onStart(slope)
+    }
+    Text(stringResource(R.string.race_which), style = Type.title)
+    slopes.forEach { slope ->
+        GloveButton(slope.name + "  " + stringResource(R.string.race_metres, slope.metres), R.drawable.ic_flag, { start(slope) }, wide, palette.host)
+    }
+    GloveButton(stringResource(R.string.race_no_slope), R.drawable.ic_flag, { start(null) }, wide)
+    if (onManage != null) GloveButton(stringResource(R.string.race_edit), R.drawable.ic_ruler, onManage, wide)
+}
+
 /** The best time of each rider, the fastest first. */
 @Composable
 internal fun Ranking(race: Race) {
     if (race.ranking.isEmpty()) Text(stringResource(R.string.race_no_times))
     race.ranking.forEachIndexed { index, best ->
-        val speed = best.kmh?.let { "  " + stringResource(R.string.race_kmh, it.toInt()) }.orEmpty()
+        val speed = best.kmh?.let { "  " + stringResource(R.string.race_about_kmh, it.toInt()) }.orEmpty()
         Fact("${index + 1}. ${best.name}", raceTime(best.bestMs.toLong()) + speed)
     }
 }
@@ -215,3 +269,6 @@ internal fun StopRace(onStop: () -> Unit) {
 internal fun raceTime(ms: Long): String = "%d:%02d.%d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60, ms / 100 % 10)
 
 private const val SENSELESS_M = 1000
+
+/** The hub cuts longer names. */
+private const val NAME_CHARS = 40

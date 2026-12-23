@@ -14,7 +14,7 @@ pub use codec::{CodecError, Encoder, Profile};
 pub use duck::{DuckSettings, Ducker};
 pub use gate::{Gate, GateSettings, level_db};
 pub use jitter::JitterBuffer;
-pub use mixer::{Mixed, Mixer};
+pub use mixer::{MAX_GAIN, Mixed, Mixer, amplify};
 pub use resample::Resampler;
 
 pub const SAMPLE_RATE: u32 = 48_000;

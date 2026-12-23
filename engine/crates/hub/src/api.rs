@@ -198,9 +198,8 @@ async fn identity(
     Ok(Json(hub.identity(&challenge.nonce)?))
 }
 
-/// "open": this host asks for no PIN, so the page of the router shows the voice password.
-async fn router_check(State(hub): Hub) -> &'static str {
-    if hub.needs_pin() { "on" } else { "open" }
+async fn router_check() -> &'static str {
+    "on"
 }
 
 async fn open_session(

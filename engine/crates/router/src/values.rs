@@ -117,16 +117,18 @@ pub fn prompt_input(prompt: &PromptSettings) -> Result<Input, RouterError> {
     Ok(Input::default().with("mode", mode).with("note", note))
 }
 
-pub fn hub_input(url: Option<&str>) -> Result<Input, RouterError> {
+pub fn hub_input(url: Option<&str>, open: bool) -> Result<Input, RouterError> {
     let Some(url) = url else {
-        return Ok(Input::default().with("url", ""));
+        return Ok(Input::default().with("url", "").with("open", "0"));
     };
     let address = url
         .trim_end_matches('/')
         .strip_prefix("http://")
         .and_then(|a| a.parse::<SocketAddrV4>().ok());
     match address.filter(|a| a.ip().is_private()) {
-        Some(address) => Ok(Input::default().with("url", format!("http://{address}"))),
+        Some(address) => Ok(Input::default()
+            .with("url", format!("http://{address}"))
+            .with("open", if open { "1" } else { "0" })),
         None => Err(RouterError::BadValue {
             field: Field::HubAddress,
         }),
@@ -332,12 +334,16 @@ mod tests {
             "http://a b:1",
             "slope.lan",
         ] {
-            assert_eq!(refused(hub_input(Some(url))), Field::HubAddress, "{url}");
+            assert_eq!(
+                refused(hub_input(Some(url), false)),
+                Field::HubAddress,
+                "{url}"
+            );
         }
-        let good = hub_input(Some("http://192.168.8.5:8080/"))
+        let good = hub_input(Some("http://192.168.8.5:8080/"), true)
             .unwrap()
             .into_bytes();
-        assert_eq!(good, b"url=http://192.168.8.5:8080\n");
+        assert_eq!(good, b"url=http://192.168.8.5:8080\nopen=1\n");
     }
 
     #[test]

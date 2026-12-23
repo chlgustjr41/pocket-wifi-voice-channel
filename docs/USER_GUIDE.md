@@ -6,7 +6,7 @@ WiFiVC lets your group talk on the slope without internet. A small router in the
 ## What you need from the host
 
 - The Wi-Fi name and its password
-- The group PIN (4 digits)
+- The group PIN (4 digits), if the host uses one
 
 ## iPhone
 
@@ -19,15 +19,15 @@ The Wi-Fi on the slope has no internet, so install the voice app before you go.
 
 ### On the slope
 
-1. Join the group's Wi-Fi. A page opens by itself. Tap **Continue**, then **Done**.
-   If no page opens, go to step 2.
-2. Open **Safari** and go to `slope.lan`.
-3. Type your name and the group PIN. Tap **Join**. The music page opens.
-4. Tap **Connect**, then **Connect in Mumble**. Later you find this under **Voice**. If nothing happens, type the values from the page into Mumble: **Favourite Servers**, then **+**.
+1. Join the group's Wi-Fi. A page opens by itself. It shows how to set up the voice app.
+2. Tap **Open the dashboard in the browser**. If the browser does not open, tap **Done**, open **Safari** and type `slope.lan`.
+3. Type your name, and the group PIN if it asks. Tap **Join**. The music page opens. Your name is at the top.
+4. Tap **Connect**, then **Connect in Mumble**. Later you find this under **Voice**. If nothing happens, type the values from the page into Mumble: **Favourite Servers**, then **+**. The user name is your choice.
 5. Accept the certificate when Mumble asks.
 
+**Mumble stays on "Connecting"?** Turn mobile data off, only while you join. You can turn it on again when you are connected.
+
 Keep the page in Safari to control the music, to chat and to see who is online. You talk in Mumble.
-You can also type your name and the PIN in the page that opened by itself. It works the same until you close it.
 
 ### Music
 
@@ -38,8 +38,8 @@ go to the next song and choose a song. This changes the music for everybody. If 
 
 You need Android 8 or newer, on a phone with a 64-bit ARM processor. Almost every phone since 2018 has one.
 
-1. Join the group's Wi-Fi. Tap **Continue** on the page that opens.
-2. Open your browser, go to `slope.lan`, and type your name and the group PIN.
+1. Join the group's Wi-Fi. Tap **Sign in** if your phone shows it.
+2. Tap **Open the dashboard in the browser**, or open your browser and go to `slope.lan`. Type your name, and the group PIN if it asks.
 3. Open **Voice** and tap **Download the Android app**. If the button is missing, the host has turned it off.
 4. Open the file. If your phone asks, allow installs from this browser.
 5. Open WiFiVC and follow the 6 steps. The voice password is on the web page, under **Voice**.
@@ -52,19 +52,33 @@ You can also use another Mumble app for Android, for example Mumla.
 |---|---|
 | Hold the big button | You talk. Let go to stop. |
 | Hold the talk key (a volume key) | The same, also with the screen off. Choose the key in **Me**, **Sound and mic**. |
-| Touch the button with the sliders, or swipe to the left | You see the second view: mic, sound, music and race. |
-| Touch **Mic** | Your microphone is off. Touch it again to come back. |
-| Touch **Sound** | You hear nothing and nobody hears you. Touch it again to come back. |
-| Touch the minus or plus | The music gets quieter or louder, only for you. |
+| Look at the riders | You are the first. The bars show who speaks and how loud. |
+| Touch your own name | You change how loud the others hear you. The buttons for mic, sound and earwear are here too. |
 | Touch a rider | You change how loud you hear this rider. Nobody else hears the change. |
 | Touch the name of the channel | You see all voice channels. Touch one to go there. |
+| Touch the note | You control the music and its volume for you, and see the race. |
 | Touch **Lock** | Snow and sleeves cannot press buttons. Hold **Hold 2 s to unlock** to open. |
+| Touch the red **Leave** | You leave the voice channel. |
 | Touch the bar at the bottom | **Ride**, **Chat**, **Music** and **Me** (sound, volume of each rider, name, theme). Hosts also have **Host**. |
+
+Names, channels and music open in the place of the talk button. Close them with the cross, or wait 15 seconds.
+
+Volumes go from 0 to 100. 25 is normal, 100 is the loudest. Use minus and plus, slide on the number, or touch the
+number to type it.
+
+Under **Me**, **Sound and mic** you choose how you talk:
+
+- **Hold to talk**: you talk while you touch the button.
+- **Toggle to talk**: one touch starts, the next one stops.
+- **Just talk**: your mic opens when you speak louder than a limit. Change the limit under **Advanced**.
+
+**Sound effects** on the same page turns off the tone of the buttons, or the tone when **Just talk** opens the mic.
+**Me**, **Button and text size** makes the whole app smaller or bigger.
 
 ### Race
 
 When the host starts a race, a **Go** button appears above the talk button. Touch it at the start and touch **Goal** at the bottom. The chat
-shows your time and your place. On an iPhone use the same buttons on the page, or write `/go` and `/goal` in the chat. The slash is important.
+shows your time, your rank and your estimated speed. On an iPhone use the same buttons on the page, or write `/go` and `/goal` in the chat. The slash is important.
 
 With gloves, turn on the touch sensitivity setting of your phone. On a Galaxy it is under Settings, Display.
 
@@ -93,7 +107,7 @@ Open **Me**, then **Sound and mic**.
 Phones look for a sign-in page on every new Wi-Fi. The router uses this to show you the group's page. It
 does not read what you do on the internet, and pages with `https://` are never changed.
 
-After **Continue** your phone treats this Wi-Fi as normal. Some phones then stop using mobile data until you
+After **Stay on this Wi-Fi** your phone treats this Wi-Fi as normal. Some phones then stop using mobile data until you
 leave the Wi-Fi.
 
 ## When something does not work
@@ -101,6 +115,7 @@ leave the Wi-Fi.
 | Problem | Try this |
 |---|---|
 | `slope.lan` does not open | Type `http://slope.lan` with `http://` in front. Turn off VPN and "Private Relay" for this Wi-Fi. |
+| Mumble or Mumla stays on "Connecting" | Turn mobile data off, only while you join the voice channel. Turn your VPN off. |
 | The page says that no host is online | The host has to start the host mode. Then the page changes by itself. You can still talk. |
 | Android says that the app was not installed | The phone is too old for it. Use Mumla and the web page. |
 | Wrong PIN | Ask the host. After 5 wrong tries, wait a minute. |

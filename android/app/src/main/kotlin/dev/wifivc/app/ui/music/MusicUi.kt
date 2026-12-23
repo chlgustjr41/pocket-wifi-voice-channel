@@ -35,7 +35,7 @@ data class MusicUi(
     val queue: List<MusicRow>,
     /** For these ears only. */
     val musicOn: Boolean,
-    val musicLevel: Int,
+    val musicVolume: Int,
     /** May press play, pause and so on for everybody. */
     val mayControl: Boolean,
     /** The app on the host phone that plays instead of the queue. */
@@ -67,7 +67,7 @@ internal fun musicUi(room: RoomState, settings: AppSettings, positionMs: Long, v
         voted = voted,
         queue = room.queue.map { MusicRow(it.id, it.track.title, it.track.artist, it.addedBy, mine = it.addedById == hub?.myId) },
         musicOn = settings.musicOn,
-        musicLevel = settings.musicLevel,
+        musicVolume = settings.musicVolume,
         mayControl = hub != null && (hub.isMine || (hub.ridersControl && hub.role == Role.MEMBER)),
         app = room.app,
         canCapture = canCapture,

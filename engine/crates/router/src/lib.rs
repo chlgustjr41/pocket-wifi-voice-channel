@@ -328,8 +328,9 @@ impl Router {
     }
 
     /// Where `slope.lan` and the join prompt lead. None when the host stops.
-    pub async fn set_hub(&self, url: Option<String>) -> Result<(), RouterError> {
-        self.ask("wifivc hub_set", hub_input(url.as_deref())?, SHORT)
+    /// `open`: the host wants no PIN, so the prompt also shows the voice password.
+    pub async fn set_hub(&self, url: Option<String>, open: bool) -> Result<(), RouterError> {
+        self.ask("wifivc hub_set", hub_input(url.as_deref(), open)?, SHORT)
             .await
             .map(drop)
     }
