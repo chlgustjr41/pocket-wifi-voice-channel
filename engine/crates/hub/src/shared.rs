@@ -427,11 +427,12 @@ impl Shared {
 
     pub fn state(&self, you: You) -> HubState {
         let inner = self.inner.lock();
-        let app = inner.music.app.as_ref();
-        let app = if you.role >= Role::Member {
-            app.cloned()
+        let (app, race) = (inner.music.app.as_ref(), inner.runs.race());
+        let (app, race, races) = if you.role >= Role::Member {
+            (app.cloned(), race, inner.runs.older().to_vec())
         } else {
-            app.map(OtherApp::for_guests)
+            let race = race.as_ref().map(Race::for_guests);
+            (app.map(OtherApp::for_guests), race, Vec::new())
         };
         HubState {
             hub: HubInfo {
@@ -453,8 +454,8 @@ impl Shared {
             player: inner.music.player.clone(),
             queue: inner.music.queue.clone(),
             app,
-            race: inner.runs.race(),
-            races: inner.runs.older().to_vec(),
+            race,
+            races,
         }
     }
 
@@ -820,7 +821,12 @@ impl Shared {
         self.backend.on_event(event);
         let Some(json) = write(event) else { return };
         let for_guests = match event {
-            ServerEvent::Chat { .. } | ServerEvent::ChatRemoved { .. } => None,
+            ServerEvent::Chat { .. }
+            | ServerEvent::ChatRemoved { .. }
+            | ServerEvent::Races { .. } => None,
+            ServerEvent::Race { race } => write(&ServerEvent::Race {
+                race: race.as_ref().map(Race::for_guests),
+            }),
             ServerEvent::App { app } => write(&ServerEvent::App {
                 app: app.as_ref().map(OtherApp::for_guests),
             }),

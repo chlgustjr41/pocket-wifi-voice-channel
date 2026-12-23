@@ -55,6 +55,7 @@ The group hears what the app plays, also without internet when the playlist is d
 1. **Music**, **Host DJ**, then **YouTube Music**, **Spotify** or **Another app**. The first two only show when they are on
    the phone. Android asks for the microphone the first time, and for a recording every time. If it asks what to share,
    choose the whole screen. WiFiVC takes only the sound, never the picture. After that, YouTube Music or Spotify opens by itself.
+   With these two buttons the group hears only that app. With **Another app** it hears every app that plays media or a game.
 2. Touch **Allow access** and turn on **WiFiVC**. Only the first time. Then you and the riders see the songs and
    can control them. Without it the group only hears the music.
    If Android says "Restricted setting": open the app info of WiFiVC, touch the three dots, then

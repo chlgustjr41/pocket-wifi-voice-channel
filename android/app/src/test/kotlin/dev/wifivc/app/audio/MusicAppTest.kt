@@ -114,17 +114,26 @@ class MusicAppTest {
         allow(true)
         player("old.player", state(PlaybackState.STATE_PAUSED), "Wind")
         player("new.player", state(PlaybackState.STATE_PLAYING), "Snow")
-        MusicApp(context).start(told::add)
+        MusicApp(context).start(null, told::add)
         assertEquals("Snow", told.last()?.title)
         // Nobody knows its real name here.
         assertEquals("new.player", told.last()?.app?.name)
     }
 
     @Test
+    fun `when the host has chosen an app the others do not count`() {
+        allow(true)
+        player("chosen.player", state(PlaybackState.STATE_PAUSED), "Wind")
+        player("other.player", state(PlaybackState.STATE_PLAYING), "Snow")
+        MusicApp(context).start("chosen.player", told::add)
+        assertEquals("Wind", told.last()?.title)
+    }
+
+    @Test
     fun `the keys of this app are not a music app`() {
         allow(true)
         player(context.packageName, state(PlaybackState.STATE_PLAYING), "WiFiVC")
-        MusicApp(context).start(told::add)
+        MusicApp(context).start(null, told::add)
         assertEquals(listOf<AppPlayer?>(null), told)
     }
 
@@ -133,7 +142,7 @@ class MusicAppTest {
         allow(true)
         player("first.player", state(PlaybackState.STATE_PAUSED), "Wind")
         val second = shadowOf(player("second.player", state(PlaybackState.STATE_PLAYING), "Snow"))
-        MusicApp(context).start(told::add)
+        MusicApp(context).start(null, told::add)
         val paused = state(PlaybackState.STATE_PAUSED)
         second.setPlaybackState(paused)
         second.executeOnPlaybackStateChanged(paused)
@@ -147,7 +156,7 @@ class MusicAppTest {
         allow(true)
         val playing = shadowOf(player("a.player", state(PlaybackState.STATE_PLAYING), "Wind"))
         val app = MusicApp(context)
-        app.start(told::add)
+        app.start(null, told::add)
         app.stop()
         told.clear()
         playing.executeOnMetadataChanged(song("Snow"))
@@ -160,7 +169,7 @@ class MusicAppTest {
         allow(false)
         player("a.player", state(PlaybackState.STATE_PLAYING), "Wind")
         val app = MusicApp(context)
-        app.start(told::add)
+        app.start(null, told::add)
         assertFalse(app.allowed.value)
         told.clear()
         app.refreshAccess()

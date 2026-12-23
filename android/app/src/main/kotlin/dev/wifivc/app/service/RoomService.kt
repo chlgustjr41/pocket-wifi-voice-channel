@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
@@ -256,6 +257,9 @@ class RoomService : LifecycleService() {
     private fun startCapture(intent: Intent) {
         if (!canCapture || !running) return
         val consent = IntentCompat.getParcelableExtra(intent, CONSENT, Intent::class.java) ?: return
+        val app = intent.getStringExtra(ONLY_APP)
+        // When it cannot be found, nothing is better than the sound of everything.
+        val uid = app?.let { uidOf(it) ?: return }
         showInStatusBar(capturing = true)
         val projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, consent) ?: return
         capture?.close()
@@ -263,9 +267,16 @@ class RoomService : LifecycleService() {
         capture = CapturePump(
             room.engine,
             projection,
-            onStart = { lifecycleScope.launch { if (capture != null) musicApp.start(room.engine::setApp) } },
+            uid,
+            onStart = { lifecycleScope.launch { if (capture != null) musicApp.start(app, room.engine::setApp) } },
             onEnd = { lifecycleScope.launch { stopCapture() } },
         )
+    }
+
+    private fun uidOf(app: String): Int? = try {
+        packageManager.getPackageUid(app, 0)
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
     }
 
     private fun stopCapture() {
@@ -317,6 +328,7 @@ class RoomService : LifecycleService() {
         private const val CAPTURE = "capture"
         private const val STOP_CAPTURE = "stopCapture"
         private const val CONSENT = "consent"
+        private const val ONLY_APP = "app"
         private const val FIND_WIFI_MS = 1_000L
         private const val REPORT_EVERY_MS = 2_000L
         private const val WIFI_NAME_EVERY_MS = 15_000L
@@ -337,8 +349,9 @@ class RoomService : LifecycleService() {
             context.startService(intent(context, MICROPHONE))
         }
 
-        fun startCapture(context: Context, consent: Intent) {
-            context.startService(intent(context, CAPTURE).putExtra(CONSENT, consent))
+        /** Only the sound of [app] goes to the group, or that of all apps when it is null. */
+        fun startCapture(context: Context, consent: Intent, app: String?) {
+            context.startService(intent(context, CAPTURE).putExtra(CONSENT, consent).putExtra(ONLY_APP, app))
         }
 
         fun stopCapture(context: Context) {

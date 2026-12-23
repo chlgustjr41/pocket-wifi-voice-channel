@@ -27,6 +27,8 @@ val canCapture: Boolean
 class CapturePump(
     private val engine: Engine,
     private val projection: MediaProjection,
+    /** The only app whose sound the group gets, or null for all apps. */
+    private val uid: Int?,
     private val onStart: () -> Unit,
     private val onEnd: () -> Unit,
 ) : AutoCloseable {
@@ -55,7 +57,8 @@ class CapturePump(
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
             .addMatchingUsage(AudioAttributes.USAGE_GAME)
             .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-            .excludeUid(Process.myUid())
+            // Android takes only one of the two.
+            .apply { if (uid != null) addMatchingUid(uid) else excludeUid(Process.myUid()) }
             .build()
         val format = AudioFormat.Builder()
             .setSampleRate(SAMPLE_RATE)

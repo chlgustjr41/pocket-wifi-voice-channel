@@ -146,7 +146,7 @@ fun MusicScreen(go: (Place) -> Unit, model: MusicViewModel = hiltViewModel()) {
 
 /**
  * Android asks which app to share. When we know the app already, it only asks for a yes:
- * the sound of the whole phone is recorded, but no picture and nothing of our own.
+ * it calls that the whole screen, but we take only the sound of this one app, and no picture.
  */
 private fun MediaProjectionManager.question(look: MusicLook?): Intent =
     if (look != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

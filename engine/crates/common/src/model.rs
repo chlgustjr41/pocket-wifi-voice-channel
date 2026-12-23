@@ -103,6 +103,16 @@ pub struct Race {
     pub tries: Vec<RaceTry>,
 }
 
+impl Race {
+    /// Guests may see the ranking of now, but not when who was on the slope.
+    pub fn for_guests(&self) -> Self {
+        Self {
+            tries: Vec::new(),
+            ..self.clone()
+        }
+    }
+}
+
 /// One run from "/go" to "/goal".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]

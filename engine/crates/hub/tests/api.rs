@@ -1061,6 +1061,8 @@ async fn a_race_listens_to_every_chat() {
     assert!(hub.start_race(None, Some(5), false).is_err(), "too short");
     let name = Some("Powder\n".into());
     hub.start_race(name, Some(500), false).unwrap();
+    let guest = s.join("Look", None).await;
+    let mut guest_socket = s.connect(&guest).await;
     let race = &event(&mut socket, "race").await["race"];
     assert_eq!(
         (&race["courseM"], &race["slope"]),
@@ -1106,6 +1108,26 @@ async fn a_race_listens_to_every_chat() {
         let races = event(&mut socket, "races").await["races"].clone();
         if races[0]["ranking"].as_array().is_some_and(|r| r.len() == 3) {
             break;
+        }
+    }
+    // A guest sees the ranking, but no list of runs and no older leaderboards.
+    let (_, look) = s.call(Method::GET, "/api/state", Some(&guest), None).await;
+    assert_eq!(look["races"], json!([]));
+    let mut most = 0;
+    loop {
+        let next = tokio::time::timeout(Duration::from_secs(5), guest_socket.next()).await;
+        let Message::Text(text) = next.unwrap().unwrap().unwrap() else {
+            continue;
+        };
+        let event: Value = serde_json::from_str(&text).unwrap();
+        assert_ne!(event["type"], "races");
+        if event["type"] == "race" {
+            assert_eq!(event["race"]["tries"], json!([]));
+            let ranked = event["race"]["ranking"].as_array().unwrap().len();
+            if most == 3 && ranked == 0 {
+                break;
+            }
+            most = most.max(ranked);
         }
     }
     hub.delete_race(race.id);

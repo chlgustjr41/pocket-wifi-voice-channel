@@ -97,7 +97,7 @@ class MusicViewModel @Inject constructor(
     /** [consent] is what Android gave us after the host agreed to the recording. */
     fun startCapture(consent: Intent, look: MusicLook?) {
         opened.value = look
-        RoomService.startCapture(context, consent)
+        RoomService.startCapture(context, consent, look?.app)
     }
 
     fun stopCapture() = RoomService.stopCapture(context)

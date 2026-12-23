@@ -42,9 +42,9 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-22: The join page only helps to set up the voice app. The dashboard opens in the browser. The page has the voice password only when the host turns the PIN off. For that the router needs two things: the signed-in app has said "no PIN", and the host page says it at this moment. The first alone could be old, and the second alone could come from anybody who takes the address of the host.
 - 2026-12-22: Race: the host saves slopes with a name and a length and chooses one at the start. The chat says "rank" and "estimated speed".
 - 2026-12-22: Exact numbers: slide, minus and plus, or type. The app has five sizes (80% to 120%). The tones for buttons and for "Just talk" can be turned off.
-- 2026-12-22: Leaderboards (Jacob's request). The host resets the ranking and the race goes on. The old ones stay under "Earlier" for 24 hours, 20 at most, in `races.json` of the hub. The host can delete one for everybody. Every run is in a list, 200 at most. A rider saves a leaderboard with a title on the own phone (`boards.json`). Only the app shows all this, the page does not yet.
+- 2026-12-22: Leaderboards (Jacob's request). The host resets the ranking and the race goes on. The old ones stay under "Earlier" for 24 hours, 20 at most, in `races.json` of the hub. The host can delete one for everybody. Every run is in a list, 200 at most. A rider saves a leaderboard with a title on the own phone (`boards.json`). Only the app shows all this, the page does not yet. Guests without the PIN get only the ranking of now.
 - 2026-12-22: The Music tab looks like the player of YouTube Music or Spotify while that app plays: neutral surfaces, the color only as an accent, the cover on the phone that plays. The app is known by its name. The panel on the Ride screen always has the normal look (Jacob's request).
-- 2026-12-22: The list in Android's own window for sharing cannot be changed by an app. So the Music tab has a button for each of the two apps. From Android 14 on, such a button asks only for the whole screen, without a list of apps, and the music app opens when the sound is on.
+- 2026-12-22: The list in Android's own window for sharing cannot be changed by an app. So the Music tab has a button for each of the two apps. From Android 14 on, such a button asks only for the whole screen, without a list of apps, and the music app opens when the sound is on. The group then hears only this app.
 - 2026-12-22: Music and race on the Ride screen share one box with a fixed height (58% of the screen).
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
@@ -102,7 +102,7 @@ All voices, songs and settings in these tests are generated test data.
 | Rust unit tests | 123 pass |
 | Live voice tests (9) and room tests (11) against the test servers | pass. The song test failed 2 times in 20 runs, see below |
 | Live router tests on the stand-in (6) | pass |
-| App tests (506) and Android lint | pass |
+| App tests (507) and Android lint | pass |
 | Web page tests (73) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
 

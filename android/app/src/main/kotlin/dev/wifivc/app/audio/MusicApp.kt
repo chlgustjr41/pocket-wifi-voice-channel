@@ -38,6 +38,7 @@ class MusicApp @Inject constructor(@ApplicationContext private val context: Cont
     private val main = Handler(Looper.getMainLooper())
     private val _allowed = MutableStateFlow(isAllowed())
     private var tell: ((AppPlayer?) -> Unit)? = null
+    private var only: String? = null
     private var players = emptyList<MediaController>()
     private var chosen: MediaController? = null
 
@@ -56,8 +57,9 @@ class MusicApp @Inject constructor(@ApplicationContext private val context: Cont
         override fun onQueueChanged(queue: MutableList<MediaSession.QueueItem>?) = update()
     }
 
-    /** Reports what the music app plays until [stop], or null when nobody knows. */
-    fun start(tell: (AppPlayer?) -> Unit) {
+    /** Reports what the music app plays until [stop], or null when nobody knows. With [only] all other apps do not count. */
+    fun start(only: String?, tell: (AppPlayer?) -> Unit) {
+        this.only = only
         this.tell = tell
         watch()
     }
@@ -107,7 +109,7 @@ class MusicApp @Inject constructor(@ApplicationContext private val context: Cont
 
     private fun take(found: List<MediaController>) {
         players.forEach { it.unregisterCallback(onChange) }
-        players = found.filter { it.packageName != context.packageName }
+        players = found.filter { if (only != null) it.packageName == only else it.packageName != context.packageName }
         players.forEach { it.registerCallback(onChange, main) }
         update()
     }
