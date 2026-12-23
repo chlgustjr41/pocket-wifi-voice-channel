@@ -326,6 +326,24 @@ class RideScreenTest {
         assertEquals(listOf("say:/go", "say:/goal"), did)
     }
 
+    @Test
+    fun aRiderThrowsTheRunAwayAfterAQuestion() {
+        val state = mutableStateOf(running(RunState.NONE, racing = true))
+        rule.showApp { RideContent(state.value, false, {}, {}, fake.actions, actions) }
+        val cancel = { rule.onNodeWithContentDescription(english(R.string.run_cancel)) }
+        cancel().assertDoesNotExist()
+        state.value = running(RunState.RUNNING, racing = true)
+        rule.waitForIdle()
+        cancel().tap()
+        rule.waitForIdle()
+        rule.press(english(R.string.run_keep))
+        assertEquals(emptyList<String>(), did)
+        cancel().tap()
+        rule.waitForIdle()
+        rule.press(english(R.string.run_drop))
+        assertEquals(listOf("say:/cancel"), did)
+    }
+
     private fun racing(joon: Member, isHost: Boolean = true) = ui(
         busyRoom.copy(
             hub = if (isHost) hub(isMine = true, Role.HOST) else hub(),

@@ -13,6 +13,7 @@ import dev.wifivc.app.audio.hasButtons
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.RoomState
 import dev.wifivc.engine.SignalLevel
+import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.PlayerStatus
 
 /** The line in the status bar that shows the channel and has the buttons for it. */
@@ -31,14 +32,17 @@ class RoomNotification(private val context: Context) {
             .setContentIntent(open)
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-        val actions = if (state.hub?.isMine == true && state.app.hasButtons) {
+        val actions = if (state.hasMusicButtons) {
             val playing = state.player?.status == PlayerStatus.PLAYING
             val play = if (playing) Triple(RoomService.PAUSE, R.string.action_pause, R.drawable.ic_pause)
             else Triple(RoomService.PLAY, R.string.action_play, R.drawable.ic_play)
-            listOf(play, Triple(RoomService.NEXT, R.string.action_next, R.drawable.ic_next), state.muteAction())
+            listOf(play, Triple(RoomService.NEXT, R.string.action_next, R.drawable.ic_next))
         } else {
-            listOf(state.muteAction(), Triple(RoomService.LEAVE, R.string.action_leave, R.drawable.ic_leave))
-        }
+            emptyList()
+        } + state.muteAction() + Triple(RoomService.LEAVE, R.string.action_leave, R.drawable.ic_leave)
+        // The look of a player has room for all buttons, and shows the most important ones without opening the notification.
+        val first = setOf(0, actions.size - 2, actions.size - 1)
+        builder.setStyle(Notification.MediaStyle().setShowActionsInCompactView(*first.toIntArray()))
         actions.forEach { (action, text, icon) ->
             val intent = PendingIntent.getService(context, 0, RoomService.intent(context, action), PendingIntent.FLAG_IMMUTABLE)
             builder.addAction(Notification.Action.Builder(Icon.createWithResource(context, icon), texts.getString(text), intent).build())
@@ -70,3 +74,7 @@ class RoomNotification(private val context: Context) {
         private const val CHANNEL = "room"
     }
 }
+
+/** This phone is the host, its DJ is in the channel, and there is a song that plays or waits. */
+internal val RoomState.hasMusicButtons: Boolean
+    get() = hub?.isMine == true && members.any { it.kind == MemberKind.DJ } && (player?.item != null || queue.isNotEmpty()) && app.hasButtons

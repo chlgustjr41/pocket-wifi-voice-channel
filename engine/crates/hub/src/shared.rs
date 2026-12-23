@@ -597,6 +597,11 @@ impl Shared {
         match command {
             Command::Go => return self.mark(name, RunMark::Go),
             Command::Goal => return self.mark(name, RunMark::Goal),
+            Command::Cancel => {
+                let answer = self.inner.lock().runs.cancel(name);
+                self.refresh_members();
+                return self.tell_all(ChatSource::Race, &answer);
+            }
             _ => {}
         }
         let (answer, skips) = {
@@ -631,7 +636,9 @@ impl Shared {
                     let done = matches!(skip, Skip::Done { .. });
                     (command::next_track(&skip, korean), done)
                 }
-                Command::Go | Command::Goal | Command::Unknown => (command::unknown(korean), false),
+                Command::Go | Command::Goal | Command::Cancel | Command::Unknown => {
+                    (command::unknown(korean), false)
+                }
             }
         };
         if skips {

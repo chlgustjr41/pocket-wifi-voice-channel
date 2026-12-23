@@ -38,17 +38,21 @@ data class Resorts(
     val changed: Set<String> = emptySet(),
     /** Came with the app and is deleted. */
     val hasRemoved: Boolean = false,
+    /** For each resort the ids of the runs that the host has added. */
+    val ownRuns: Map<String, Set<String>> = emptyMap(),
 )
 
 internal fun ResortChanges.over(builtIn: List<Resort>): Resorts {
     val own = saved.associateBy { it.id }
-    val ids = builtIn.map { it.id }
-    val all = builtIn.filter { it.id !in removed || it.id in own }.map { own[it.id] ?: it } + saved.filter { it.id !in ids }
+    val files = builtIn.associateBy { it.id }
+    val ids = files.keys
+    val all = builtIn.filter { it.id !in removed || it.id in own }.map { own[it.id]?.copy(picture = it.picture) ?: it } + saved.filter { it.id !in ids }
     return Resorts(
         all.sortedBy { it.name.lowercase() },
         all.firstOrNull { it.id == chosen },
         changed = ids.filter { it in own }.toSet(),
         hasRemoved = removed.any { it in ids },
+        ownRuns = own.mapValues { (id, resort) -> resort.runs.map { it.id }.toSet() - files[id]?.runs.orEmpty().map { it.id }.toSet() },
     )
 }
 

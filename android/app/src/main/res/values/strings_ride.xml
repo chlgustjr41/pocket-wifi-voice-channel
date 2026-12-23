@@ -67,6 +67,10 @@
     <string name="rider_running">On the way</string>
     <string name="run_go">Go</string>
     <string name="run_goal">Goal</string>
+    <string name="run_cancel">Cancel this run</string>
+    <string name="run_cancel_ask">Throw this run away? It gets no time.</string>
+    <string name="run_keep">Keep going</string>
+    <string name="run_drop">Throw away</string>
     <string name="run_record">Record this run</string>
     <string name="rider_silenced">Muted</string>
     <string name="zone_no_wifi">No Wi-Fi</string>

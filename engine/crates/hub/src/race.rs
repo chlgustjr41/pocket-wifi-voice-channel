@@ -276,6 +276,21 @@ impl Runs {
         }
     }
 
+    /// A rider throws the own run away. Nothing of it is kept. The answer is for the chat.
+    pub fn cancel(&mut self, name: &str) -> String {
+        let is_running = self.of(name).0 == RunState::Running;
+        if is_running {
+            self.riders.remove(&name.to_lowercase());
+        }
+        let line = match (self.is_korean(), is_running) {
+            (true, true) => "이번 기록을 취소했어요.",
+            (true, false) => "취소할 기록이 없어요.",
+            (false, true) => "The run is cancelled. It has no time.",
+            (false, false) => "There is no run to cancel.",
+        };
+        card(name, &[vec![line.into()]])
+    }
+
     pub fn forget_old(&mut self, now: Instant) {
         self.riders.retain(|_, run| match run {
             Run::Since(start, _) => now.duration_since(*start) < LONGEST_RUN,
@@ -529,6 +544,23 @@ mod tests {
         assert_eq!(runs.mark("Mina", RunMark::Cancel, t + s(3), 8), None);
         assert_eq!(runs.of("Mina"), (RunState::None, None));
         assert!(runs.race().unwrap().tries.is_empty());
+    }
+
+    #[test]
+    fn a_rider_throws_a_run_away() {
+        let (mut runs, t) = (Runs::default(), Instant::now());
+        runs.start(None, None, false, 1);
+        say(&mut runs, "Mina", "/go", t, 0);
+        assert!(runs.cancel("mina").contains("cancelled"));
+        assert_eq!(runs.of("Mina"), (RunState::None, None));
+        let race = runs.race().unwrap();
+        assert!(race.tries.is_empty() && race.ranking.is_empty());
+        // Who is down has a time already, and it stays.
+        say(&mut runs, "Mina", "/go", t, 0);
+        say(&mut runs, "Mina", "/goal", t + s(60), 0);
+        assert!(runs.cancel("Mina").contains("no run"));
+        assert_eq!(runs.of("Mina").0, RunState::Down);
+        assert_eq!(runs.race().unwrap().tries.len(), 1);
     }
 
     #[test]

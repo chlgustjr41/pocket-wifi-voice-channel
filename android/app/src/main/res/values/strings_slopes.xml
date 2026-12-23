@@ -14,7 +14,9 @@
     <string name="map_farther">Farther away</string>
     <string name="map_search">Find a run</string>
     <string name="map_no_runs">No run with this name.</string>
-    <string name="map_source">© OpenStreetMap contributors · Heights: USGS</string>
+    <string name="map_hide_picture">Hide the picture of the ground</string>
+    <string name="map_show_picture">Show the picture of the ground</string>
+    <string name="map_source">© OpenStreetMap contributors · Heights and picture: USGS</string>
     <string name="map_no_permission">The app may not use the exact location. You can still choose the run by hand.</string>
     <string name="map_you_are_at">You are at %1$s. Show it</string>
     <string name="map_far_away">The nearest run is %1$s away.</string>
@@ -69,6 +71,7 @@
     <string name="resorts_restore_ask">Bring %1$s back to how it came with the app?</string>
     <string name="resorts_delete">Delete the resort</string>
     <string name="resorts_delete_ask">Delete %1$s?</string>
+    <string name="resorts_own_runs">My runs</string>
     <string name="resorts_add_run">Add a run</string>
     <string name="resorts_level">Difficulty</string>
     <string name="resorts_checked">The length is right</string>

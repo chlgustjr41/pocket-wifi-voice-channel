@@ -80,6 +80,9 @@ To change the order or remove a song, touch the song. Its buttons open below it.
 You control it on the Ride screen, in the notification, or in **Music**. Riders with the PIN can also
 play, pause, go to the next song and choose a song, in the app and on the channel page.
 
+The notification has the buttons for the music only while a song plays or waits. The microphone and **Leave** (the door) are always
+there. When the host leaves, the page and the music stop for everybody.
+
 To keep the music to yourself, turn off **Music**, **Riders may control the music**. Riders can
 then only vote to skip a song. Quieter music while somebody talks is in the same place.
 
@@ -124,6 +127,7 @@ cannot undo it. The Mumble app keeps its own copy on each iPhone; WiFiVC cannot 
    the times stay, and the speeds are calculated again. The rules and the length appear in the chat. Without a length there is no speed.
 3. Each rider writes `/go` at the start and `/goal` at the bottom, or uses the button in the app or on the page.
    In Mumble they write it in the channel chat. The slash is important: a plain "go" is only chat.
+   After a wrong start, touch the X next to **Goal** or write `/cancel`: the run gets no time.
    You can also record for a rider: on the Ride screen touch their name, then **Go**, and **Goal** when they are down. **Cancel**
    throws the run away. The time runs in the tile of each rider who is on the way.
 4. The chat shows the time, the estimated speed and the rank. Each rider can try again as often as they like: only a better
@@ -148,9 +152,11 @@ places only until the app closes, and it saves only the name and the length.
 2. Touch a run on the map or in the list. You see its difficulty, length, height difference and steepness. **Race on this
    run** starts a race there.
 3. Touch the button with the target to see where you are. Then the nearest runs are first in the list.
+4. Behind the runs is a picture of the ground in summer. The button with the layers hides it. Resorts that you add have no picture.
 
 To change a resort, touch the gear, or open **Host**, **Resorts and runs**. There you can change names, the location, the
-difficulty and the length, and add or delete runs and resorts. For a run of your own, stand at its top and at its bottom and touch
+difficulty and the length, and add or delete runs and resorts. Your own runs are at the top under **My runs**, each with a trash can.
+Slopes that you saved for a race are in **Resorts and runs** too. For a run of your own, stand at its top and at its bottom and touch
 the two buttons, so that the GPS can find it later.
 
 The lengths come from a public map, and nobody has checked them. Compare them with the slope map of the resort. The ones of

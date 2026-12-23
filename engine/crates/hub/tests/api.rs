@@ -1188,6 +1188,9 @@ async fn a_race_listens_to_every_chat() {
     };
     hub.chat_from_voice("Joon", "/Go!");
     assert_eq!(run("Joon"), RunState::Running);
+    hub.chat_from_voice("Joon", "/cancel");
+    assert_eq!(run("Joon"), RunState::None);
+    hub.chat_from_voice("Joon", "/go");
     for word in ["/go", "/goal"] {
         let body = json!({ "text": word });
         let (status, _) = s

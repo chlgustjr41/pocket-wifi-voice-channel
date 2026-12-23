@@ -1,4 +1,4 @@
-{"id":"appalachian-nc","name":"Appalachian Ski Mtn","region":"North Carolina, USA","latitude":36.174,"longitude":-81.663,"runs":[
+{"id":"appalachian-nc","name":"Appalachian Ski Mtn","region":"North Carolina, USA","latitude":36.174,"longitude":-81.663,"picture":[36.16843,-81.67045,36.17671,-81.65763],"runs":[
 {"id":"appal-jam","name":"Appal Jam","level":"advanced","metres":130,"dropM":34,"line":[[36.17275,-81.66657,1169],[36.17317,-81.66527,1135]]},
 {"id":"appaljack","name":"Appaljack","level":"advanced","metres":160,"dropM":34,"line":[[36.1722,-81.66252,1151],[36.17357,-81.66284,1117]]},
 {"id":"appaltizer","name":"Appaltizer","level":"easy","metres":100,"dropM":9,"line":[[36.17388,-81.66151,1124],[36.17412,-81.66257,1114]]},

@@ -2,7 +2,11 @@ package dev.wifivc.app.ui.map
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,17 +15,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.wifivc.app.R
+import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.slope.Fix
 import dev.wifivc.app.slope.LengthUnit
 import dev.wifivc.app.slope.Level
@@ -32,6 +40,7 @@ import dev.wifivc.app.slope.SlopeProblem
 import dev.wifivc.app.slope.metresOf
 import dev.wifivc.app.slope.middle
 import dev.wifivc.app.slope.slopeLength
+import dev.wifivc.app.ui.components.BareButton
 import dev.wifivc.app.ui.components.ConfirmCard
 import dev.wifivc.app.ui.components.Field
 import dev.wifivc.app.ui.components.GloveButton
@@ -39,9 +48,11 @@ import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.Hint
 import dev.wifivc.app.ui.components.LinkRow
 import dev.wifivc.app.ui.components.Notice
+import dev.wifivc.app.ui.components.PlainRow
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.Stepper
 import dev.wifivc.app.ui.components.SwitchRow
+import dev.wifivc.app.ui.components.gloveClick
 import dev.wifivc.app.ui.ride.openLocationSettings
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
@@ -88,6 +99,7 @@ internal class EditorActions(
     val restoreRemoved: () -> Unit,
     val saveRun: (resort: String, Run) -> Unit,
     val removeRun: (resort: String, run: String) -> Unit,
+    val removeSlope: (Slope) -> Unit,
     val locate: () -> Unit,
     val openLocation: () -> Unit,
 )
@@ -111,6 +123,7 @@ fun ResortsScreen(onBack: () -> Unit, model: SlopeViewModel = hiltViewModel(), e
         model::restoreRemoved,
         model::saveRun,
         model::removeRun,
+        model::removeSlope,
         rememberLocate(model),
         context::openLocationSettings,
     )
@@ -136,6 +149,11 @@ private fun ResortsPage(ui: SlopeUi, actions: EditorActions) = Screen(stringReso
     if (ui.resorts.all.isNotEmpty()) {
         Group {
             ui.resorts.all.forEach { LinkRow(it.name, R.drawable.ic_map, { actions.go(EditorPage(it.id)) }, value = stringResource(R.string.map_runs, it.runs.size)) }
+        }
+    }
+    if (ui.slopes.isNotEmpty()) {
+        Group(title = stringResource(R.string.race_slopes)) {
+            ui.slopes.forEach { slope -> OwnRow(slope.name, stringResource(R.string.race_metres, slope.metres), onOpen = null) { actions.removeSlope(slope) } }
         }
     }
     GloveButton(stringResource(R.string.resorts_add), R.drawable.ic_plus, { actions.go(EditorPage("")) }, wide)
@@ -174,9 +192,20 @@ private fun ResortForm(ui: SlopeUi, resort: Resort?, actions: EditorActions) {
         enabled = point != null && name.isNotBlank() && (resort == null || name.trim() != resort.name || region.trim() != resort.region || place != saved),
     )
     if (resort == null) return
-    Group(title = stringResource(R.string.map_runs, resort.runs.size)) {
+    val ownIds = ui.resorts.ownRuns[resort.id].orEmpty()
+    val (own, given) = resort.runs.partition { it.id in ownIds }
+    if (own.isNotEmpty()) {
+        Group(title = stringResource(R.string.resorts_own_runs)) {
+            own.forEach { run ->
+                OwnRow(run.name, run.level.title() + " · " + stringResource(R.string.race_metres, run.metres), { actions.go(EditorPage(resort.id, run.id)) }) {
+                    actions.removeRun(resort.id, run.id)
+                }
+            }
+        }
+    }
+    Group(title = stringResource(R.string.map_runs, given.size)) {
         LinkRow(stringResource(R.string.resorts_add_run), R.drawable.ic_plus, { actions.go(EditorPage(resort.id, "")) })
-        resort.runs.forEach { run ->
+        given.forEach { run ->
             LinkRow(run.name, R.drawable.ic_ride, { actions.go(EditorPage(resort.id, run.id)) }, value = run.level.title() + " · " + stringResource(R.string.race_metres, run.metres))
         }
     }
@@ -265,6 +294,34 @@ private fun RunForm(ui: SlopeUi, resort: Resort, run: Run?, actions: EditorActio
         Asking(stringResource(R.string.resorts_delete_run), R.drawable.ic_trash, stringResource(R.string.resorts_delete_ask, run.name)) {
             actions.back()
             actions.removeRun(resort.id, run.id)
+        }
+    }
+}
+
+/** What the host has made. The can deletes it without opening it, and asks once more. */
+@Composable
+private fun OwnRow(name: String, value: String, onOpen: (() -> Unit)?, onDelete: () -> Unit) {
+    var asking by rememberSaveable(name) { mutableStateOf(false) }
+    if (asking) {
+        ConfirmCard(
+            stringResource(R.string.resorts_delete_ask, name),
+            stringResource(R.string.race_delete),
+            onYes = {
+                asking = false
+                onDelete()
+            },
+            onNo = { asking = false },
+        )
+        return
+    }
+    PlainRow {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            val open = if (onOpen != null) Modifier.gloveClick(onClick = onOpen) else Modifier
+            Column(Modifier.weight(1f).then(open).heightIn(min = Sizes.indoorTouch), Arrangement.Center) {
+                Text(name, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Hint(value)
+            }
+            BareButton(stringResource(R.string.race_remove, name), R.drawable.ic_trash, { asking = true }, height = Sizes.indoorTouch)
         }
     }
 }

@@ -25,6 +25,16 @@ class ResortStoreTest {
         assertEquals(2, all.all.size)
         assertEquals(files[0].runs.size + 1, all.chosen?.runs?.size)
         assertEquals(setOf(mine.id), all.changed)
+        assertEquals(setOf("new"), all.ownRuns[mine.id])
+    }
+
+    @Test
+    fun `a copy from before the pictures gets the picture of the app`() {
+        val old = files[0].copy(picture = null)
+        val all = ResortChanges(chosen = old.id, saved = listOf(old)).over(files)
+        assertEquals(4, all.chosen?.picture?.size)
+        val (south, west, north, east) = checkNotNull(all.chosen?.picture)
+        for (point in all.chosen.runs.flatMap { it.points }) assertTrue(point.latitude in south..north && point.longitude in west..east)
     }
 
     @Test

@@ -14,6 +14,8 @@ const LONGEST_WORD: usize = 16;
 pub enum Command {
     Go,
     Goal,
+    /// Throws the run away that is under way.
+    Cancel,
     Rank,
     Help,
     CurrentTrack,
@@ -29,12 +31,14 @@ pub fn parse(text: &str) -> Option<(Command, bool)> {
     Some(match word.as_str() {
         "go" => (Command::Go, false),
         "goal" => (Command::Goal, false),
+        "cancel" => (Command::Cancel, false),
         "rank" => (Command::Rank, false),
         "help" => (Command::Help, false),
         "currenttrack" => (Command::CurrentTrack, false),
         "nexttrack" => (Command::NextTrack, false),
         "출발" => (Command::Go, true),
         "도착" => (Command::Goal, true),
+        "취소" => (Command::Cancel, true),
         "순위" => (Command::Rank, true),
         "도움말" => (Command::Help, true),
         "현재곡" => (Command::CurrentTrack, true),
@@ -70,6 +74,7 @@ pub fn help(korean: bool) -> String {
             [
                 "/출발 – 지금 출발",
                 "/도착 – 도착했어요",
+                "/취소 – 이번 기록 취소",
                 "/순위 – 현재 순위",
             ],
             ["/현재곡 – 지금 나오는 곡", "/다음곡 – 다음 곡으로"],
@@ -80,6 +85,7 @@ pub fn help(korean: bool) -> String {
             [
                 "/go – you start",
                 "/goal – you are down",
+                "/cancel – no time for this run",
                 "/rank – the ranking",
             ],
             ["/currentTrack – this song", "/nextTrack – skip this song"],
@@ -201,6 +207,8 @@ mod tests {
     #[test]
     fn only_one_word_with_a_slash_is_a_command() {
         assert_eq!(parse(" /Go! "), Some((Command::Go, false)));
+        assert_eq!(parse("/cancel"), Some((Command::Cancel, false)));
+        assert_eq!(parse("/취소"), Some((Command::Cancel, true)));
         assert_eq!(parse("/GOAL"), Some((Command::Goal, false)));
         assert_eq!(parse("/도착!!"), Some((Command::Goal, true)));
         assert_eq!(parse("/currentTrack"), Some((Command::CurrentTrack, false)));

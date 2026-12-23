@@ -51,6 +51,8 @@ data class SlopeUi(
     /** This phone is the host, so it says on which slope the race is. */
     val mayRace: Boolean = false,
     val finder: FinderState = FinderState(),
+    /** The ground behind the runs. */
+    val showPicture: Boolean = true,
 ) {
     val resort: Resort? get() = resorts.chosen
 
@@ -75,7 +77,7 @@ class SlopeViewModel @Inject constructor(
     private val store: ResortStore,
     private val locator: Locator,
     private val finder: SlopeFinder,
-    settings: SettingsStore,
+    private val settings: SettingsStore,
     room: VoiceRoom,
 ) : ViewModel() {
     /** Counts up when the rider has allowed something, so that the GPS tries again. */
@@ -93,7 +95,7 @@ class SlopeViewModel @Inject constructor(
     }
 
     val ui: StateFlow<SlopeUi?> = combine(store.resorts, here, settings.settings, room.state, finder.state) { resorts, here, all, room, finder ->
-        SlopeUi(resorts, here, all.host.slopes, room.race, room.hub?.isMine == true, finder)
+        SlopeUi(resorts, here, all.host.slopes, room.race, room.hub?.isMine == true, finder, all.mapPicture)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 
     /** Without the GPS, for places that only show the race. */
@@ -126,6 +128,11 @@ class SlopeViewModel @Inject constructor(
         store.save(new)
         store.choose(new.id)
     }
+
+    fun showPicture(show: Boolean) = run { settings.change { it.copy(mapPicture = show) } }
+
+    /** One that belongs to no resort. */
+    fun removeSlope(slope: Slope) = run { settings.change { it.copy(host = it.host.copy(slopes = it.host.slopes - slope)) } }
 
     fun removeResort(id: String) = run { store.remove(id) }
 

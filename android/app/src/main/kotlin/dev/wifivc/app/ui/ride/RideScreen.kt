@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,6 +74,7 @@ import dev.wifivc.app.ui.race.BoardActions
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.AppIcon
 import dev.wifivc.app.ui.components.BareButton
+import dev.wifivc.app.ui.components.Card
 import dev.wifivc.app.ui.components.Corner
 import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.IconButton
@@ -272,19 +274,48 @@ private fun ChannelButton(name: String?, open: Boolean, onClick: () -> Unit, mod
     }
 }
 
-/** Go at the start and goal at the bottom. It is only here while a race is on. */
+/** Go at the start and goal at the bottom, or no time at all. It is only here while a race is on. */
 @Composable
 private fun GoButton(run: RunUi, say: (String) -> Unit) {
     val palette = LocalPalette.current
     val underWay = run.state == RunState.RUNNING
     val clock = run.since?.let { "  " + runTime(it) }
-    GloveButton(
-        stringResource(if (underWay) R.string.run_goal else R.string.run_go) + clock.orEmpty(),
-        R.drawable.ic_flag,
-        { say(if (underWay) GOAL else GO) },
-        Modifier.fillMaxWidth(),
-        if (underWay) palette.talk else palette.main,
-    )
+    var asks by remember(run.since, underWay) { mutableStateOf(false) }
+    if (asks) {
+        // A wrong touch must not cost a run, so the question goes away by itself.
+        LaunchedEffect(Unit) {
+            delay(ASKS_MS)
+            asks = false
+        }
+        Card(paint = palette.warn) {
+            Text(stringResource(R.string.run_cancel_ask), style = Type.strong)
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+                GloveButton(
+                    stringResource(R.string.run_drop),
+                    R.drawable.ic_trash,
+                    {
+                        asks = false
+                        say(CANCEL)
+                    },
+                    Modifier.weight(1f).fillMaxHeight(),
+                    palette.danger,
+                )
+                // On the side of the touch before, so that a double touch keeps the run.
+                GloveButton(stringResource(R.string.run_keep), R.drawable.ic_flag, { asks = false }, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+        return
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        GloveButton(
+            stringResource(if (underWay) R.string.run_goal else R.string.run_go) + clock.orEmpty(),
+            R.drawable.ic_flag,
+            { say(if (underWay) GOAL else GO) },
+            Modifier.weight(1f).fillMaxHeight(),
+            if (underWay) palette.talk else palette.main,
+        )
+        if (underWay) BareButton(stringResource(R.string.run_cancel), R.drawable.ic_close, { asks = true }, Modifier.fillMaxHeight())
+    }
 }
 
 /** How long a run takes until now. It counts while somebody looks. */
@@ -498,5 +529,7 @@ private fun Activity.openAppSettings() =
 
 private const val GO = "/go"
 private const val GOAL = "/goal"
+private const val CANCEL = "/cancel"
+private const val ASKS_MS = 5_000L
 private const val SECOND_MS = 1_000L
 private val TIGHT = 10.dp

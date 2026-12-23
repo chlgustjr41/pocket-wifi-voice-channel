@@ -23,10 +23,12 @@ Add a file such as `my-resort.json` here. The name of the file is the id.
 | `together` | One run made of others that follow each other |
 
 The tool lists what looks wrong: gaps, straight sketches and very short pieces. Compare those with the map of the resort.
-Heights come from USGS, so this works in the USA only.
+It also saves a picture of the ground next to each resort (`.jpg`, about 1 to 2 MB) and its corners in `picture`.
+Heights and pictures come from USGS, so this works in the USA only.
 
 ## Licence
 
 The lines, names and levels are from OpenStreetMap, © OpenStreetMap contributors, under the
 [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The files made from them are under the same licence. The heights
-are from the 3D Elevation Program of the U.S. Geological Survey, public domain.
+are from the 3D Elevation Program of the U.S. Geological Survey, and the pictures from its National Map (USGSImageryOnly).
+Both are public domain.

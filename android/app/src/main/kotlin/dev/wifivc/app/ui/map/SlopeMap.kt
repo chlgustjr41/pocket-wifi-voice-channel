@@ -1,5 +1,8 @@
 package dev.wifivc.app.ui.map
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -10,6 +13,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -20,20 +24,25 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.toSize
 import dev.wifivc.app.slope.Fix
 import dev.wifivc.app.slope.Ground
@@ -44,8 +53,12 @@ import dev.wifivc.app.slope.Run
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Palette
 import dev.wifivc.app.ui.theme.Type
+import java.io.IOException
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The colors of the signs on American slopes. Black would not be seen at night, so there it is white. */
 internal fun Level.color(palette: Palette): Color = when (this) {
@@ -111,6 +124,28 @@ internal class MapView {
     }
 }
 
+/** The ground of a resort seen from an airplane. It comes with the app, so it needs no internet. */
+@Composable
+private fun rememberPicture(resort: Resort, show: Boolean): ImageBitmap? {
+    val assets = LocalContext.current.assets
+    val hasPicture = show && resort.picture?.size == CORNERS
+    return produceState<ImageBitmap?>(null, resort.id, hasPicture) {
+        value = if (!hasPicture) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                try {
+                    // Half the memory, and nobody sees the difference behind the lines.
+                    val small = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+                    assets.open("resorts/${resort.id}.jpg").use { BitmapFactory.decodeStream(it, null, small) }?.asImageBitmap()
+                } catch (e: IOException) {
+                    null.also { Log.w("SlopeMap", "no picture of ${resort.id}", e) }
+                }
+            }
+        }
+    }.value
+}
+
 /** Lines in metres around the middle of the resort. */
 private class Drawing(resort: Resort) {
     val ground = Ground(resort.center)
@@ -124,6 +159,11 @@ private class Drawing(resort: Resort) {
         }
     }
 
+    /** Where the picture of the ground belongs. North is the bottom of the rectangle, because y counts to the north. */
+    val picture: Rect? = resort.picture?.takeIf { it.size == CORNERS }?.let { (south, west, north, east) ->
+        Rect(place(Point(south, west)), place(Point(north, east)))
+    }
+
     fun place(point: Point) = Offset(ground.x(point.longitude).toFloat(), ground.y(point.latitude).toFloat())
 
     private companion object {
@@ -134,9 +174,10 @@ private class Drawing(resort: Resort) {
 
 /** All runs of a resort from above, drawn from the saved lines, so it needs no internet. Two fingers zoom, a touch chooses a run. */
 @Composable
-internal fun SlopeMap(resort: Resort, chosen: Run?, here: Fix?, view: MapView, words: String, onChoose: (Run?) -> Unit, modifier: Modifier = Modifier) {
+internal fun SlopeMap(resort: Resort, chosen: Run?, here: Fix?, showPicture: Boolean, view: MapView, words: String, onChoose: (Run?) -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     val drawing = remember(resort) { Drawing(resort) }
+    val picture = rememberPicture(resort, showPicture)
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val choose by rememberUpdatedState(onChoose)
     LaunchedEffect(resort.id, drawing.bounds) { view.show(drawing.bounds) }
@@ -156,11 +197,20 @@ internal fun SlopeMap(resort: Resort, chosen: Run?, here: Fix?, view: MapView, w
                 }
             },
     ) {
+        if (picture != null) drawing.picture?.let { ground ->
+            val from = view.toScreen(ground.left, ground.bottom)
+            val to = view.toScreen(ground.right, ground.top)
+            drawImage(picture, dstOffset = from.round(), dstSize = IntSize((to.x - from.x).roundToInt(), (to.y - from.y).roundToInt()))
+            // A little fog, so that the runs stay the clearest thing.
+            drawRect(palette.screen.area.copy(alpha = 0.3f), from, Size(to.x - from.x, to.y - from.y))
+        }
         val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
-        for (lift in drawing.lifts) drawLine(palette.quiet, view.toScreen(lift[0].x, lift[0].y), view.toScreen(lift.last().x, lift.last().y), 1.5.dp.toPx(), pathEffect = dash)
+        for (lift in drawing.lifts) drawLine(if (picture == null) palette.quiet else palette.screen.text, view.toScreen(lift[0].x, lift[0].y), view.toScreen(lift.last().x, lift.last().y), 1.5.dp.toPx(), pathEffect = dash)
         fun draw(run: Run, line: List<Offset>, color: Color, width: Float) {
             val path = Path()
             line.forEachIndexed { i, place -> view.toScreen(place.x, place.y).let { if (i == 0) path.moveTo(it.x, it.y) else path.lineTo(it.x, it.y) } }
+            // On forest and rock a line needs an edge.
+            if (picture != null) drawPath(path, palette.screen.area, style = Stroke(width + 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             val effect = if (run.level == Level.Expert) PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 6.dp.toPx())) else null
             drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect))
         }
@@ -212,4 +262,5 @@ private fun List<Offset>.awayFrom(finger: Offset, view: MapView): Float = zipWit
 }.min()
 
 private val FINGER = 28.dp
+private const val CORNERS = 4
 private const val WORST_CIRCLE_M = 200f

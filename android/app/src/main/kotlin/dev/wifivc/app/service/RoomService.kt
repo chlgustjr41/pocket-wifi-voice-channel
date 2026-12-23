@@ -186,7 +186,7 @@ class RoomService : LifecycleService() {
             // Only what the notification shows. The state itself changes many times a second.
             room.state.distinctUntilChanged { old, new ->
                 old.link == new.link && old.signal == new.signal && old.muted == new.muted &&
-                    old.hub?.isMine == new.hub?.isMine && old.player?.status == new.player?.status &&
+                    old.hasMusicButtons == new.hasMusicButtons && old.player?.status == new.player?.status &&
                     old.player?.item?.id == new.player?.item?.id
             }.collect { notification.show(it, texts) }
         }

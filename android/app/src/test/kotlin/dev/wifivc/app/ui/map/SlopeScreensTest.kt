@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -63,6 +64,7 @@ internal class SlopeScreensTest(language: Language) : InBothLanguages(language) 
         openLocation = { calls += "location" },
         race = { calls += "race:${it.name}:${it.metres}" },
         edit = { resort, run -> calls += "edit:$resort:$run" },
+        showPicture = { calls += "picture:$it" },
     )
     private val chooser = ChooserActions({ calls += "recognize" }, { calls += "use:${it?.name}:${it?.metres}" }, { calls += "locate" }, { calls += "location" }, { calls += "map" })
     private var page by mutableStateOf(EditorPage())
@@ -75,6 +77,7 @@ internal class SlopeScreensTest(language: Language) : InBothLanguages(language) 
         restoreRemoved = { calls += "bring back" },
         saveRun = { resort, run -> calls += "run:$resort:${run.id}:${run.name}:${run.metres}:${run.dropM}:${run.checked}:${run.line.size}" },
         removeRun = { resort, run -> calls += "removeRun:$resort:$run" },
+        removeSlope = { calls += "removeSlope:${it.name}" },
         locate = { calls += "locate" },
         openLocation = { calls += "location" },
     )
@@ -214,6 +217,41 @@ internal class SlopeScreensTest(language: Language) : InBothLanguages(language) 
         val saved = calls.single().split(":")
         assertEquals(listOf("run", "northstar-ca", "", "Trees"), saved.take(4))
         assertEquals("2", saved.last())
+    }
+
+    @Test
+    fun `own runs and saved slopes are deleted from the list, after a question`() {
+        val mine = northstar.with(Run("trees", "Trees", metres = 640))
+        val resorts = Resorts(listOf(appalachian, mine), mine, ownRuns = mapOf(mine.id to setOf("trees")))
+        rule.showApp(language = language) { EditorContent(SlopeUi(resorts, slopes = listOf(Slope("Powder", 800))), page, editor) }
+        val can = { name: String -> rule.onNodeWithContentDescription(text(R.string.race_remove, name)).performScrollTo().tap().let { rule.waitForIdle() } }
+        can("Powder")
+        rule.press(text(R.string.cancel))
+        assertEquals(emptyList<String>(), calls)
+        can("Powder")
+        rule.press(text(R.string.race_delete), exact = true)
+        rule.press("Northstar")
+        can("Trees")
+        rule.press(text(R.string.race_delete), exact = true)
+        assertEquals(listOf("removeSlope:Powder", "removeRun:northstar-ca:trees"), calls)
+        rule.onNodeWithContentDescription(text(R.string.race_remove, first.name)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the picture behind the runs can be hidden`() {
+        var ui by mutableStateOf(SlopeUi(both))
+        rule.showApp(language = language) { MapContent(ui, map) }
+        rule.onNodeWithContentDescription(text(R.string.map_hide_picture)).tap()
+        rule.waitForIdle()
+        ui = ui.copy(showPicture = false)
+        rule.onNodeWithContentDescription(text(R.string.map_show_picture)).tap()
+        rule.waitForIdle()
+        assertEquals(listOf("picture:false", "picture:true"), calls)
+        // An own resort has no picture.
+        val own = northstar.copy(id = "home", picture = null)
+        ui = SlopeUi(Resorts(listOf(own), own))
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(text(R.string.map_hide_picture)).assertDoesNotExist()
     }
 
     @Test

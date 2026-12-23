@@ -4,7 +4,7 @@ import { dayKey, formatDay, formatTime } from '../lib/format';
 import { useT } from '../i18n/react';
 import { useAppState, useController } from './hooks';
 import { HubCard } from './Card';
-import { IconFlag, IconInfo, IconSend } from './Icons';
+import { IconClose, IconFlag, IconInfo, IconSend } from './Icons';
 import { PinPrompt } from './PinPrompt';
 import { isYou } from './Riders';
 
@@ -15,28 +15,53 @@ const SAME_TALK_MS = 5 * 60_000;
 /** Also what I wrote in Mumble. The same name there and here is the same rider, see `isYou`. */
 const isMine = (m: ChatMessage, me: string | undefined): boolean => m.from === me && (m.source === 'web' || m.source === 'voice');
 
-/** Writes "/go" or "/goal" for you. The hub reads these commands in every chat. */
+/** A wrong touch must not cost a run, so the question goes away by itself. */
+const ASKS_MS = 5_000;
+
+/** Writes "/go", "/goal" or "/cancel" for you. The hub reads these commands in every chat. */
 function RunButton() {
   const c = useController();
   const s = useAppState();
   const { t } = useT();
   const [sending, setSending] = useState(false);
+  const [asks, setAsks] = useState(false);
   const run = s.hub?.members.find((m) => isYou(m, s.session))?.run ?? 'none';
   const race = s.hub?.race;
+  useEffect(() => {
+    if (!asks) return undefined;
+    const timer = setTimeout(() => setAsks(false), ASKS_MS);
+    return () => clearTimeout(timer);
+  }, [asks]);
   if (race == null) return null;
   const about = [race.slope, race.courseM === null ? null : `${race.courseM} m`].filter(Boolean).join(' · ');
-  const word = run === 'running' ? '/goal' : '/go';
-  const say = async () => {
+  const underWay = run === 'running';
+  const word = underWay ? '/goal' : '/go';
+  const say = async (text: string) => {
     setSending(true);
-    await c.sendChat(word);
+    await c.sendChat(text);
     setSending(false);
+    setAsks(false);
   };
+  if (asks && underWay) {
+    return (
+      <div className="run">
+        <p><strong>{t('run.cancelAsk')}</strong></p>
+        <button type="button" className="btn danger" disabled={sending} onClick={() => void say('/cancel')}>{t('run.cancel')}</button>
+        <button type="button" className="btn small" onClick={() => setAsks(false)}>{t('run.keep')}</button>
+      </div>
+    );
+  }
   return (
     <div className="run">
       <p className="muted"><strong>{about !== '' ? about : t('run.race')}</strong><span>{t(word === '/go' ? 'run.goHint' : 'run.goalHint')}</span></p>
-      <button type="button" className="btn primary" disabled={sending} onClick={() => void say()}>
+      <button type="button" className="btn primary" disabled={sending} onClick={() => void say(word)}>
         <IconFlag /> {t(word === '/go' ? 'run.go' : 'run.goal')}
       </button>
+      {underWay && (
+        <button type="button" className="btn small" aria-label={t('run.cancel')} title={t('run.cancel')} disabled={sending} onClick={() => setAsks(true)}>
+          <IconClose />
+        </button>
+      )}
     </div>
   );
 }

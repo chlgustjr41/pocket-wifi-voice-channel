@@ -13,6 +13,11 @@ const fresh = process.argv.includes('--fresh');
 
 const MAP = 'https://overpass-api.de/api/interpreter';
 const HEIGHTS = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples';
+const PICTURE = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export';
+/** The picture is a bit wider than high, like the map in the app, and shows this much around the runs. */
+const PICTURE_SHAPE = 1.25;
+const AROUND_M = 250;
+const PICTURE_PX = 2400;
 /** A height every so many metres. */
 const STEP_M = 15;
 /** Two pieces with the same name belong together when their ends are this close. */
@@ -131,6 +136,29 @@ function simple(line) {
   return [...simple(line.slice(0, at + 1)), ...simple(line.slice(at)).slice(1)];
 }
 
+/** Seen from an airplane, for the ground behind the lines. Returns south, west, north, east. */
+async function picture(id, points) {
+  const degree = RAD * 6_371_000;
+  const [lats, lons] = [points.map((p) => p[0]), points.map((p) => p[1])];
+  const [low, high, left, right] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+  const east = degree * Math.cos(((low + high) / 2) * RAD);
+  const tall = Math.max((high - low) * degree + 2 * AROUND_M, ((right - left) * east + 2 * AROUND_M) / PICTURE_SHAPE);
+  const [dLat, dLon] = [tall / degree / 2, (tall * PICTURE_SHAPE) / east / 2];
+  const [lat, lon] = [(low + high) / 2, (left + right) / 2];
+  const box = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map((v) => +v.toFixed(5));
+  const [south, west, north, eastEdge] = box;
+  const url = `${PICTURE}?bbox=${west},${south},${eastEdge},${north}&bboxSR=4326&imageSR=4326&size=${PICTURE_PX},${Math.round(PICTURE_PX / PICTURE_SHAPE)}&format=jpg&f=image`;
+  const file = join(cache, createHash('sha256').update(url).digest('hex').slice(0, 20) + '.jpg');
+  if (fresh || !existsSync(file)) {
+    const answer = await fetch(url, { headers: { 'User-Agent': 'resort-file-maker/1.0' }, signal: AbortSignal.timeout(120_000) });
+    if (!answer.ok || !answer.headers.get('content-type')?.startsWith('image/')) throw new Error(`no picture: status ${answer.status}`);
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(file, Buffer.from(await answer.arrayBuffer()));
+  }
+  writeFileSync(join(output, `${id}.jpg`), readFileSync(file));
+  return box;
+}
+
 const slug = (name) => name.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const tidy = (line) => line.map(([lat, lon, up]) => [+lat.toFixed(5), +lon.toFixed(5), Math.round(up)]);
 
@@ -202,8 +230,9 @@ async function make(id) {
   const lifts = ways
     .filter((w) => LIFTS.includes(w.tags.aerialway))
     .map((w) => ({ name: w.tags.name ?? '', line: [w.line[0], w.line.at(-1)].map(([a, b]) => [+a.toFixed(5), +b.toFixed(5)]) }));
-  const file = { id, name: plan.name, region: plan.region, latitude: lat, longitude: lon, runs, lifts };
   mkdirSync(output, { recursive: true });
+  const box = await picture(id, [...runs, ...lifts].flatMap((one) => one.line));
+  const file = { id, name: plan.name, region: plan.region, latitude: lat, longitude: lon, picture: box, runs, lifts };
   const text = JSON.stringify(file).replaceAll('{"id"', '\n{"id"').trimStart() + '\n';
   writeFileSync(join(output, `${id}.json`), text);
   console.log(`\n${plan.name}: ${runs.length} runs, ${lifts.length} lifts, ${Math.round(text.length / 1024)} KB`);

@@ -68,6 +68,8 @@ data class Resort(
     val longitude: Double,
     val runs: List<Run> = emptyList(),
     val lifts: List<Lift> = emptyList(),
+    /** The corners of the picture of the ground: south, west, north, east. Only resorts from the app have one. */
+    val picture: List<Double>? = null,
 ) {
     val center: Point get() = Point(latitude, longitude)
 

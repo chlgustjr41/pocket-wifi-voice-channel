@@ -27,6 +27,7 @@ needs GPS and slope data**. Friends use `/go` and `/goal`, and see the name, the
 |---|---|---|
 | OpenStreetMap | lines, names, difficulty, lifts | ODbL: name the source, share changed data under the same licence |
 | USGS 3DEP | height of the ground without snow, USA only | public domain |
+| USGS National Map, USGSImageryOnly | picture of the ground from above, USA only | public domain |
 
 | | Northstar, CA | Appalachian Ski Mtn, NC |
 |---|---|---|
@@ -38,10 +39,11 @@ No length has been compared with a real run. So each one says "not checked" unti
 **The length is right**.
 
 The files are in `android/app/src/main/assets/resorts/`. `tools/resorts/` makes them. A run has a line from the top to the
-bottom, and `metres` is the way along it with the height. Pieces of one name with a gap between them are "X" and "X 2".
+bottom, and `metres` is the way along it with the height.
+The picture is next to it as `.jpg`, and `picture` has its corners. Pieces of one name with a gap between them are "X" and "X 2".
 
 Changes of the host are in an own file on the phone (`ResortStore`). A changed example is saved as a whole, so a later
-version of the app does not change it. **Undo all my changes** brings back the one from the app.
+version of the app does not change it, except for the picture behind the runs. **Undo all my changes** brings back the one from the app.
 
 A run added by hand has no detailed line. With a place for its top and its bottom, the GPS can find it when it is
 nearly straight. Without them the host can still choose it.

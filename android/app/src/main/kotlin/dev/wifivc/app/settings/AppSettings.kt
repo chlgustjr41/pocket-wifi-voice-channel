@@ -155,6 +155,8 @@ data class AppSettings(
     val oldMusicLevel: Int = OLD_NORMAL,
     @SerialName("riderLevels")
     val oldRiderLevels: Map<String, Int> = emptyMap(),
+    /** The ground behind the runs on the map. */
+    val mapPicture: Boolean = true,
     val host: HostChoice = HostChoice(),
     val router: RouterChoice = RouterChoice(),
 ) {

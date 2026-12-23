@@ -75,6 +75,8 @@ internal class MapActions(
     val race: (Slope) -> Unit,
     /** Opens the editor for this run, or for the resorts. */
     val edit: (resort: String?, run: String?) -> Unit,
+    /** The ground behind the runs, or only the lines. */
+    val showPicture: (Boolean) -> Unit,
 )
 
 @Composable
@@ -95,6 +97,7 @@ fun MapScreen(go: (Place) -> Unit, onRace: () -> Unit, model: SlopeViewModel = h
             editor.open(resort, run)
             go(Place.Resorts)
         },
+        showPicture = model::showPicture,
     )
     ui?.let { MapContent(it, actions) }
 }
@@ -167,7 +170,17 @@ private fun ResortMap(ui: SlopeUi, resort: Resort, actions: MapActions, onOther:
     Whereabouts(ui, actions)
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(MAP_SHARE).fillMaxWidth().painted(palette.screen).clipToBounds()) {
-            SlopeMap(resort, chosen, ui.here.fix, view, stringResource(R.string.map_words, resort.name), { chosenId = it?.id })
+            SlopeMap(resort, chosen, ui.here.fix, ui.showPicture, view, stringResource(R.string.map_words, resort.name), { chosenId = it?.id })
+            if (resort.picture != null) {
+                BareButton(
+                    stringResource(if (ui.showPicture) R.string.map_hide_picture else R.string.map_show_picture),
+                    R.drawable.ic_layers,
+                    { actions.showPicture(!ui.showPicture) },
+                    Modifier.align(Alignment.BottomStart).padding(8.dp),
+                    if (ui.showPicture) palette.main else palette.plain,
+                    height = Sizes.indoorTouch,
+                )
+            }
             Column(Modifier.align(Alignment.BottomEnd).padding(8.dp), Arrangement.spacedBy(8.dp)) {
                 BareButton(stringResource(R.string.map_closer), R.drawable.ic_plus, { view.zoomBy(ZOOM_STEP) }, height = Sizes.indoorTouch)
                 BareButton(stringResource(R.string.map_farther), R.drawable.ic_minus, { view.zoomBy(1 / ZOOM_STEP) }, height = Sizes.indoorTouch)

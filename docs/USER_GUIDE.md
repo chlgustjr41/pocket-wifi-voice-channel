@@ -77,7 +77,7 @@ Under **Me**, **Sound and mic** you choose how you talk:
 
 ### Race
 
-When the host starts a race, a **Go** button appears above the talk button. Touch it at the start and touch **Goal** at the bottom. The chat
+When the host starts a race, a **Go** button appears above the talk button. Touch it at the start and touch **Goal** at the bottom. The X next to it throws the run away. The chat
 shows your time, your rank and your estimated speed. On an iPhone use the same buttons on the page, or write `/go` and `/goal` in the chat. The slash is important.
 
 Try again as often as you like: only a better time replaces your old one. In the app, touch the note, then **Race**, to see the ranking,
@@ -97,6 +97,7 @@ They work in the app, on the page and in the chat of Mumble. Everybody sees the 
 | Write | What happens |
 |---|---|
 | `/go`, `/goal` | You start, you are down. Only during a race. |
+| `/cancel` | Your run gets no time. |
 | `/rank` | The ranking of the race. |
 | `/currentTrack` | The song that plays now. |
 | `/nextTrack` | Skips the song. Only when the host lets riders control the music. |

@@ -159,6 +159,12 @@ describe('whole app against the fake hub', () => {
     await me('running');
     await user.click(screen.getByRole('button', { name: 'Goal' }));
     expect(words()).toEqual(['/go', '/goal']);
+    await user.click(screen.getByRole('button', { name: 'Cancel this run' }));
+    await user.click(screen.getByRole('button', { name: 'Keep' }));
+    expect(words()).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Cancel this run' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel this run' }));
+    expect(words()).toEqual(['/go', '/goal', '/cancel']);
 
     await act(async () => hub.push({ type: 'chat', message: { id: 70, at: Date.now(), from: 'WiFiVC', text: 'Mina · 1:20.1\nRank 1 of 1\nAbout 36 km/h', source: 'race' } }));
     expect((await screen.findByText('Mina · 1:20.1')).closest('.msg')).toHaveClass('race');
