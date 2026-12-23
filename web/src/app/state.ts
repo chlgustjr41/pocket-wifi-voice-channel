@@ -147,6 +147,8 @@ export function applyServerEvent(s: AppState, ev: ServerEvent, now: number): App
       return s.hub ? { ...s, hub: { ...s.hub, app: ev.app } } : s;
     case 'race':
       return s.hub ? { ...s, hub: { ...s.hub, race: ev.race } } : s;
+    case 'races':
+      return s;
     case 'range':
       return addToast(s, ev.change === 'back' ? 'info' : 'warn', rangeKey[ev.change], { name: ev.name });
     case 'hubMoved':

@@ -7,6 +7,14 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -51,6 +59,7 @@ import dev.wifivc.app.ui.prompts.MessageBar
 import dev.wifivc.app.ui.prompts.PromptScreen
 import dev.wifivc.app.ui.prompts.TroubleScreen
 import dev.wifivc.app.ui.race.RaceScreen
+import dev.wifivc.app.ui.race.SavedBoardsScreen
 import dev.wifivc.app.ui.ride.RideScreen
 import dev.wifivc.app.ui.riders.RidersScreen
 import dev.wifivc.app.ui.router.RouterScreen
@@ -58,6 +67,7 @@ import dev.wifivc.app.ui.settings.MeScreen
 import dev.wifivc.app.ui.settings.ServerScreen
 import dev.wifivc.app.ui.setup.SetupScreen
 import dev.wifivc.app.ui.sound.SoundScreen
+import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Palette
 import dev.wifivc.app.ui.theme.WiFiVcTheme
 import dev.wifivc.app.ui.theme.palette
@@ -101,7 +111,35 @@ fun AppRoot(app: AppViewModel = hiltViewModel()) {
 @Composable
 private fun Places(navigator: Navigator, locked: Boolean, onLock: (Boolean) -> Unit) {
     val back = navigator::back
-    when (navigator.place) {
+    AnimatedContent(
+        navigator.place,
+        Modifier.fillMaxSize().background(LocalPalette.current.screen.area),
+        transitionSpec = {
+            // The next page comes from the side where its tab is.
+            val side = if (targetState.position > initialState.position) 1 else -1
+            slideInHorizontally(tween(PAGE_MS)) { side * it / 5 } + fadeIn(tween(PAGE_MS)) togetherWith
+                slideOutHorizontally(tween(PAGE_MS)) { -side * it / 5 } + fadeOut(tween(PAGE_MS / 2))
+        },
+        label = "page",
+    ) { place -> Page(place, navigator, back, locked, onLock) }
+}
+
+/** The tabs from left to right, and behind them what opens from a tab. */
+private val Place.position: Int
+    get() = when (this) {
+        Place.Ride -> 0
+        Place.Chat -> 1
+        Place.Music -> 2
+        Place.Me -> 3
+        Place.Host -> 4
+        else -> 5
+    }
+
+private const val PAGE_MS = 260
+
+@Composable
+private fun Page(place: Place, navigator: Navigator, back: () -> Unit, locked: Boolean, onLock: (Boolean) -> Unit) {
+    when (place) {
         Place.Ride -> RideScreen(locked, onLock, navigator::go)
         Place.Me -> MeScreen(navigator::go, onLeave = navigator::ride)
         Place.Music -> MusicScreen(navigator::go)
@@ -112,6 +150,7 @@ private fun Places(navigator: Navigator, locked: Boolean, onLock: (Boolean) -> U
         Place.Chat -> ChatScreen()
         Place.Host -> HostScreen(navigator::go)
         Place.Race -> RaceScreen(back)
+        Place.Boards -> SavedBoardsScreen(back)
         Place.Router -> RouterScreen(back)
         Place.Server -> ServerScreen(back)
         Place.Diagnostics -> DiagnosticsScreen(back)

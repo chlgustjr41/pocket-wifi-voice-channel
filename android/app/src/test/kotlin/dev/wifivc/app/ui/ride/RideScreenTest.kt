@@ -1,5 +1,6 @@
 package dev.wifivc.app.ui.ride
 
+import dev.wifivc.app.otherApp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.wifivc.app.race
 import dev.wifivc.app.FakeZoneActions
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
@@ -46,6 +48,7 @@ import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.settings.TalkChoice
 import dev.wifivc.app.showApp
 import dev.wifivc.app.tap
+import dev.wifivc.app.ui.race.BoardActions
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.theme.Night
 import dev.wifivc.app.ui.theme.Palette
@@ -57,7 +60,6 @@ import dev.wifivc.engine.RoomState
 import dev.wifivc.engine.TalkMode
 import dev.wifivc.engine.model.MemberKind
 import dev.wifivc.engine.model.PlayerStatus
-import dev.wifivc.engine.model.Race
 import dev.wifivc.engine.model.Role
 import dev.wifivc.engine.model.RunState
 import org.junit.Assert.assertEquals
@@ -87,8 +89,7 @@ class RideScreenTest {
         remove = { did += "remove:$it" },
         say = { did += "say:$it" },
         openWifi = { did += "wifi" },
-        startRace = { did += "race:${it?.name}" },
-        stopRace = { did += "endRace" },
+        board = BoardActions({ did += "race:${it?.name}" }, { did += "endRace" }, { did += "reset" }, { did += "delete" }, { _, title -> did += title }),
         changeChannel = { did += "channel:$it" },
         leave = { did += "leave" },
     )
@@ -262,7 +263,7 @@ class RideScreenTest {
 
     private fun running(state: RunState, racing: Boolean) = ui(
         connected {
-            copy(members = listOf(member("me", id = "m:me", run = state)), hub = hub(), race = if (racing) Race("Powder", 800u, emptyList()) else null)
+            copy(members = listOf(member("me", id = "m:me", run = state)), hub = hub(), race = if (racing) race("Powder", 800u, emptyList()) else null)
         },
     )
 
@@ -316,10 +317,10 @@ class RideScreenTest {
         rule.press(english(R.string.race_title), exact = true)
         rule.press(english(R.string.race_start))
         rule.press("Powder")
-        state.value = ui(room.copy(race = Race("Powder", 800u, emptyList())), chosen)
+        state.value = ui(room.copy(race = race("Powder", 800u, emptyList())), chosen)
         rule.waitForIdle()
         shows("Powder · " + english(R.string.race_metres, 800))
-        rule.press(english(R.string.race_stop))
+        rule.press(english(R.string.race_end))
         assertEquals(listOf("race:Powder"), did)
         // Only after the question.
         rule.press(english(R.string.race_stop))
@@ -476,4 +477,24 @@ class RideScreenTest {
 
     @Test
     fun withBigLettersTheWordsOfTheZoneStayWholeInKorean() = noWordIsCut(Language.Korean)
+
+    @Test
+    fun theMusicAndTheRaceShareOneBox() {
+        show(ui(busyRoom.copy(hub = hub(isMine = true, Role.HOST), app = otherApp(songs = 9, current = "2"))))
+        openMedia()
+        fun close() = rule.onNodeWithContentDescription(english(R.string.close)).getUnclippedBoundsInRoot()
+        val music = close()
+        rule.assertMissing("App song 3")
+        rule.press(english(R.string.music_next))
+        shows("App song 7")
+        rule.assertMissing("App song 8")
+        rule.press("App song 3")
+        assertEquals(listOf("Jump"), did)
+        rule.press(english(R.string.music_player))
+        shows(english(R.string.action_pause))
+        assertEquals(music, close())
+        rule.press(english(R.string.race_title), exact = true)
+        rule.waitForIdle()
+        assertEquals(music, close())
+    }
 }

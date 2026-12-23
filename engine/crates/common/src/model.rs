@@ -84,17 +84,35 @@ pub enum RunState {
     Down,
 }
 
-/// The race that is on now.
+/// One leaderboard: of the race that is on now, or an older one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]
 pub struct Race {
+    /// When it began, in Unix milliseconds. No two leaderboards have the same.
+    #[serde(default)]
+    pub id: u64,
     /// The name of the slope.
     #[serde(default)]
     pub slope: Option<String>,
     pub course_m: Option<u32>,
     /// The best run of each rider, the fastest first.
     pub ranking: Vec<RaceResult>,
+    /// Every run of everybody, the oldest first.
+    #[serde(default)]
+    pub tries: Vec<RaceTry>,
+}
+
+/// One run from "/go" to "/goal".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(rename_all = "camelCase")]
+pub struct RaceTry {
+    pub name: String,
+    pub ms: u64,
+    pub kmh: Option<u32>,
+    /// When it ended, in Unix milliseconds.
+    pub at: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -298,6 +316,9 @@ pub struct HubState {
     /// `None` while the queue plays.
     pub app: Option<OtherApp>,
     pub race: Option<Race>,
+    /// The leaderboards before this one, the newest first.
+    #[serde(default)]
+    pub races: Vec<Race>,
 }
 
 // Requests and answers.
@@ -572,6 +593,10 @@ pub enum ServerEvent {
     },
     Race {
         race: Option<Race>,
+    },
+    /// The older leaderboards. Replaces the old list.
+    Races {
+        races: Vec<Race>,
     },
     Range {
         name: String,

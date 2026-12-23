@@ -3,6 +3,7 @@ package dev.wifivc.app.audio
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -41,6 +42,11 @@ class MusicApp @Inject constructor(@ApplicationContext private val context: Cont
     private var chosen: MediaController? = null
 
     val allowed: StateFlow<Boolean> = _allowed
+
+    private val _cover = MutableStateFlow<Bitmap?>(null)
+
+    /** The cover of the song. It stays on this phone. */
+    val cover: StateFlow<Bitmap?> = _cover
 
     private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { take(it.orEmpty()) }
 
@@ -112,6 +118,7 @@ class MusicApp @Inject constructor(@ApplicationContext private val context: Cont
             ?: players.firstOrNull { it.sessionToken == chosen?.sessionToken }
             ?: players.firstOrNull()
         chosen = player
+        _cover.value = player?.metadata.cover()
         tell?.invoke(
             player?.let { appPlayer(name(it.packageName), it.metadata, it.playbackState, it.queue.orEmpty(), SystemClock.elapsedRealtime()) },
         )
@@ -166,6 +173,9 @@ internal fun appPlayer(name: String, song: MediaMetadata?, state: PlaybackState?
         positionMs = ((state?.position ?: 0L) + passed).coerceAtLeast(0L).toULong(),
     )
 }
+
+private fun MediaMetadata?.cover(): Bitmap? =
+    listOf(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON).firstNotNullOfOrNull { this?.getBitmap(it) }
 
 private val MediaSession.QueueItem.title: String? get() = description.title?.toString()
 

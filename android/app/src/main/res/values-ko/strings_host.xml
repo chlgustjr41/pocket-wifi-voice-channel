@@ -103,4 +103,20 @@
     <string name="race_no_slope">길이 없이, 속도 없이</string>
     <string name="race_edit">슬로프 편집</string>
     <string name="race_about_kmh">약 %1$d km/h</string>
+    <string name="race_page_best">순위</string>
+    <string name="race_page_runs">기록</string>
+    <string name="race_page_earlier">이전</string>
+    <string name="race_none_earlier">오늘은 이전 순위표가 없어요.</string>
+    <string name="race_earlier">이전 순위표</string>
+    <string name="race_reset">초기화</string>
+    <string name="race_reset_ask">순위를 비우고 새로 시작할까요? 지금 순위는 이전 탭에 남아요.</string>
+    <string name="race_keep">저장</string>
+    <string name="race_keep_where">내 메뉴 탭에서 볼 수 있어요.</string>
+    <string name="race_kept">순위표를 저장했어요. 내 메뉴 탭에 있어요.</string>
+    <string name="race_board_title">제목</string>
+    <string name="race_delete">지우기</string>
+    <string name="race_delete_ask">이 순위표를 지울까요? 되돌릴 수 없어요.</string>
+    <string name="boards_title">저장한 순위표</string>
+    <string name="boards_none">아직 저장한 순위표가 없어요. 레이스 중에 순위표를 열고 저장을 누르세요.</string>
+    <string name="race_end">끝내기</string>
 </resources>

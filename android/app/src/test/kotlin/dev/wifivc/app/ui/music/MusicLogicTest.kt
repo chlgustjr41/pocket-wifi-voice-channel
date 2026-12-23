@@ -1,5 +1,8 @@
 package dev.wifivc.app.ui.music
 
+import dev.wifivc.app.ui.components.moved
+import dev.wifivc.app.ui.components.MovingRow
+import dev.wifivc.app.otherApp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.wifivc.app.connected
 import dev.wifivc.app.hub
@@ -144,5 +147,28 @@ class MusicLogicTest {
         assertEquals("0:00", clockText(0))
         assertEquals("3:05", clockText(185_000))
         assertEquals("61:01", clockText(3_661_000))
+    }
+
+    @Test
+    fun `the screen knows the app by its name or by the choice of the host`() {
+        assertEquals(MusicLook.Spotify, musicLook(" spotify "))
+        assertEquals(null, musicLook("Another player"))
+        fun look(name: String?, opened: MusicLook? = null) = musicUi(connected { copy(app = otherApp(name = name)) }, AppSettings(), 0, false, true, true, opened).look
+        assertEquals(MusicLook.YouTubeMusic, look("YouTube Music"))
+        assertEquals(MusicLook.Spotify, look(null, MusicLook.Spotify))
+        assertEquals("what really plays wins", null, look("Another player", MusicLook.Spotify))
+        assertEquals(null, musicUi(connected(), AppSettings(), 0, false, true, true, MusicLook.Spotify).look)
+    }
+
+    @Test
+    fun `a row that is gone stays in its place until it is folded`() {
+        val rows = moved(emptyList<MovingRow<Int>>(), listOf(1, 2, 3)) { it }
+        val next = moved(rows, listOf(2, 3, 4)) { it }
+        assertEquals(listOf(1, 2, 3, 4), next.map { it.item })
+        assertEquals(listOf(true, false, false, false), next.map { it.isLeaving })
+        // It comes back before it was gone, and another one leaves from the middle.
+        val back = moved(next, listOf(1, 2, 4)) { it }
+        assertEquals(listOf(1, 2, 3, 4), back.map { it.item })
+        assertEquals(listOf(false, false, true, false), back.map { it.isLeaving })
     }
 }

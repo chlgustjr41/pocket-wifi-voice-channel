@@ -1,5 +1,8 @@
 package dev.wifivc.app.ui.chat
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertCountEquals
@@ -127,5 +130,27 @@ internal class ChatContentTest(language: Language) : InBothLanguages(language) {
         show(ui(access = ChatAccess.Offline))
         rule.assertShows(text(R.string.chat_offline))
         rule.assertMissing(text(R.string.chat_send))
+    }
+
+    @Test
+    fun `the chat opens at the newest message and stays there`() {
+        val many = List(60) { ChatLine("$it", 1_767_243_909_000L + it, "Mina", "Message $it.", LineKind.Voice) }
+        var now by mutableStateOf(ui(many, hasOlder = true))
+        rule.showApp(language = language) { ChatContent(now, {}, {}, {}, {}) }
+        rule.assertShows("Message 59.")
+        rule.assertMissing("Message 0.")
+        now = ui(many + many[0].copy(key = "new", text = "The last one"), hasOlder = true)
+        rule.waitForIdle()
+        rule.assertShows("The last one")
+    }
+
+    @Test
+    fun `messages that come later are also shown from the end`() {
+        var now by mutableStateOf(ui(emptyList()))
+        rule.showApp(language = language) { ChatContent(now, {}, {}, {}, {}) }
+        rule.waitForIdle()
+        now = ui(List(60) { ChatLine("$it", 1_767_243_909_000L + it, "Mina", "Message $it.", LineKind.Voice) })
+        rule.waitForIdle()
+        rule.assertShows("Message 59.")
     }
 }

@@ -41,13 +41,18 @@ import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.BareButton
 import dev.wifivc.app.ui.components.ConfirmCard
 import dev.wifivc.app.ui.components.GloveButton
+import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.IconButton
+import dev.wifivc.app.ui.components.MovingRows
 import dev.wifivc.app.ui.components.MyVolume
+import dev.wifivc.app.ui.components.Rolling
 import dev.wifivc.app.ui.components.Segments
 import dev.wifivc.app.ui.components.VolumeInput
 import dev.wifivc.app.ui.components.icon
 import dev.wifivc.app.ui.components.painted
 import dev.wifivc.app.ui.music.OrderButtons
+import dev.wifivc.app.ui.music.Progress
+import dev.wifivc.app.ui.music.SongRow
 import dev.wifivc.app.ui.race.RaceBox
 import dev.wifivc.app.ui.riders.ChannelTile
 import dev.wifivc.app.ui.riders.RiderSettings
@@ -66,10 +71,10 @@ internal const val PANEL_CLOSES_MS = 15_000L
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> Unit, actions: RideActions, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> Unit, actions: RideActions, position: () -> Long, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     var touched by remember { mutableStateOf(false) }
-    val hasRace = ui.race != null || ui.iAmHost
+    val hasRace = ui.race != null || ui.iAmHost || ui.races.isNotEmpty()
     var race by rememberSaveable { mutableStateOf(ui.race != null) }
     val close by rememberUpdatedState(onClose)
     // Screen readers need more time.
@@ -118,7 +123,7 @@ internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> U
                             if (!tile.mine) actions.changeChannel(tile.id)
                         }
                     }
-                    Panel.Media -> if (race && hasRace) RaceBox(ui.race, ui.slopes, ui.iAmHost, actions.startRace, actions.stopRace, onManage = { go(Place.Race) }) else Media(ui, go, actions)
+                    Panel.Media -> if (race && hasRace) RaceBox(ui.race, ui.races, ui.slopes, ui.iAmHost, actions.board, onManage = { go(Place.Race) }) else Media(ui, go, actions, position)
                     Panel.Me -> Me(ui, go, actions)
                     Panel.Rider -> if (rider != null) RiderSettings(rider, ui.volumes[rider.name] ?: AppSettings.NORMAL_VOLUME, ui.iAmHost, actions.setVolume, actions.remove)
                     Panel.Leave -> ConfirmCard(
@@ -153,27 +158,59 @@ private fun Me(ui: RideUi, go: (Place) -> Unit, actions: RideActions) {
 
 /** The song with its buttons for everybody, and the volume for these ears. */
 @Composable
-private fun Media(ui: RideUi, go: (Place) -> Unit, actions: RideActions) {
+private fun Media(ui: RideUi, go: (Place) -> Unit, actions: RideActions, position: () -> Long) {
     val music = ui.music
+    var showsNext by rememberSaveable { mutableStateOf(false) }
     if (music is MusicBar.Music) {
+        val wide = Modifier.fillMaxWidth()
+        if (showsNext && music.next.isNotEmpty()) {
+            GloveButton(stringResource(R.string.music_player), R.drawable.ic_down, { showsNext = false }, wide)
+            NextSongs(music.next, actions.player)
+            return
+        }
         val nothing = if (music.buttons == MusicButtons.None) R.string.other_app else R.string.music_idle
         val song = listOfNotNull(music.title, music.artist?.takeIf { it.isNotBlank() }).joinToString(" · ")
-        Text(song.ifEmpty { stringResource(nothing) }, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (music.buttons == MusicButtons.Player) Player(music, actions.player)
+        Rolling(song.ifEmpty { stringResource(nothing) }, wide) { Text(it, style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        if (music.title != null) Progress(music.lengthMs, look = null, position)
+        val openNext = { showsNext = true }.takeIf { music.next.isNotEmpty() }
+        if (music.buttons == MusicButtons.Player) {
+            Player(music, actions.player, openNext)
+        } else if (openNext != null) {
+            GloveButton(stringResource(R.string.music_next), R.drawable.ic_list, openNext, wide)
+        }
         if (music.volume != null) MyVolume(music.volume.on, music.volume.level, actions.setMusicOn, actions.setMusicVolume)
     } else {
         GloveButton(stringResource(R.string.ride_no_dj), R.drawable.ic_music, { go(Place.Music) }, Modifier.fillMaxWidth())
     }
 }
 
+/** What comes after this song. Where it is possible, a touch plays it now. */
 @Composable
-private fun Player(music: MusicBar.Music, onAction: (PlayerAction) -> Unit) {
+private fun NextSongs(songs: List<MusicBar.NextSong>, onAction: (PlayerAction) -> Unit) {
+    Group {
+        // A song can be in the list twice.
+        val rows = songs.mapIndexed { index, song -> song to songs.take(index).count { it == song } }
+        MovingRows(rows, { it }) { (song, _) ->
+            SongRow(
+                song.title,
+                song.artist,
+                R.drawable.ic_play.takeIf { song.jump != null },
+                spoken = stringResource(R.string.music_play_song, song.title),
+                onClick = song.jump?.let { { onAction(PlayerAction.Jump(it)) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun Player(music: MusicBar.Music, onAction: (PlayerAction) -> Unit, onNext: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         val one = Modifier.weight(1f)
         val (word, icon) = if (music.playing) R.string.action_pause to R.drawable.ic_pause else R.string.action_play to R.drawable.ic_play
         BareButton(stringResource(R.string.music_previous), R.drawable.ic_prev, { onAction(PlayerAction.Previous) }, one)
         BareButton(stringResource(word), icon, { onAction(if (music.playing) PlayerAction.Pause else PlayerAction.Play) }, one, LocalPalette.current.main)
         BareButton(stringResource(R.string.action_next), R.drawable.ic_next, { onAction(PlayerAction.Next) }, one)
+        if (onNext != null) BareButton(stringResource(R.string.music_next), R.drawable.ic_list, onNext, one)
     }
     if (music.order != null) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { OrderButtons(music.order.shuffle, music.order.repeat, onAction, Modifier.weight(1f)) }

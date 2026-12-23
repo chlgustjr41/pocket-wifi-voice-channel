@@ -105,6 +105,10 @@ class HostControl @Inject constructor(
 
     fun stopRace(): AppResult<Unit> = result { room.engine.stopRace() }
 
+    fun resetRace(): AppResult<Unit> = result { room.engine.resetRace() }
+
+    fun deleteRace(id: ULong): AppResult<Unit> = result { room.engine.deleteRace(id) }
+
     suspend fun scanMusic() {
         _scan.value = ScanState.Running
         val files = folders.files(settings.now().host.folders)

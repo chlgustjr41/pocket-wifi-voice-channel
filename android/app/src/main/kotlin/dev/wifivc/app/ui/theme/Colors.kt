@@ -26,6 +26,8 @@ data class Palette(
     val ready: Paint,
     /** Only what the host can use has this color. */
     val host: Paint,
+    /** Small colored parts without text, for example how far a song is. */
+    val accent: Color = main.area,
 )
 
 /** For night, fog and indoors. */

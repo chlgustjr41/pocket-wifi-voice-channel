@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -68,7 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifivc.app.R
 import dev.wifivc.app.network.NameHidden
 import dev.wifivc.app.network.WifiProblem
-import dev.wifivc.app.settings.Slope
+import dev.wifivc.app.ui.race.BoardActions
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.AppIcon
 import dev.wifivc.app.ui.components.BareButton
@@ -105,8 +106,7 @@ internal class RideActions(
     val say: (String) -> Unit,
     /** What helps with the Wi-Fi: its name, or the list of the phone. */
     val openWifi: () -> Unit,
-    val startRace: (Slope?) -> Unit,
-    val stopRace: () -> Unit,
+    val board: BoardActions,
     val changeChannel: (UInt) -> Unit,
     val leave: () -> Unit,
 )
@@ -115,6 +115,7 @@ internal class RideActions(
 fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, model: RideViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
     val voices = model.voices.collectAsStateWithLifecycle(Voices())
+    val position = model.songPosition.collectAsStateWithLifecycle(0L)
     val context = LocalContext.current
     val askMicrophone = rememberMicrophoneQuestion(model::microphoneAnswered)
     val askLocation = rememberLocationQuestion(model::refresh)
@@ -154,12 +155,11 @@ fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, 
                 null -> context.openWifiSettings()
             }
         },
-        startRace = { model.startRace(it, korean) },
-        stopRace = model::stopRace,
+        board = BoardActions({ model.startRace(it, korean) }, model::stopRace, model::resetRace, model::deleteRace, model::keepRace),
         changeChannel = model::changeChannel,
         leave = model::leave,
     )
-    ui?.let { RideContent(it, locked, onLock, go, zone, actions) { voices.value } }
+    ui?.let { RideContent(it, locked, onLock, go, zone, actions, { position.value }) { voices.value } }
 }
 
 private fun Context.openWifiSettings() = startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -178,6 +178,7 @@ internal fun RideContent(
     go: (Place) -> Unit,
     zone: ZoneActions,
     actions: RideActions,
+    position: () -> Long = { 0L },
     voices: () -> Voices = { Voices() },
 ) {
     var panel by rememberSaveable { mutableStateOf(Panel.None) }
@@ -190,7 +191,7 @@ internal fun RideContent(
     LaunchedEffect(locked) { if (locked) panel = Panel.None }
     BoxWithConstraints(Modifier.fillMaxSize().background(LocalPalette.current.screen.area).safeDrawingPadding()) {
         val zoneHeight = max(maxHeight * Sizes.TALK_ZONE_SHARE, Sizes.talkZone)
-        val panelHeight = maxHeight * Sizes.PANEL_SHARE
+        val space = maxHeight
         Column(Modifier.fillMaxSize().padding(horizontal = Sizes.edge, vertical = 8.dp), Arrangement.spacedBy(TIGHT)) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
                 Banner(ui, actions.openWifi.takeUnless { locked }, Modifier.weight(1f).fillMaxHeight())
@@ -218,13 +219,17 @@ internal fun RideContent(
                     if (now == Panel.None) {
                         TalkZone(ui.zone, zone, Modifier.fillMaxWidth().heightIn(min = zoneHeight))
                     } else {
-                        PanelBox(now, ui, rider, go, actions, onClose = { panel = Panel.None }, Modifier.heightIn(max = panelHeight))
+                        PanelBox(now, ui, rider, go, actions, position, onClose = { panel = Panel.None }, Modifier.sizeOf(now, space))
                     }
                 }
             }
         }
     }
 }
+
+/** The music and the race share one box that never changes its size. The others are as high as they need. */
+private fun Modifier.sizeOf(panel: Panel, space: Dp): Modifier =
+    if (panel == Panel.Media) height(space * Sizes.MEDIA_SHARE) else heightIn(max = space * Sizes.PANEL_SHARE)
 
 /** The channel opens the list of channels, the note opens the music and the race. */
 @Composable

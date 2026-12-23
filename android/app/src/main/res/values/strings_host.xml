@@ -103,4 +103,20 @@
     <string name="race_no_slope">No length, no speed</string>
     <string name="race_edit">Edit the slopes</string>
     <string name="race_about_kmh">about %1$d km/h</string>
+    <string name="race_page_best">Ranking</string>
+    <string name="race_page_runs">All runs</string>
+    <string name="race_page_earlier">Earlier</string>
+    <string name="race_none_earlier">No earlier leaderboards today.</string>
+    <string name="race_earlier">Earlier leaderboards</string>
+    <string name="race_reset">Reset</string>
+    <string name="race_reset_ask">Start an empty ranking? The old one stays under Earlier.</string>
+    <string name="race_keep">Save</string>
+    <string name="race_keep_where">You find it in the tab Me.</string>
+    <string name="race_kept">Leaderboard saved. It is in the tab Me.</string>
+    <string name="race_board_title">Title</string>
+    <string name="race_delete">Delete</string>
+    <string name="race_delete_ask">Delete this leaderboard? This cannot be undone.</string>
+    <string name="boards_title">Saved leaderboards</string>
+    <string name="boards_none">Nothing saved yet. During a race, open the leaderboard and touch Save.</string>
+    <string name="race_end">End</string>
 </resources>

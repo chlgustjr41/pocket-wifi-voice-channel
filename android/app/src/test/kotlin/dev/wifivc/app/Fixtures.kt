@@ -12,6 +12,9 @@ import dev.wifivc.engine.model.OtherApp
 import dev.wifivc.engine.model.Player
 import dev.wifivc.engine.model.PlayerStatus
 import dev.wifivc.engine.model.QueueItem
+import dev.wifivc.engine.model.Race
+import dev.wifivc.engine.model.RaceResult
+import dev.wifivc.engine.model.RaceTry
 import dev.wifivc.engine.model.Repeat
 import dev.wifivc.engine.model.Role
 import dev.wifivc.engine.model.RunState
@@ -52,6 +55,9 @@ internal fun hub(isMine: Boolean = false, role: Role? = Role.MEMBER, hostName: S
 
 internal fun otherApp(name: String? = "Test Player", canSeek: Boolean = true, songs: Int = 3, current: String? = "1") =
     OtherApp(name, canSeek, List(songs) { AppSong("$it", "App song $it", "Band") }, current)
+
+internal fun race(slope: String? = "Powder", courseM: UInt? = 800u, ranking: List<RaceResult> = emptyList(), tries: List<RaceTry> = emptyList(), id: ULong = 1_000UL) =
+    Race(id, slope, courseM, ranking, tries)
 
 /** A room where this phone is connected. */
 internal fun connected(change: RoomState.() -> RoomState = { this }): RoomState =

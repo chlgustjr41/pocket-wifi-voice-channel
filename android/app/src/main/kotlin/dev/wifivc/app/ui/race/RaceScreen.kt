@@ -41,8 +41,6 @@ import dev.wifivc.app.slope.SlopeState
 import dev.wifivc.app.slope.metresOf
 import dev.wifivc.app.ui.components.BareButton
 import dev.wifivc.app.ui.components.Card
-import dev.wifivc.app.ui.components.ConfirmCard
-import dev.wifivc.app.ui.components.Fact
 import dev.wifivc.app.ui.components.Field
 import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.Group
@@ -57,7 +55,6 @@ import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
 import dev.wifivc.engine.model.Race
-import java.util.Locale
 
 /** The slope and the race, for the host. The buttons are big, because the host stands on the slope. */
 @Composable
@@ -76,8 +73,7 @@ fun RaceScreen(onBack: () -> Unit, model: RaceViewModel = hiltViewModel()) {
         openLocation = context::openLocationSettings,
         save = model::save,
         remove = model::remove,
-        start = { model.start(it, korean) },
-        stop = model::stop,
+        board = BoardActions({ model.start(it, korean) }, model::stop, model::reset, model::delete, model::keep),
     )
     ui?.let { RaceContent(it, actions, onBack) }
 }
@@ -88,8 +84,7 @@ internal class RaceActions(
     val openLocation: () -> Unit,
     val save: (Slope) -> Unit,
     val remove: (Slope) -> Unit,
-    val start: (Slope?) -> Unit,
-    val stop: () -> Unit,
+    val board: BoardActions,
 )
 
 @Composable
@@ -98,7 +93,7 @@ internal fun RaceContent(ui: RaceUi, actions: RaceActions, onBack: () -> Unit) {
     var wantsNew by rememberSaveable { mutableStateOf(false) }
     val adding = wantsNew || ui.slope != SlopeState()
     Screen(stringResource(R.string.race_title), onBack) {
-        RaceBox(ui.race, ui.slopes, ui.mayStart, actions.start, actions.stop, onManage = null)
+        RaceBox(ui.race, ui.races, ui.slopes, ui.mayStart, actions.board, onManage = null)
         if (ui.race != null) return@Screen
         if (ui.slopes.isNotEmpty()) {
             Group(title = stringResource(R.string.race_slopes)) { ui.slopes.forEach { SavedSlope(it, actions.remove) } }
@@ -214,59 +209,33 @@ private fun Measure(slope: SlopeState, actions: RaceActions) {
 
 /**
  * Before a race the host starts one here and says on which slope. During the race it is
- * the ranking for everybody. [onManage] is null where the slopes are on the same page.
+ * the leaderboard for everybody. [onManage] is null where the slopes are on the same page.
  */
 @Composable
-internal fun RaceBox(race: Race?, slopes: List<Slope>, mayStart: Boolean, onStart: (Slope?) -> Unit, onStop: () -> Unit, onManage: (() -> Unit)?) {
+internal fun RaceBox(race: Race?, earlier: List<Race>, slopes: List<Slope>, isHost: Boolean, actions: BoardActions, onManage: (() -> Unit)?) {
     val palette = LocalPalette.current
     var choosing by rememberSaveable { mutableStateOf(false) }
     val wide = Modifier.fillMaxWidth()
-    if (race != null) {
-        val about = listOfNotNull(race.slope, race.courseM?.let { stringResource(R.string.race_metres, it.toInt()) })
-        Card(title = (listOf(stringResource(R.string.race_title)) + about).joinToString(" · ")) { Ranking(race) }
-        if (mayStart) StopRace(onStop)
+    if (race != null) return RaceNow(race, earlier, isHost, actions)
+    if (isHost && choosing) {
+        val start = { slope: Slope? ->
+            choosing = false
+            actions.start(slope)
+        }
+        Text(stringResource(R.string.race_which), style = Type.title)
+        slopes.forEach { slope ->
+            GloveButton(slope.name + "  " + stringResource(R.string.race_metres, slope.metres), R.drawable.ic_flag, { start(slope) }, wide, palette.host)
+        }
+        GloveButton(stringResource(R.string.race_no_slope), R.drawable.ic_flag, { start(null) }, wide)
+        if (onManage != null) GloveButton(stringResource(R.string.race_edit), R.drawable.ic_ruler, onManage, wide)
         return
     }
-    if (!mayStart) return
-    if (!choosing) {
-        GloveButton(stringResource(R.string.race_start), R.drawable.ic_flag, { choosing = true }, wide, palette.host)
-        return
-    }
-    val start = { slope: Slope? ->
-        choosing = false
-        onStart(slope)
-    }
-    Text(stringResource(R.string.race_which), style = Type.title)
-    slopes.forEach { slope ->
-        GloveButton(slope.name + "  " + stringResource(R.string.race_metres, slope.metres), R.drawable.ic_flag, { start(slope) }, wide, palette.host)
-    }
-    GloveButton(stringResource(R.string.race_no_slope), R.drawable.ic_flag, { start(null) }, wide)
-    if (onManage != null) GloveButton(stringResource(R.string.race_edit), R.drawable.ic_ruler, onManage, wide)
-}
-
-/** The best time of each rider, the fastest first. */
-@Composable
-internal fun Ranking(race: Race) {
-    if (race.ranking.isEmpty()) Text(stringResource(R.string.race_no_times))
-    race.ranking.forEachIndexed { index, best ->
-        val speed = best.kmh?.let { "  " + stringResource(R.string.race_about_kmh, it.toInt()) }.orEmpty()
-        Fact("${index + 1}. ${best.name}", raceTime(best.bestMs.toLong()) + speed)
+    if (isHost) GloveButton(stringResource(R.string.race_start), R.drawable.ic_flag, { choosing = true }, wide, palette.host)
+    if (earlier.isNotEmpty()) {
+        Text(stringResource(R.string.race_earlier), style = Type.strong)
+        Earlier(earlier, isHost, actions)
     }
 }
-
-/** Asks once more, because the times are gone after that. */
-@Composable
-internal fun StopRace(onStop: () -> Unit) {
-    var asking by rememberSaveable { mutableStateOf(false) }
-    if (asking) {
-        ConfirmCard(stringResource(R.string.race_stop_ask), stringResource(R.string.race_stop), onYes = onStop, onNo = { asking = false })
-    } else {
-        GloveButton(stringResource(R.string.race_stop), R.drawable.ic_flag, { asking = true }, Modifier.fillMaxWidth(), LocalPalette.current.host)
-    }
-}
-
-/** For example "1:02.4", like in the chat. */
-internal fun raceTime(ms: Long): String = "%d:%02d.%d".format(Locale.ROOT, ms / 60_000, ms / 1000 % 60, ms / 100 % 10)
 
 private const val SENSELESS_M = 1000
 

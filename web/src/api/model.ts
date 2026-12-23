@@ -211,6 +211,8 @@ export type ServerEvent =
   | { type: 'player'; player: Player }
   | { type: 'app'; app: OtherApp | null }
   | { type: 'race'; race: Race | null }
+  /** The older leaderboards. Only the app shows them. */
+  | { type: 'races' }
   | { type: 'range'; name: string; change: RangeChange }
   | { type: 'hubMoved'; url: string; host: string }
   | { type: 'listenRefused'; code: ErrorCode }

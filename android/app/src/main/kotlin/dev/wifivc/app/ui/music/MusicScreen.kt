@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.provider.Settings
@@ -12,12 +13,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,14 +29,14 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -42,7 +44,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -57,13 +58,14 @@ import dev.wifivc.app.ui.components.AppIcon
 import dev.wifivc.app.ui.components.BareButton
 import dev.wifivc.app.ui.components.Card
 import dev.wifivc.app.ui.components.ConfirmCard
-import dev.wifivc.app.ui.components.Corner
 import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.Hint
 import dev.wifivc.app.ui.components.MainButton
+import dev.wifivc.app.ui.components.MovingRows
 import dev.wifivc.app.ui.components.MyVolume
 import dev.wifivc.app.ui.components.Notice
+import dev.wifivc.app.ui.components.Rolling
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.gloveClick
 import dev.wifivc.app.ui.components.icon
@@ -89,7 +91,8 @@ internal class MusicActions(
     val move: (id: ULong, to: UInt) -> Unit,
     val remove: (id: ULong) -> Unit,
     val clear: () -> Unit,
-    val startCapture: () -> Unit,
+    /** With an app that opens as soon as its sound goes to the group, or null for any other. */
+    val startCapture: (MusicLook?) -> Unit,
     val stopCapture: () -> Unit,
     val allowApp: () -> Unit,
     val openApp: () -> Unit,
@@ -101,10 +104,23 @@ internal class MusicActions(
 fun MusicScreen(go: (Place) -> Unit, model: MusicViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val apps = remember(context) { context.musicLooks() }
+    var wanted by rememberSaveable { mutableStateOf<MusicLook?>(null) }
+    var opens by rememberSaveable { mutableStateOf(false) }
     val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
-        answer.data?.takeIf { answer.resultCode == Activity.RESULT_OK }?.let(model::startCapture)
+        val consent = answer.data?.takeIf { answer.resultCode == Activity.RESULT_OK } ?: return@rememberLauncherForActivityResult
+        opens = wanted != null
+        model.startCapture(consent, wanted)
     }
-    val record = { projection.launch(context.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()) }
+    val record = { projection.launch(context.getSystemService(MediaProjectionManager::class.java).question(wanted)) }
+    // Not earlier: Android lets the recording begin only while this app is on the screen.
+    val onAir = ui?.app != null
+    LaunchedEffect(onAir, opens) {
+        if (onAir && opens) {
+            opens = false
+            context.openMusicApp(wanted)
+        }
+    }
     val askMicrophone = rememberMicrophoneQuestion { if (context.mayRecord()) record() }
     val actions = MusicActions(
         hostDj = model::hostDj,
@@ -115,15 +131,29 @@ fun MusicScreen(go: (Place) -> Unit, model: MusicViewModel = hiltViewModel()) {
         move = model::move,
         remove = model::remove,
         clear = model::clear,
-        startCapture = { if (context.mayRecord()) record() else askMicrophone() },
+        startCapture = {
+            wanted = it
+            if (context.mayRecord()) record() else askMicrophone()
+        },
         stopCapture = model::stopCapture,
         allowApp = context::openMusicAppAccess,
-        openApp = { if (!context.openMusicApp()) model.noMusicApp() },
+        openApp = { if (!context.openMusicApp(ui?.look)) model.noMusicApp() },
         setMusicOn = model::setMusicOn,
         setMusicVolume = model::setMusicVolume,
     )
-    ui?.let { MusicContent(it, actions) { MusicSettingsGroup() } }
+    ui?.let { MusicContent(it.copy(apps = apps), actions) { MusicSettingsGroup() } }
 }
+
+/**
+ * Android asks which app to share. When we know the app already, it only asks for a yes:
+ * the sound of the whole phone is recorded, but no picture and nothing of our own.
+ */
+private fun MediaProjectionManager.question(look: MusicLook?): Intent =
+    if (look != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+    } else {
+        createScreenCaptureIntent()
+    }
 
 /** The page of the phone where the host lets us see the player of other apps. */
 private fun Context.openMusicAppAccess() {
@@ -141,17 +171,9 @@ private fun Context.openMusicAppAccess() {
     }
 }
 
-/** The music app that the phone has chosen, or a question which one. */
-private fun Context.openMusicApp(): Boolean = try {
-    startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    true
-} catch (_: ActivityNotFoundException) {
-    false
-}
-
 /** [settings] is only there for the host. */
 @Composable
-internal fun MusicContent(ui: MusicUi, actions: MusicActions, settings: @Composable () -> Unit) {
+internal fun MusicContent(ui: MusicUi, actions: MusicActions, settings: @Composable () -> Unit) = InMusicColors(ui.look) {
     Screen(stringResource(R.string.music_title), onBack = null) {
         if (ui.now != null || !ui.isHost && ui.available) NowPlaying(ui, actions.player)
         if (ui.isHost || !ui.available) DjButton(ui, actions)
@@ -164,7 +186,7 @@ internal fun MusicContent(ui: MusicUi, actions: MusicActions, settings: @Composa
             }
         }
         if (ui.available) {
-            if (ui.app == null) Queue(ui, actions) else if (ui.isMember) Playlist(ui.app, ui.mayControl, actions.player)
+            if (ui.app == null) Queue(ui, actions) else if (ui.isMember) Playlist(ui.app, ui.look, ui.mayControl, actions.player)
         }
         if (ui.isHost) settings()
     }
@@ -180,12 +202,18 @@ private fun DjButton(ui: MusicUi, actions: MusicActions) {
             MainButton(stringResource(R.string.music_host_dj), R.drawable.ic_host, actions.hostDj, paint = palette.host, enabled = ui.connected)
             Hint(stringResource(if (ui.connected) R.string.music_host_dj_hint else R.string.music_not_connected))
         }
-        ui.app == null -> if (ui.canCapture) MainButton(stringResource(R.string.music_capture), R.drawable.ic_capture, actions.startCapture, paint = palette.host)
+        ui.app == null && !ui.canCapture -> Unit
+        ui.app == null && ui.apps.isEmpty() -> MainButton(stringResource(R.string.music_capture), R.drawable.ic_capture, { actions.startCapture(null) }, paint = palette.host)
+        ui.app == null -> {
+            Text(stringResource(R.string.music_which), style = Type.title)
+            ui.apps.forEach { look -> GloveButton(look.title, R.drawable.ic_play, { actions.startCapture(look) }, wide, look.brand) }
+            GloveButton(stringResource(R.string.music_other), R.drawable.ic_capture, { actions.startCapture(null) }, wide)
+        }
         else -> {
             if (!ui.app.hasButtons) {
                 // Nothing plays yet, or Android does not tell what.
                 if (ui.appAllowed) {
-                    MainButton(stringResource(R.string.music_open_app), R.drawable.ic_music, actions.openApp, paint = palette.host)
+                    MainButton(stringResource(R.string.music_open_app), R.drawable.ic_music, actions.openApp, paint = if (ui.look != null) palette.main else palette.host)
                     Hint(stringResource(R.string.music_app_start))
                 } else {
                     Notice(stringResource(R.string.music_state_capture), palette.card, R.drawable.ic_wave)
@@ -201,74 +229,41 @@ private fun DjButton(ui: MusicUi, actions: MusicActions) {
 /** The song, how far it is, and the buttons for everybody. Only icons, because everybody knows them. */
 @Composable
 private fun NowPlaying(ui: MusicUi, onAction: (PlayerAction) -> Unit) {
-    val palette = LocalPalette.current
     val now = ui.now
-    Card {
-        if (now == null) {
+    if (now == null) {
+        Card {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(R.drawable.ic_music)
                 Text(stringResource(if (ui.app.hasButtons) R.string.music_idle else R.string.music_state_capture), style = Type.strong)
             }
-            return@Card
         }
-        Column {
-            Text(now.title, style = Type.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val source = ui.app?.name ?: stringResource(R.string.music_added_by, now.addedBy)
-            Hint(listOfNotNull(now.artist?.takeIf { it.isNotBlank() }, source).joinToString(" · "))
-        }
-        Progress(ui.positionMs, now.durationMs)
-        if (!ui.mayControl || !ui.app.hasButtons) return@Card
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
-            val one = Modifier.weight(1f).fillMaxHeight()
-            val playing = ui.status == PlayerStatus.PLAYING
-            BareButton(stringResource(R.string.music_previous), R.drawable.ic_prev, { onAction(PlayerAction.Previous) }, one)
-            BareButton(
-                stringResource(if (playing) R.string.action_pause else R.string.action_play),
-                if (playing) R.drawable.ic_pause else R.drawable.ic_play,
-                { onAction(if (playing) PlayerAction.Pause else PlayerAction.Play) },
-                Modifier.weight(1.4f).fillMaxHeight(),
-                palette.main,
-            )
-            BareButton(stringResource(R.string.action_next), R.drawable.ic_next, { onAction(PlayerAction.Next) }, one)
-        }
-        if (ui.app == null || ui.app.canSeek) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                val half = Modifier.weight(1f)
-                GloveButton(stringResource(R.string.music_back_15), null, { onAction(PlayerAction.Seek(seekTarget(ui.positionMs, -SEEK_MS, now.durationMs).toULong())) }, half, height = Sizes.indoorTouch)
-                GloveButton(stringResource(R.string.music_forward_15), null, { onAction(PlayerAction.Seek(seekTarget(ui.positionMs, SEEK_MS, now.durationMs).toULong())) }, half, height = Sizes.indoorTouch)
+        return
+    }
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        if (ui.look != null) Cover(ui.art, ui.look, COVER, Modifier.align(Alignment.CenterHorizontally))
+        val source = ui.app?.name ?: stringResource(R.string.music_added_by, now.addedBy)
+        val about = listOfNotNull(now.artist?.takeIf { it.isNotBlank() }, source).joinToString(" · ")
+        Rolling(now.title to about, Modifier.fillMaxWidth()) { (title, line) ->
+            Column {
+                Text(title, style = Type.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Hint(line)
             }
         }
-    }
-}
-
-/** A thin bar and the time. */
-@Composable
-private fun Progress(positionMs: Long, lengthMs: Long) {
-    val palette = LocalPalette.current
-    val time = stringResource(R.string.music_time, clockText(positionMs), clockText(lengthMs))
-    val share = if (lengthMs > 0) (positionMs.toFloat() / lengthMs).coerceIn(0f, 1f) else 0f
-    val description = stringResource(R.string.music_progress)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(Corner)
-                .background(palette.quiet.copy(alpha = 0.35f))
-                .semantics {
-                    contentDescription = description
-                    stateDescription = time
-                },
-        ) {
-            Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(palette.main.area))
+        Progress(now.durationMs, ui.look) { ui.positionMs }
+        if (!ui.mayControl || !ui.app.hasButtons) return@Column
+        val seek: @Composable RowScope.(Int, Long) -> Unit = { text, by ->
+            val word = stringResource(text)
+            if (ui.app == null || ui.app.canSeek) {
+                Flat(word, { onAction(PlayerAction.Seek(seekTarget(ui.positionMs, by, now.durationMs).toULong())) }) { Text(word, style = Type.strong, maxLines = 1) }
+            }
         }
-        Hint(time)
+        Transport(ui.status == PlayerStatus.PLAYING, onAction, { seek(R.string.music_back_15, -SEEK_MS) }, { seek(R.string.music_forward_15, SEEK_MS) })
     }
 }
 
 /** The songs that the music app of the host tells about. A touch plays one. */
 @Composable
-private fun Playlist(app: OtherApp, mayControl: Boolean, onAction: (PlayerAction) -> Unit) {
+private fun Playlist(app: OtherApp, look: MusicLook?, mayControl: Boolean, onAction: (PlayerAction) -> Unit) {
     val name = app.name ?: return
     if (app.playlist.isEmpty()) return Hint(stringResource(R.string.music_no_playlist, name))
     var all by rememberSaveable { mutableStateOf(false) }
@@ -276,7 +271,7 @@ private fun Playlist(app: OtherApp, mayControl: Boolean, onAction: (PlayerAction
     val from = app.playlist.indexOfFirst { it.id == app.current }.coerceAtLeast(0)
     val shown = if (all) app.playlist else app.playlist.drop(from).take(SHORT_LIST)
     Group(title = stringResource(R.string.music_playlist)) {
-        shown.forEach { song ->
+        MovingRows(shown, { it.id }) { song ->
             val isCurrent = song.id == app.current
             val play = stringResource(R.string.music_play_song, song.title)
             SongRow(
@@ -286,6 +281,8 @@ private fun Playlist(app: OtherApp, mayControl: Boolean, onAction: (PlayerAction
                 Modifier.semantics { selected = isCurrent },
                 play,
                 { onAction(PlayerAction.Jump(song.id)) }.takeIf { mayControl && !isCurrent },
+                current = isCurrent,
+                accentTitle = look?.accentTitle == true,
             )
         }
     }
@@ -293,13 +290,15 @@ private fun Playlist(app: OtherApp, mayControl: Boolean, onAction: (PlayerAction
 }
 
 @Composable
-private fun SongRow(title: String, line: String?, @DrawableRes icon: Int?, modifier: Modifier = Modifier, spoken: String? = null, onClick: (() -> Unit)? = null) {
+internal fun SongRow(title: String, line: String?, @DrawableRes icon: Int?, modifier: Modifier = Modifier, spoken: String? = null, onClick: (() -> Unit)? = null, current: Boolean = false, accentTitle: Boolean = false) {
     val palette = LocalPalette.current
+    val inAccent = current && accentTitle
+    val area by animateColorAsState(if (current && !accentTitle) palette.plain.area else palette.card.area, label = "row")
     CompositionLocalProvider(LocalContentColor provides palette.card.text) {
         Row(
             modifier
                 .fillMaxWidth()
-                .background(palette.card.area)
+                .background(area)
                 .then(if (onClick != null) Modifier.gloveClick(label = spoken, onClick = onClick) else Modifier)
                 .then(if (onClick != null && spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier)
                 .heightIn(min = Sizes.touch)
@@ -308,10 +307,10 @@ private fun SongRow(title: String, line: String?, @DrawableRes icon: Int?, modif
             Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = Type.strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, color = if (inAccent) palette.accent else LocalContentColor.current, style = Type.strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!line.isNullOrBlank()) Hint(line)
             }
-            if (icon != null) AppIcon(icon)
+            if (icon != null) CompositionLocalProvider(LocalContentColor provides if (current) palette.accent else palette.card.text) { AppIcon(icon) }
         }
     }
 }
@@ -335,8 +334,10 @@ private fun Queue(ui: MusicUi, actions: MusicActions) {
     }
     if (ui.queue.isEmpty()) return
     Group(title = stringResource(R.string.music_queue)) {
-        ui.queue.forEachIndexed { index, row ->
-            val mayChange = ui.isHost || row.mine
+        MovingRows(ui.queue, { it.id.toLong() }) { row ->
+            val index = ui.queue.indexOf(row)
+            // A row that is folding away has no place any more.
+            val mayChange = index >= 0 && (ui.isHost || row.mine)
             val id = row.id.toLong()
             Column(Modifier.background(LocalPalette.current.card.area)) {
                 SongRow(
@@ -393,3 +394,6 @@ private fun QueueButtons(row: MusicRow, index: Int, ui: MusicUi, actions: MusicA
 }
 
 private const val SHORT_LIST = 5
+
+/** Big, but the buttons below it stay on the screen. */
+private val COVER = 220.dp

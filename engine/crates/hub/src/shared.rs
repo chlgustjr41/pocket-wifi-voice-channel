@@ -84,7 +84,7 @@ pub struct Shared {
     dj: Arc<Dj>,
     backend: Arc<dyn Backend>,
     inner: Mutex<Inner>,
-    saving_chat: Mutex<()>,
+    saving: Mutex<()>,
     pub(crate) live: broadcast::Sender<Live>,
     pub(crate) sound: broadcast::Sender<Sound>,
     sound_sequence: [AtomicU32; 2],
@@ -105,6 +105,7 @@ impl Shared {
         if config.settings.chat_keep == ChatKeep::Session {
             chat.clear();
         }
+        let runs = Runs::load(config.folder.join("races.json"), now_ms());
         Ok(Arc::new(Self {
             url,
             host_name: config.host_name,
@@ -123,9 +124,9 @@ impl Shared {
                 talking: BTreeSet::new(),
                 members: Vec::new(),
                 music: dj.snapshot(),
-                runs: Runs::default(),
+                runs,
             }),
-            saving_chat: Mutex::new(()),
+            saving: Mutex::new(()),
             dj,
             backend,
             live: broadcast::channel(EVENT_BUFFER).0,
@@ -287,7 +288,7 @@ impl Shared {
     pub fn clear_chat(&self) {
         let removed = self.inner.lock().chat.clear();
         self.chat_removed(removed);
-        self.save_chat_now();
+        self.save_now();
     }
 
     fn remove_old_chat(&self) {
@@ -312,11 +313,19 @@ impl Shared {
     }
 
     /// One at a time, so that a slow save never brings back what was deleted.
-    fn save_chat_now(&self) {
-        let _saving = self.saving_chat.lock();
-        let unsaved = self.inner.lock().chat.take_unsaved();
-        if let Some((path, messages)) = unsaved {
+    fn save_now(&self) {
+        let _saving = self.saving.lock();
+        let (chat, races) = {
+            let mut inner = self.inner.lock();
+            (inner.chat.take_unsaved(), inner.runs.take_unsaved())
+        };
+        if let Some((path, messages)) = chat {
             save_chat(&path, &messages);
+        }
+        if let Some((path, races)) = races
+            && let Err(e) = wifivc_common::store::save(&path, &races)
+        {
+            tracing::warn!("cannot save the races: {e}");
         }
     }
 
@@ -445,6 +454,7 @@ impl Shared {
             queue: inner.music.queue.clone(),
             app,
             race: inner.runs.race(),
+            races: inner.runs.older().to_vec(),
         }
     }
 
@@ -494,8 +504,12 @@ impl Shared {
         let slope = slope
             .map(|name| clean(&name, MAX_SLOPE_CHARS))
             .filter(|name| !name.is_empty());
-        let rules = self.inner.lock().runs.start(slope, course_m, korean);
+        let rules = {
+            let runs = &mut self.inner.lock().runs;
+            runs.start(slope, course_m, korean, now_ms())
+        };
         self.race_changed();
+        self.older_races_changed();
         self.tell_all(ChatSource::Race, &rules);
         Ok(())
     }
@@ -504,18 +518,36 @@ impl Shared {
         let result = self.inner.lock().runs.stop();
         if let Some(result) = result {
             self.race_changed();
+            self.older_races_changed();
             self.tell_all(ChatSource::Race, &result);
+        }
+    }
+
+    /// The race goes on with an empty ranking. The old one is kept.
+    pub fn reset_race(&self) {
+        let result = self.inner.lock().runs.reset(now_ms());
+        if let Some(result) = result {
+            self.race_changed();
+            self.older_races_changed();
+            self.tell_all(ChatSource::Race, &result);
+        }
+    }
+
+    pub fn delete_race(&self, id: u64) {
+        if self.inner.lock().runs.delete(id) {
+            self.older_races_changed();
         }
     }
 
     /// Looks for "/go" and "/goal" in what somebody has written.
     fn hear(&self, name: &str, text: &str) {
         let now = Instant::now();
-        let (changed, answer) = self.inner.lock().runs.hear(name, text, now);
+        let (changed, answer) = self.inner.lock().runs.hear(name, text, now, now_ms());
         if changed {
-            self.race_changed();
+            self.refresh_members();
         }
         if let Some(answer) = answer {
+            self.race_changed();
             self.tell_all(ChatSource::Race, &answer);
         }
     }
@@ -524,6 +556,11 @@ impl Shared {
         let race = self.inner.lock().runs.race();
         self.send(&ServerEvent::Race { race });
         self.refresh_members();
+    }
+
+    fn older_races_changed(&self) {
+        let races = self.inner.lock().runs.older().to_vec();
+        self.send(&ServerEvent::Races { races });
     }
 
     /// Writes into the chat of the hub and into the voice channel.
@@ -696,12 +733,12 @@ impl Shared {
             let mut inner = self.inner.lock();
             inner.sessions.forget_old(Instant::now());
             inner.runs.forget_old(Instant::now());
-            inner.chat.is_unsaved()
+            inner.chat.is_unsaved() || inner.runs.is_unsaved()
         };
         self.refresh_members();
         if unsaved {
             let hub = self.clone();
-            tokio::task::spawn_blocking(move || hub.save_chat_now());
+            tokio::task::spawn_blocking(move || hub.save_now());
         }
     }
 
@@ -710,7 +747,7 @@ impl Shared {
             self.clear_chat();
         }
         self.closed.send_replace(true);
-        self.save_chat_now();
+        self.save_now();
     }
 
     /// Returns when the hub has stopped. Everything that holds a connection has

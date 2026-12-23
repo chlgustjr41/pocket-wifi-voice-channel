@@ -52,13 +52,14 @@ There are two ways, and you can change between them at any time.
 
 The group hears what the app plays, also without internet when the playlist is downloaded.
 
-1. **Music**, **Host DJ**, then **Play another app** in the same place. Android asks for the microphone the first time, and
-   for a recording every time. Choose the whole screen. WiFiVC takes only the sound, never the picture.
+1. **Music**, **Host DJ**, then **YouTube Music**, **Spotify** or **Another app**. The first two only show when they are on
+   the phone. Android asks for the microphone the first time, and for a recording every time. If it asks what to share,
+   choose the whole screen. WiFiVC takes only the sound, never the picture. After that, YouTube Music or Spotify opens by itself.
 2. Touch **Allow access** and turn on **WiFiVC**. Only the first time. Then you and the riders see the songs and
    can control them. Without it the group only hears the music.
    If Android says "Restricted setting": open the app info of WiFiVC, touch the three dots, then
    **Allow restricted settings**, and try again.
-3. Open your music app and start the playlist.
+3. Start the playlist in the music app. The tab **Music** then looks like the player of YouTube Music or Spotify.
 
 | Music app | What we know |
 |---|---|
@@ -116,8 +117,14 @@ cannot undo it. The Mumble app keeps its own copy on each iPhone; WiFiVC cannot 
    length appear in the chat. Without a length there is no speed.
 3. Each rider writes `/go` at the start and `/goal` at the bottom, or uses the button in the app or on the page.
    In Mumble they write it in the channel chat. The slash is important: a plain "go" is only chat.
-4. The chat shows the time, the estimated speed and the rank. The best run of each rider counts.
-5. Touch **End the race** two times. The chat shows the final ranking.
+4. The chat shows the time, the estimated speed and the rank. Each rider can try again as often as they like: only a better
+   time replaces the old one. **All runs** shows every try.
+5. **Reset** begins an empty ranking on the same slope. The old one moves to **Earlier**. There you can open it, save it, or
+   delete it if it was a mistake.
+6. **Save** keeps a leaderboard on this phone with a title. You find it under **Me**, **Saved leaderboards**.
+7. **End** stops the race after a question. The chat shows the final ranking, and the leaderboard moves to **Earlier**.
+
+**Earlier** keeps the last 20 leaderboards for 24 hours, also when the app closes. Save what you want to keep longer.
 
 Your phone measures the time when the command arrives. So a rider who is out of range at the start or at the bottom gets
 no exact time. The speed is an estimate: length divided by time.

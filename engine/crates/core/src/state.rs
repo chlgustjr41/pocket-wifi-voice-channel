@@ -252,6 +252,7 @@ impl Core {
             player: hub.as_ref().map(|h| h.player.clone()),
             queue: hub.as_ref().map(|h| h.queue.clone()).unwrap_or_default(),
             race: hub.as_ref().and_then(|h| h.race.clone()),
+            races: hub.as_ref().map(|h| h.races.clone()).unwrap_or_default(),
             app: hub.and_then(|h| h.app),
             signal: self.signal.lock().level(),
         }

@@ -1,5 +1,6 @@
 package dev.wifivc.app.ui.music
 
+import androidx.compose.ui.graphics.ImageBitmap
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.RoomState
@@ -45,12 +46,18 @@ data class MusicUi(
     val appAllowed: Boolean,
     /** In the voice channel. Without it nobody can become the DJ. */
     val connected: Boolean = true,
+    /** The known app that plays, or that the host has just chosen. */
+    val look: MusicLook? = null,
+    /** The known apps on this phone. */
+    val apps: List<MusicLook> = emptyList(),
+    /** The cover of the song. Only the phone that plays has it. */
+    val art: ImageBitmap? = null,
 ) {
     /** A member knows the group PIN. */
     val isMember: Boolean get() = role == Role.MEMBER || role == Role.HOST
 }
 
-internal fun musicUi(room: RoomState, settings: AppSettings, positionMs: Long, voted: Boolean, canCapture: Boolean, appAllowed: Boolean): MusicUi {
+internal fun musicUi(room: RoomState, settings: AppSettings, positionMs: Long, voted: Boolean, canCapture: Boolean, appAllowed: Boolean, opened: MusicLook? = null): MusicUi {
     val player = room.player
     val hub = room.hub
     return MusicUi(
@@ -73,6 +80,8 @@ internal fun musicUi(room: RoomState, settings: AppSettings, positionMs: Long, v
         canCapture = canCapture,
         appAllowed = appAllowed,
         connected = room.link == Link.Connected,
+        // Until the app plays something, only the host knows which one it will be.
+        look = room.app?.let { app -> if (app.name == null) opened else musicLook(app.name) },
     )
 }
 

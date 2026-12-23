@@ -1097,8 +1097,24 @@ async fn a_race_listens_to_every_chat() {
     let told = s.backend.chat.lock().clone();
     let results = told.iter().filter(|(_, text)| text.contains("Rank"));
     assert_eq!(results.count(), 3);
+    assert_eq!(race.tries.len(), 3);
+    hub.reset_race();
+    let now = hub.state(hub.host());
+    assert!(now.race.unwrap().ranking.is_empty());
+    assert_eq!(now.races, std::slice::from_ref(&race));
+    loop {
+        let races = event(&mut socket, "races").await["races"].clone();
+        if races[0]["ranking"].as_array().is_some_and(|r| r.len() == 3) {
+            break;
+        }
+    }
+    hub.delete_race(race.id);
+    assert!(hub.state(hub.host()).races.is_empty());
+    hub.chat_from_voice("Joon", "/go");
+    hub.chat_from_voice("Joon", "/goal");
     hub.stop_race();
     assert!(hub.state(hub.host()).race.is_none());
+    assert_eq!(hub.state(hub.host()).races.len(), 1);
     let last = s.backend.chat.lock().last().unwrap().1.clone();
     assert!(last.starts_with("The race is over. 1. "), "{last}");
 }

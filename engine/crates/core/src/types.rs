@@ -111,6 +111,8 @@ pub struct RoomState {
     pub app: Option<OtherApp>,
     /// The race that is on now.
     pub race: Option<Race>,
+    /// The leaderboards before this one, the newest first.
+    pub races: Vec<Race>,
     pub signal: SignalLevel,
 }
 

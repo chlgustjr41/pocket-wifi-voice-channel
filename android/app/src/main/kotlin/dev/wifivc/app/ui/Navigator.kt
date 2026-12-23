@@ -15,6 +15,7 @@ enum class Place(val riding: Boolean = false, val tab: Boolean = false) {
     Riders(riding = true),
     Sound,
     Race(riding = true),
+    Boards,
     Trouble,
     Songs,
     Chat(tab = true),

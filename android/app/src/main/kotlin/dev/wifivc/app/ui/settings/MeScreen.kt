@@ -77,6 +77,7 @@ internal fun MeContent(ui: SettingsUi, version: String, onChange: Change, go: (P
         Group {
             LinkRow(stringResource(R.string.sound_title), R.drawable.ic_headphones, { go(Place.Sound) }, value = settings.talk.mode.title() + " · " + settings.audioMode.title())
             if (ui.connected) LinkRow(stringResource(R.string.riders_title), R.drawable.ic_users, { go(Place.Riders) }, value = stringResource(R.string.me_riders))
+            LinkRow(stringResource(R.string.boards_title), R.drawable.ic_flag, { go(Place.Boards) })
             if (!ui.hasHostTab) LinkRow(stringResource(R.string.host_become), R.drawable.ic_host, { go(Place.Host) }, paint = palette.host)
         }
         Group(title = stringResource(R.string.me_profile)) {

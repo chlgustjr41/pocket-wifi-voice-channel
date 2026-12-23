@@ -2,14 +2,21 @@
 //! bottom, in any chat, so an iPhone with a plain Mumble app can take part too.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use wifivc_common::model::{Race, RaceResult, RunState};
+use wifivc_common::model::{Race, RaceResult, RaceTry, RunState};
+use wifivc_common::store;
 
 /// A rider who is down goes up again some time, often without a word.
 const DOWN_FOR: Duration = Duration::from_secs(15 * 60);
 /// Nobody races that long. Such a rider has forgotten to write "/goal".
 const LONGEST_RUN: Duration = Duration::from_secs(60 * 60);
+/// Older leaderboards stay this long, so a day of races survives a restart of the app.
+const KEEP_MS: u64 = 24 * 60 * 60 * 1000;
+const MOST_OLDER: usize = 20;
+/// Everybody gets the list after each run, so it must stay small.
+const MOST_TRIES: usize = 200;
 pub const COURSE_M: std::ops::RangeInclusive<u32> = 10..=20_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,11 +48,13 @@ struct Best {
 }
 
 struct Contest {
+    id: u64,
     slope: Option<String>,
     course_m: Option<u32>,
     korean: bool,
     /// The fastest rider first.
     ranking: Vec<Best>,
+    tries: Vec<RaceTry>,
 }
 
 #[derive(Default)]
@@ -53,12 +62,76 @@ pub struct Runs {
     /// By the name in small letters, because one person can use two devices.
     riders: HashMap<String, Run>,
     contest: Option<Contest>,
+    /// The leaderboards before this one, the newest first.
+    older: Vec<Race>,
+    path: PathBuf,
+    unsaved: bool,
 }
 
 impl Runs {
+    /// With the leaderboards of the last day. One that was still on when the app ended is among them.
+    pub fn load(path: PathBuf, now_ms: u64) -> Self {
+        let mut older: Vec<Race> = store::load(&path);
+        older.retain(|race| race.id.saturating_add(KEEP_MS) > now_ms);
+        Self {
+            older,
+            path,
+            ..Self::default()
+        }
+    }
+
+    pub fn older(&self) -> &[Race] {
+        &self.older
+    }
+
+    pub fn is_unsaved(&self) -> bool {
+        self.unsaved
+    }
+
+    pub fn take_unsaved(&mut self) -> Option<(PathBuf, Vec<Race>)> {
+        std::mem::take(&mut self.unsaved).then(|| {
+            let now = self.race().filter(|race| !race.tries.is_empty());
+            let all = now.into_iter().chain(self.older.iter().cloned());
+            (self.path.clone(), all.collect())
+        })
+    }
+
+    pub fn delete(&mut self, id: u64) -> bool {
+        let before = self.older.len();
+        self.older.retain(|race| race.id != id);
+        let deleted = self.older.len() < before;
+        self.unsaved |= deleted;
+        deleted
+    }
+
+    /// Puts the leaderboard to the older ones, if somebody has a time.
+    fn put_away(&mut self) {
+        let Some(race) = self.race().filter(|race| !race.tries.is_empty()) else {
+            return;
+        };
+        self.older.insert(0, race);
+        self.older.truncate(MOST_OLDER);
+        self.unsaved = true;
+    }
+
+    /// The time, but never the same one twice.
+    fn new_id(&self, now_ms: u64) -> u64 {
+        let ids = self.older.iter().map(|race| race.id);
+        let last = ids.chain(self.contest.as_ref().map(|c| c.id)).max();
+        now_ms.max(last.map_or(0, |id| id + 1))
+    }
+
     /// Starts a new race and returns the rules for the chat.
-    pub fn start(&mut self, slope: Option<String>, course_m: Option<u32>, korean: bool) -> String {
+    pub fn start(
+        &mut self,
+        slope: Option<String>,
+        course_m: Option<u32>,
+        korean: bool,
+        now_ms: u64,
+    ) -> String {
         self.riders.clear();
+        self.put_away();
+        let id = self.new_id(now_ms);
         let length = course_m.map(|m| format!("{m} m"));
         let about: Vec<_> = slope.clone().into_iter().chain(length).collect();
         let about = if about.is_empty() {
@@ -67,10 +140,12 @@ impl Runs {
             format!(" ({})", about.join(", "))
         };
         self.contest = Some(Contest {
+            id,
             slope,
             course_m,
             korean,
             ranking: Vec::new(),
+            tries: Vec::new(),
         });
         if korean {
             format!(
@@ -85,14 +160,10 @@ impl Runs {
 
     /// Ends the race and returns the result for the chat.
     pub fn stop(&mut self) -> Option<String> {
+        self.put_away();
         let contest = self.contest.take()?;
         self.riders.retain(|_, run| matches!(run, Run::Down(_)));
-        let list: Vec<_> = contest
-            .ranking
-            .iter()
-            .enumerate()
-            .map(|(i, best)| format!("{}. {} {}", i + 1, best.name, clock(best.time)))
-            .collect();
+        let list = contest.list();
         Some(match (contest.korean, list.is_empty()) {
             (true, true) => "레이스가 끝났습니다. 기록이 없습니다.".into(),
             (true, false) => format!("레이스가 끝났습니다. {}", list.join(", ")),
@@ -101,9 +172,35 @@ impl Runs {
         })
     }
 
+    /// Begins an empty ranking on the same slope and returns the old one for the chat.
+    /// Who is on the way down now counts for the new one. `None` when there is nothing to reset.
+    pub fn reset(&mut self, now_ms: u64) -> Option<String> {
+        let id = self.new_id(now_ms);
+        let list = self.contest.as_ref()?.list();
+        if list.is_empty() {
+            return None;
+        }
+        self.put_away();
+        let contest = self.contest.as_mut()?;
+        contest.id = id;
+        contest.ranking.clear();
+        contest.tries.clear();
+        Some(if contest.korean {
+            format!("새 순위를 시작합니다. 이전 순위: {}", list.join(", "))
+        } else {
+            format!("A new ranking begins. The one before: {}", list.join(", "))
+        })
+    }
+
     /// Reads one chat message. Returns whether something changed, and an answer
     /// for the chat.
-    pub fn hear(&mut self, name: &str, text: &str, now: Instant) -> (bool, Option<String>) {
+    pub fn hear(
+        &mut self,
+        name: &str,
+        text: &str,
+        now: Instant,
+        now_ms: u64,
+    ) -> (bool, Option<String>) {
         let Some(word) = word(text) else {
             return (false, None);
         };
@@ -114,7 +211,8 @@ impl Runs {
         };
         let answer = match (&mut self.contest, word, before) {
             (Some(contest), Word::Goal, Some(Run::Since(start))) => {
-                Some(contest.finish(name, now.duration_since(start)))
+                self.unsaved = true;
+                Some(contest.finish(name, now.duration_since(start), now_ms))
             }
             (Some(contest), Word::Goal, None) => Some(if contest.korean {
                 format!("{name}: 먼저 출발할 때 /go를 쓰세요.")
@@ -143,6 +241,7 @@ impl Runs {
 
     pub fn race(&self) -> Option<Race> {
         self.contest.as_ref().map(|contest| Race {
+            id: contest.id,
             slope: contest.slope.clone(),
             course_m: contest.course_m,
             ranking: contest
@@ -155,19 +254,38 @@ impl Runs {
                     kmh: contest.speed(best.time),
                 })
                 .collect(),
+            tries: contest.tries.clone(),
         })
     }
 }
 
 impl Contest {
+    /// For example "1. Mina 1:02.4".
+    fn list(&self) -> Vec<String> {
+        let all = self.ranking.iter().enumerate();
+        all.map(|(i, best)| format!("{}. {} {}", i + 1, best.name, clock(best.time)))
+            .collect()
+    }
+
     /// The average, because the hub knows nothing but the length and the time.
     fn speed(&self, time: Duration) -> Option<u32> {
         let km = f64::from(self.course_m?) / 1000.0;
         Some((km / time.as_secs_f64().max(0.1) * 3600.0).round() as u32)
     }
 
-    fn finish(&mut self, name: &str, time: Duration) -> String {
+    /// The best run of each rider counts, and every run is in the list.
+    fn finish(&mut self, name: &str, time: Duration, now_ms: u64) -> String {
+        self.tries.push(RaceTry {
+            name: name.into(),
+            ms: time.as_millis() as u64,
+            kmh: self.speed(time),
+            at: now_ms,
+        });
+        if self.tries.len() > MOST_TRIES {
+            self.tries.remove(0);
+        }
         let same = |best: &Best| best.name.to_lowercase() == name.to_lowercase();
+        let before = self.ranking.iter().find(|b| same(b)).map(|b| b.time);
         let own_best = if let Some(best) = self.ranking.iter_mut().find(|b| same(b)) {
             best.runs += 1;
             best.time = best.time.min(time);
@@ -202,6 +320,12 @@ impl Contest {
                 format!(" 내 최고 기록 {}.", clock(own_best))
             } else {
                 format!(" Own best {}.", clock(own_best))
+            };
+        } else if let Some(before) = before.filter(|before| time < *before) {
+            text += &if self.korean {
+                format!(" 최고 기록을 깼습니다. 이전 {}.", clock(before))
+            } else {
+                format!(" New own best, before {}.", clock(before))
             };
         }
         if rank > 1 {
@@ -252,23 +376,23 @@ mod tests {
     #[test]
     fn a_race_ranks_the_best_runs() {
         let (mut runs, t) = (Runs::default(), Instant::now());
-        let rules = runs.start(Some("Powder".into()), Some(1000), false);
+        let rules = runs.start(Some("Powder".into()), Some(1000), false, 1);
         assert!(
             rules.contains("The race is on (Powder, 1000 m)."),
             "{rules}"
         );
-        assert_eq!(runs.hear("Mina", "/go", t), (true, None));
-        assert_eq!(runs.hear("Joon", "/go", t + s(5)), (true, None));
+        assert_eq!(runs.hear("Mina", "/go", t, 0), (true, None));
+        assert_eq!(runs.hear("Joon", "/go", t + s(5), 0), (true, None));
         assert_eq!(runs.of("mina"), RunState::Running);
-        let (_, text) = runs.hear("Mina", "/goal", t + Duration::from_millis(100_450));
+        let (_, text) = runs.hear("Mina", "/goal", t + Duration::from_millis(100_450), 0);
         assert_eq!(text.unwrap(), "Mina 1:40.4, about 36 km/h. Rank 1 of 1.");
-        let (_, text) = runs.hear("Joon", "/goal", t + s(85));
+        let (_, text) = runs.hear("Joon", "/goal", t + s(85), 0);
         assert_eq!(text.unwrap(), "Joon 1:20.0, about 45 km/h. Rank 1 of 2.");
         assert_eq!(runs.of("Joon"), RunState::Down);
 
         // A slower second run keeps the best time.
-        runs.hear("Mina", "/go", t + s(200));
-        let (_, text) = runs.hear("MINA", "/goal", t + s(320));
+        runs.hear("Mina", "/go", t + s(200), 0);
+        let (_, text) = runs.hear("MINA", "/goal", t + s(320), 0);
         assert_eq!(
             text.unwrap(),
             "MINA 2:00.0, about 30 km/h. Rank 2 of 2. Own best 1:40.4. First: Joon 1:20.0."
@@ -286,27 +410,98 @@ mod tests {
     #[test]
     fn a_goal_without_a_go_gets_one_hint() {
         let (mut runs, t) = (Runs::default(), Instant::now());
-        assert!(runs.start(None, None, true).contains("시작합니다."));
-        assert!(runs.start(None, Some(500), false).contains("on (500 m)."));
-        runs.start(None, None, false);
-        assert!(runs.hear("Mina", "/goal", t).1.unwrap().contains("/go"));
-        assert_eq!(runs.hear("Mina", "/goal", t), (true, None));
+        assert!(runs.start(None, None, true, 1).contains("시작합니다."));
+        assert!(
+            runs.start(None, Some(500), false, 1)
+                .contains("on (500 m).")
+        );
+        runs.start(None, None, false, 1);
+        assert!(runs.hear("Mina", "/goal", t, 0).1.unwrap().contains("/go"));
+        assert_eq!(runs.hear("Mina", "/goal", t, 0), (true, None));
         assert!(runs.race().unwrap().ranking.is_empty());
         // A second "/go" is a new start.
-        runs.hear("Mina", "/go", t);
-        runs.hear("Mina", "/go", t + s(10));
-        let (_, text) = runs.hear("Mina", "/goal", t + s(40));
+        runs.hear("Mina", "/go", t, 0);
+        runs.hear("Mina", "/go", t + s(10), 0);
+        let (_, text) = runs.hear("Mina", "/goal", t + s(40), 0);
         assert_eq!(text.unwrap(), "Mina 0:30.0. Rank 1 of 1.");
     }
 
     #[test]
     fn without_a_race_people_can_still_be_down() {
         let (mut runs, t) = (Runs::default(), Instant::now());
-        assert_eq!(runs.hear("Mina", "/goal", t), (true, None));
+        assert_eq!(runs.hear("Mina", "/goal", t, 0), (true, None));
         assert_eq!(runs.of("Mina"), RunState::Down);
         runs.forget_old(t + s(60));
         assert_eq!(runs.of("Mina"), RunState::Down);
         runs.forget_old(t + DOWN_FOR);
         assert_eq!(runs.of("Mina"), RunState::None);
+    }
+
+    #[test]
+    fn a_better_run_replaces_the_old_one_and_all_runs_are_kept() {
+        let (mut runs, t) = (Runs::default(), Instant::now());
+        runs.start(None, Some(1000), false, 7);
+        let mut text = String::new();
+        for (from, seconds) in [(0, 100), (200, 90), (400, 95)] {
+            runs.hear("Mina", "/go", t + s(from), 0);
+            let end = t + s(from + seconds);
+            text = runs.hear("Mina", "/goal", end, from).1.unwrap() + &text;
+        }
+        assert!(text.contains("New own best, before 1:40.0."), "{text}");
+        assert!(text.contains("Own best 1:30.0."), "{text}");
+        let race = runs.race().unwrap();
+        assert_eq!((race.id, race.ranking.len()), (7, 1));
+        assert_eq!((race.ranking[0].best_ms, race.ranking[0].runs), (90_000, 3));
+        let tries: Vec<_> = race.tries.iter().map(|t| (t.ms, t.kmh, t.at)).collect();
+        let all = [
+            (100_000, Some(36), 0),
+            (90_000, Some(40), 200),
+            (95_000, Some(38), 400),
+        ];
+        assert_eq!(tries, all);
+    }
+
+    #[test]
+    fn a_reset_keeps_the_old_ranking_until_somebody_deletes_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("races.json");
+        let (mut runs, t) = (Runs::load(path.clone(), 0), Instant::now());
+        runs.start(Some("Powder".into()), None, false, 5);
+        assert_eq!(runs.reset(5), None, "nobody has a time");
+        assert!(!runs.is_unsaved() && runs.take_unsaved().is_none());
+
+        let race = |runs: &mut Runs, name: &str| {
+            runs.hear(name, "/go", t, 0);
+            runs.hear(name, "/goal", t + s(60), 0);
+        };
+        race(&mut runs, "Mina");
+        runs.hear("Joon", "/go", t, 0);
+        let text = runs.reset(5).unwrap();
+        assert!(text.ends_with("before: 1. Mina 1:00.0"), "{text}");
+        // Joon was on the way and counts for the new one.
+        let (_, text) = runs.hear("Joon", "/goal", t + s(70), 0);
+        assert!(text.unwrap().contains("Rank 1 of 1"));
+        let now = runs.race().unwrap();
+        assert_eq!((now.id, now.slope.as_deref()), (6, Some("Powder")));
+        assert_eq!((runs.older().len(), runs.older()[0].id), (1, 5));
+
+        // The app ends in the middle of a race. Nothing is lost.
+        let (path, races) = runs.take_unsaved().unwrap();
+        store::save(&path, &races).unwrap();
+        let mut runs = Runs::load(path.clone(), 100);
+        let ids = |runs: &Runs| runs.older().iter().map(|r| r.id).collect::<Vec<_>>();
+        assert_eq!(ids(&runs), [6, 5]);
+        assert!(runs.delete(5) && !runs.delete(5) && runs.is_unsaved());
+        assert_eq!(ids(&runs), [6]);
+        assert!(Runs::load(path, 6 + KEEP_MS).older().is_empty());
+
+        // The end of a race keeps it too, and only so many.
+        for _ in 0..=MOST_OLDER {
+            runs.start(None, None, false, 7);
+            race(&mut runs, "Mina");
+            runs.stop();
+        }
+        assert_eq!(runs.older().len(), MOST_OLDER);
+        assert!(runs.older().windows(2).all(|two| two[0].id > two[1].id));
     }
 }

@@ -1,7 +1,7 @@
 package dev.wifivc.app.ui.ride
 
 import dev.wifivc.engine.model.RunState
-import dev.wifivc.engine.model.Race
+import dev.wifivc.app.race
 import dev.wifivc.app.network.problemFor
 import dev.wifivc.app.network.WifiState
 import dev.wifivc.app.network.NameHidden
@@ -134,7 +134,7 @@ class RideUiTest {
     @Test
     fun `the host plays and pauses for everybody, and has the volume in the music app`() {
         val playing = connected { copy(hub = hub(isMine = true, Role.HOST), player = wind) }
-        assertEquals(MusicBar.Music("Wind", "Band", MusicButtons.Player, playing = true, MusicBar.Order(shuffle = false, Repeat.OFF), volume = null), music(playing))
+        assertEquals(MusicBar.Music("Wind", "Band", MusicButtons.Player, playing = true, MusicBar.Order(shuffle = false, Repeat.OFF), volume = null, lengthMs = 180_000), music(playing))
         assertFalse(music(playing.copy(player = player(PlayerStatus.PAUSED, queueItem(1UL, "Wind")))).playing)
         assertEquals(MusicButtons.None, music(playing.copy(player = null)).buttons)
     }
@@ -162,7 +162,7 @@ class RideUiTest {
     @Test
     fun `my own run needs a hub that lets me write`() {
         val me = member("me", id = "m:me", run = RunState.RUNNING)
-        val room = connected { copy(members = listOf(me), hub = hub(), race = Race("Powder", null, emptyList())) }
+        val room = connected { copy(members = listOf(me), hub = hub(), race = race("Powder", null, emptyList())) }
         assertEquals(RunUi(racing = true, state = RunState.RUNNING), ui(room).run)
         assertEquals(RunUi(racing = false, state = RunState.RUNNING), ui(room.copy(race = null)).run)
         assertEquals(null, ui(room.copy(hub = null)).run)

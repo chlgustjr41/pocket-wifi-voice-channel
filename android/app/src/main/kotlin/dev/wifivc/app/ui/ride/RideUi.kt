@@ -58,7 +58,13 @@ sealed interface MusicBar {
         val order: Order?,
         /** Null for the host, who plays the music and has the volume in the music app. */
         val volume: Volume?,
+        val lengthMs: Long = 0,
+        /** The songs after this one. */
+        val next: List<NextSong> = emptyList(),
     ) : MusicBar
+
+    /** [jump] plays it now. Null where that is not possible. */
+    data class NextSong(val title: String, val artist: String?, val jump: String?)
 
     data class Volume(val on: Boolean, val level: Int)
 
@@ -97,6 +103,8 @@ data class RideUi(
     /** Null while the chat, which carries the words, is not there. */
     val run: RunUi?,
     val race: Race?,
+    /** The leaderboards before it, the newest first. */
+    val races: List<Race>,
     val iAmHost: Boolean,
     val slopes: List<Slope>,
 ) {
@@ -128,6 +136,7 @@ internal fun rideUi(room: RoomState, settings: AppSettings, audio: AudioView, ph
     deafened = room.deafened,
     run = run(room),
     race = room.race,
+    races = room.races,
     iAmHost = room.hub?.isMine == true,
     slopes = settings.host.slopes,
 )
@@ -174,5 +183,24 @@ private fun music(room: RoomState, settings: AppSettings): MusicBar {
     val buttons = if (mayControl && title != null) MusicButtons.Player else MusicButtons.None
     val volume = if (hub?.isMine == true) null else MusicBar.Volume(settings.musicOn, settings.musicVolume)
     val order = room.player?.takeIf { room.app == null }?.let { MusicBar.Order(it.shuffle, it.repeat) }
-    return MusicBar.Music(title, track?.artist, buttons, room.player?.status == PlayerStatus.PLAYING, order, volume)
+    return MusicBar.Music(
+        title,
+        track?.artist,
+        buttons,
+        room.player?.status == PlayerStatus.PLAYING,
+        order,
+        volume,
+        track?.durationMs?.toLong() ?: 0,
+        nextSongs(room, mayControl),
+    )
+}
+
+private const val NEXT_SONGS = 5
+
+private fun nextSongs(room: RoomState, mayControl: Boolean): List<MusicBar.NextSong> {
+    val app = room.app ?: return room.queue.take(NEXT_SONGS).map { MusicBar.NextSong(it.track.title, it.track.artist, jump = null) }
+    val now = app.playlist.indexOfFirst { it.id == app.current }
+    // Without the song of now nobody knows what comes next.
+    if (now < 0) return emptyList()
+    return app.playlist.drop(now + 1).take(NEXT_SONGS).map { MusicBar.NextSong(it.title, it.artist, it.id.takeIf { mayControl }) }
 }

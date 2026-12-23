@@ -3,6 +3,7 @@ package dev.wifivc.app.ui.music
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -44,6 +46,9 @@ class MusicViewModel @Inject constructor(
     /** The song for which this rider has voted to skip. */
     private val votedFor = MutableStateFlow<ULong?>(null)
 
+    /** The app that the host has chosen here. */
+    private val opened = MutableStateFlow<MusicLook?>(null)
+
     /** Counts the progress on. Nobody collects it while the screen is away. */
     private val ticks = flow {
         while (true) {
@@ -52,9 +57,9 @@ class MusicViewModel @Inject constructor(
         }
     }
 
-    val ui: StateFlow<MusicUi?> = combine(room.state, settings.settings, votedFor, musicApp.allowed, ticks) { state, all, voted, appAllowed, _ ->
+    val ui: StateFlow<MusicUi?> = combine(room.state, settings.settings, combine(votedFor, opened, musicApp.cover.map { it?.asImageBitmap() }, ::Triple), musicApp.allowed, ticks) { state, all, (voted, opened, art), appAllowed, _ ->
         val song = state.player?.item?.id
-        musicUi(state, all, clock.positionMs(state.player), voted != null && voted == song, canCapture, appAllowed)
+        musicUi(state, all, clock.positionMs(state.player), voted != null && voted == song, canCapture, appAllowed, opened).copy(art = art)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 
     /** The short way: everything else keeps its last setting, and a missing group PIN is made. */
@@ -90,7 +95,10 @@ class MusicViewModel @Inject constructor(
     fun askForPin() = room.engine.askForPin()
 
     /** [consent] is what Android gave us after the host agreed to the recording. */
-    fun startCapture(consent: Intent) = RoomService.startCapture(context, consent)
+    fun startCapture(consent: Intent, look: MusicLook?) {
+        opened.value = look
+        RoomService.startCapture(context, consent)
+    }
 
     fun stopCapture() = RoomService.stopCapture(context)
 

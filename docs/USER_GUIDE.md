@@ -56,7 +56,7 @@ You can also use another Mumble app for Android, for example Mumla.
 | Touch your own name | You change how loud the others hear you. The buttons for mic, sound and earwear are here too. |
 | Touch a rider | You change how loud you hear this rider. Nobody else hears the change. |
 | Touch the name of the channel | You see all voice channels. Touch one to go there. |
-| Touch the note | You control the music and its volume for you, and see the race. |
+| Touch the note | You control the music and its volume for you, see the next songs, and see the race. |
 | Touch **Lock** | Snow and sleeves cannot press buttons. Hold **Hold 2 s to unlock** to open. |
 | Touch the red **Leave** | You leave the voice channel. |
 | Touch the bar at the bottom | **Ride**, **Chat**, **Music** and **Me** (sound, volume of each rider, name, theme). Hosts also have **Host**. |
@@ -79,6 +79,9 @@ Under **Me**, **Sound and mic** you choose how you talk:
 
 When the host starts a race, a **Go** button appears above the talk button. Touch it at the start and touch **Goal** at the bottom. The chat
 shows your time, your rank and your estimated speed. On an iPhone use the same buttons on the page, or write `/go` and `/goal` in the chat. The slash is important.
+
+Try again as often as you like: only a better time replaces your old one. In the app, touch the note, then **Race**, to see the ranking,
+all runs and the earlier leaderboards. **Save** keeps a leaderboard on your phone, under **Me**, **Saved leaderboards**.
 
 With gloves, turn on the touch sensitivity setting of your phone. On a Galaxy it is under Settings, Display.
 

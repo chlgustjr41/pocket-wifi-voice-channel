@@ -1,6 +1,7 @@
 package dev.wifivc.app.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,12 +63,13 @@ fun BottomBar(tab: Place, isHost: Boolean, unread: Int, onTab: (Place) -> Unit, 
 @Composable
 private fun Tab(text: Int, @DrawableRes icon: Int, chosen: Boolean, paint: Paint, onClick: () -> Unit, modifier: Modifier, badge: Int = 0, accent: Boolean = false) {
     val palette = LocalPalette.current
-    val color = if (chosen) paint.text else if (accent) paint.area else palette.quiet
+    val color by animateColorAsState(if (chosen) paint.text else if (accent) paint.area else palette.quiet, label = "tab")
+    val area by animateColorAsState(if (chosen) paint.area else paint.area.copy(alpha = 0f), label = "tab area")
     CompositionLocalProvider(LocalContentColor provides color) {
         Column(
             modifier
                 .clip(Corner)
-                .then(if (chosen) Modifier.background(paint.area) else Modifier)
+                .background(area)
                 .gloveClick(role = Role.Tab, onClick = onClick)
                 .semantics { selected = chosen }
                 .heightIn(min = Sizes.touch),

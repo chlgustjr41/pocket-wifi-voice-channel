@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import dev.wifivc.app.race
 import dev.wifivc.app.InBothLanguages
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
@@ -19,6 +20,9 @@ import dev.wifivc.app.assertShows
 import dev.wifivc.app.press
 import dev.wifivc.app.settings.Language
 import dev.wifivc.app.settings.Slope
+import dev.wifivc.app.settings.race
+import dev.wifivc.app.settings.saved
+import dev.wifivc.app.settings.with
 import dev.wifivc.app.showApp
 import dev.wifivc.app.slope.Measuring
 import dev.wifivc.app.slope.SlopeEnd
@@ -26,8 +30,8 @@ import dev.wifivc.app.slope.SlopeLength
 import dev.wifivc.app.slope.SlopeProblem
 import dev.wifivc.app.slope.SlopeState
 import dev.wifivc.app.slope.Spot
-import dev.wifivc.engine.model.Race
 import dev.wifivc.engine.model.RaceResult
+import dev.wifivc.engine.model.RaceTry
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -48,8 +52,13 @@ internal class RaceContentTest(language: Language) : InBothLanguages(language) {
         openLocation = { calls += "location" },
         save = { calls += "save:${it.name}:${it.metres}" },
         remove = { calls += "remove:${it.name}" },
-        start = { calls += "start:${it?.name}" },
-        stop = { calls += "stop" },
+        board = BoardActions(
+            start = { calls += "start:${it?.name}" },
+            stop = { calls += "stop" },
+            reset = { calls += "reset" },
+            delete = { calls += "delete:$it" },
+            save = { race, title -> calls += "keep:${race.id}:$title" },
+        ),
     )
     private val powder = Slope("Powder", 820)
     private val spot = Spot(0.0, 0.0, 4.0, null, 0.0)
@@ -128,15 +137,83 @@ internal class RaceContentTest(language: Language) : InBothLanguages(language) {
 
     @Test
     fun `a race shows its best times until the host ends it`() {
-        show(RaceUi(emptyList(), race = Race("Powder", 800u, listOf(RaceResult("Joon", 80_150UL, 2u, 36u), RaceResult("Mina", 62_400UL, 1u, null)))))
+        show(RaceUi(emptyList(), race = race("Powder", 800u, listOf(RaceResult("Joon", 80_150UL, 2u, 36u), RaceResult("Mina", 62_400UL, 1u, null)))))
         rule.assertShows("Powder · " + text(R.string.race_metres, 800))
         rule.assertShows("1. Joon")
         rule.assertShows("1:20.1  " + text(R.string.race_about_kmh, 36))
         rule.assertShows("1:02.4")
-        rule.press(text(R.string.race_stop))
+        rule.press(text(R.string.race_end))
         assertEquals(emptyList<String>(), calls)
         rule.press(text(R.string.race_stop))
         assertEquals(listOf("stop"), calls)
+    }
+
+    private val run = race(
+        ranking = listOf(RaceResult("Mina", 62_400UL, 2u, 46u)),
+        tries = listOf(RaceTry("Mina", 70_000UL, null, 1_000UL), RaceTry("Mina", 62_400UL, 46u, 2_000UL)),
+    )
+    private val earlier = run.copy(id = 500UL, slope = "Ridge", ranking = listOf(RaceResult("Ari", 59_000UL, 1u, null)))
+
+    @Test
+    fun `every run is in the list`() {
+        show(RaceUi(emptyList(), race = run, mayStart = false))
+        rule.assertMissing("1:10.0")
+        rule.press(text(R.string.race_page_runs))
+        rule.assertShows("1:10.0")
+        rule.assertShows("1:02.4")
+        rule.assertMissing(text(R.string.race_reset))
+        rule.assertMissing(text(R.string.race_end))
+    }
+
+    @Test
+    fun `the host resets the ranking after a question`() {
+        show(RaceUi(emptyList(), race = run))
+        rule.press(text(R.string.race_reset))
+        assertEquals(emptyList<String>(), calls)
+        rule.press(text(R.string.race_reset))
+        assertEquals(listOf("reset"), calls)
+    }
+
+    @Test
+    fun `a leaderboard is saved with a title`() {
+        show(RaceUi(emptyList(), race = run, mayStart = false))
+        rule.press(text(R.string.race_keep))
+        type(R.string.race_board_title, " Finals ")
+        rule.press(text(R.string.race_keep))
+        assertEquals(listOf("keep:1000:Finals"), calls)
+    }
+
+    @Test
+    fun `the host deletes an earlier leaderboard after a question`() {
+        show(RaceUi(emptyList(), race = run, races = listOf(earlier)))
+        rule.press(text(R.string.race_page_earlier))
+        rule.press("Ridge")
+        rule.assertShows("1. Ari")
+        rule.press(text(R.string.race_delete), exact = true)
+        assertEquals(emptyList<String>(), calls)
+        rule.press(text(R.string.race_delete), exact = true)
+        assertEquals(listOf("delete:500"), calls)
+    }
+
+    @Test
+    fun `riders see the earlier leaderboards also after the race`() {
+        show(RaceUi(emptyList(), races = listOf(earlier), mayStart = false))
+        rule.press("Ridge")
+        rule.assertShows("0:59.0")
+        rule.assertMissing(text(R.string.race_delete))
+    }
+
+    @Test
+    fun `a saved leaderboard opens and can be deleted`() {
+        val saved = run.saved("Finals")
+        assertEquals(run, saved.race())
+        assertEquals(listOf(5L, 1000L), listOf(saved.copy(title = "Old"), saved.copy(id = 5)).with(saved).map { it.id }.reversed())
+        rule.showApp(language = language) { SavedBoardsContent(listOf(saved), { calls += "delete:$it" }, {}) }
+        rule.press("Finals")
+        rule.assertShows("1. Mina")
+        rule.press(text(R.string.race_delete), exact = true)
+        rule.press(text(R.string.race_delete), exact = true)
+        assertEquals(listOf("delete:1000"), calls)
     }
 
     @Test

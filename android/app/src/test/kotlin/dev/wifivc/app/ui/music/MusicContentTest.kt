@@ -1,5 +1,8 @@
 package dev.wifivc.app.ui.music
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -46,7 +49,7 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         move = { id, to -> calls += "move:$id:$to" },
         remove = { calls += "remove:$it" },
         clear = { calls += "clear" },
-        startCapture = { calls += "capture" },
+        startCapture = { calls += "capture" + it?.name.orEmpty() },
         stopCapture = { calls += "stopCapture" },
         allowApp = { calls += "allow" },
         setMusicOn = { calls += "on:$it" },
@@ -124,7 +127,8 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         show(ui())
         rule.assertShows("Wind")
         rule.assertShows(text(R.string.music_added_by, "Joon"))
-        rule.assertShows(text(R.string.music_time, "1:05", "3:00"))
+        rule.assertShows("1:05")
+        rule.assertShows("3:00")
         rule.assertMissing(text(R.string.action_pause))
     }
 
@@ -316,5 +320,25 @@ internal class MusicContentTest(language: Language) : InBothLanguages(language) 
         rule.assertMissing(text(R.string.action_next))
         rule.press(text(R.string.music_access))
         assertEquals(listOf("allow"), calls)
+    }
+
+    @Test
+    fun `the known music apps are one touch away`() {
+        show(ui(isHost = true, role = Role.HOST, status = PlayerStatus.IDLE, now = null).copy(apps = MusicLook.entries))
+        rule.press("YouTube Music")
+        rule.press("Spotify")
+        rule.press(text(R.string.music_other))
+        assertEquals(listOf("captureYouTubeMusic", "captureSpotify", "capture"), calls)
+    }
+
+    @Test
+    fun `the next song folds the old one away`() {
+        var app by mutableStateOf(otherApp(songs = 12, current = "3"))
+        rule.showApp(language = language) { MusicContent(ui(app = app, now = NowPlaying("App song ${app.current}", "Band", "", 1)), actions) {} }
+        rule.assertMissing("App song 8")
+        app = otherApp(songs = 12, current = "4")
+        rule.waitForIdle()
+        rule.assertMissing("App song 3")
+        rule.assertShows("App song 8")
     }
 }

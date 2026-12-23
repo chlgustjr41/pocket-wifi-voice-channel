@@ -41,6 +41,8 @@ object Sizes {
     val talkZone = 168.dp
     /** A panel takes the place of the talk zone and may be higher. */
     const val PANEL_SHARE = 0.66f
+    /** The box of the music and the race. The riders stay in sight above it. */
+    const val MEDIA_SHARE = 0.58f
 }
 
 object Type {

@@ -1,5 +1,7 @@
 package dev.wifivc.app.ui
 
+import dev.wifivc.app.ui.music.MusicLook
+import dev.wifivc.app.ui.music.with
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import dev.wifivc.app.ui.theme.Night
@@ -10,7 +12,9 @@ import org.junit.Test
 
 /** Bright light and gloves: every text must be easy to read. */
 class ThemeTest {
-    private val palettes = mapOf("Night" to Night, "Snow" to Snow)
+    private val palettes = mapOf("Night" to Night, "Snow" to Snow).flatMap { (name, palette) ->
+        listOf(name to palette) + MusicLook.entries.map { "$name $it" to palette.with(it) }
+    }.toMap()
 
     private fun contrast(a: Color, b: Color): Double {
         val high = maxOf(a.luminance(), b.luminance()).toDouble()
@@ -18,7 +22,7 @@ class ThemeTest {
         return (high + 0.05) / (low + 0.05)
     }
 
-    private fun Palette.paints() = mapOf("screen" to screen, "card" to card, "plain" to plain, "main" to main, "talk" to talk, "warn" to warn, "danger" to danger, "ready" to ready)
+    private fun Palette.paints() = mapOf("screen" to screen, "card" to card, "plain" to plain, "main" to main, "talk" to talk, "warn" to warn, "danger" to danger, "ready" to ready) + MusicLook.entries.associate { "$it" to it.brand }
 
     @Test
     fun everyPaintHasContrastOfAtLeast7() {

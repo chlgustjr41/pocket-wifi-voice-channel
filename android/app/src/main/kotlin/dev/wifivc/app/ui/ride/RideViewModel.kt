@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.wifivc.app.audio.AudioRouter
+import dev.wifivc.app.core.Message
+import dev.wifivc.app.R
 import dev.wifivc.app.core.Messages
 import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.core.orTell
@@ -16,11 +18,15 @@ import dev.wifivc.app.network.WifiLink
 import dev.wifivc.app.network.wifiView
 import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.service.RoomService
+import dev.wifivc.app.settings.BoardStore
 import dev.wifivc.app.settings.SettingsStore
 import dev.wifivc.app.settings.Slope
+import dev.wifivc.app.settings.saved
 import dev.wifivc.app.ui.riders.withRiderVolume
 import dev.wifivc.engine.Link
+import dev.wifivc.app.ui.music.ProgressClock
 import dev.wifivc.engine.model.PlayerAction
+import dev.wifivc.engine.model.Race
 import dev.wifivc.engine.model.RunState
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -43,6 +49,7 @@ class RideViewModel @Inject constructor(
     private val settings: SettingsStore,
     private val messages: Messages,
     private val host: HostControl,
+    private val boards: BoardStore,
     router: AudioRouter,
     wifi: WifiLink,
 ) : ViewModel() {
@@ -85,6 +92,19 @@ class RideViewModel @Inject constructor(
         }
     }.distinctUntilChanged()
 
+    private val clock = ProgressClock(SystemClock::elapsedRealtime)
+
+    /** Where the song is. It only counts while somebody looks. */
+    val songPosition: Flow<Long> = combine(
+        room.state,
+        flow {
+            while (true) {
+                emit(Unit)
+                delay(SONG_MS)
+            }
+        },
+    ) { state, _ -> clock.positionMs(state.player) }.distinctUntilChanged()
+
     fun join() = RoomService.join(context)
 
     fun leave() = RoomService.leave(context)
@@ -126,6 +146,22 @@ class RideViewModel @Inject constructor(
         host.stopRace().orTell(messages)
     }
 
+    fun resetRace() {
+        host.resetRace().orTell(messages)
+    }
+
+    fun deleteRace(id: ULong) {
+        host.deleteRace(id).orTell(messages)
+    }
+
+    /** On this phone, also when the group is gone. */
+    fun keepRace(race: Race, title: String) {
+        viewModelScope.launch {
+            boards.save(race.saved(title))
+            messages.show(Message.News(R.string.race_kept))
+        }
+    }
+
     fun setMusic(on: Boolean) {
         viewModelScope.launch { settings.change { it.copy(musicOn = on) } }
     }
@@ -148,6 +184,7 @@ class RideViewModel @Inject constructor(
 
     private companion object {
         const val REFRESH_MS = 2_000L
+        const val SONG_MS = 500L
         const val KEEP_MS = 5_000L
     }
 }

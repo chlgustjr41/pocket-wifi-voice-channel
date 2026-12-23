@@ -3,12 +3,16 @@ package dev.wifivc.app.ui.race
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.wifivc.app.R
+import dev.wifivc.app.core.Message
 import dev.wifivc.app.core.Messages
 import dev.wifivc.app.core.orTell
 import dev.wifivc.app.host.HostControl
 import dev.wifivc.app.room.VoiceRoom
+import dev.wifivc.app.settings.BoardStore
 import dev.wifivc.app.settings.SettingsStore
 import dev.wifivc.app.settings.Slope
+import dev.wifivc.app.settings.saved
 import dev.wifivc.app.slope.SlopeEnd
 import dev.wifivc.app.slope.SlopeMeter
 import dev.wifivc.app.slope.SlopeState
@@ -27,6 +31,8 @@ data class RaceUi(
     val slope: SlopeState = SlopeState(),
     /** The race that is on now. */
     val race: Race? = null,
+    /** The leaderboards before it, the newest first. */
+    val races: List<Race> = emptyList(),
     /** This phone is the host, so it can start one. */
     val mayStart: Boolean = true,
 )
@@ -37,12 +43,13 @@ class RaceViewModel @Inject constructor(
     private val host: HostControl,
     private val meter: SlopeMeter,
     private val messages: Messages,
+    private val boards: BoardStore,
     room: VoiceRoom,
 ) : ViewModel() {
     private var measuring: Job? = null
 
     val ui: StateFlow<RaceUi?> = combine(settings.settings, meter.state, room.state) { all, slope, state ->
-        RaceUi(all.host.slopes, slope, state.race, mayStart = state.hub?.isMine == true)
+        RaceUi(all.host.slopes, slope, state.race, state.races, mayStart = state.hub?.isMine == true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(KEEP_MS), null)
 
     /** Goes on while the host looks at another page. */
@@ -74,6 +81,22 @@ class RaceViewModel @Inject constructor(
 
     fun stop() {
         host.stopRace().orTell(messages)
+    }
+
+    fun reset() {
+        host.resetRace().orTell(messages)
+    }
+
+    fun delete(id: ULong) {
+        host.deleteRace(id).orTell(messages)
+    }
+
+    /** On this phone, also when the group is gone. */
+    fun keep(race: Race, title: String) {
+        viewModelScope.launch {
+            boards.save(race.saved(title))
+            messages.show(Message.News(R.string.race_kept))
+        }
     }
 
     private companion object {

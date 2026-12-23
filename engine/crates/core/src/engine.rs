@@ -434,6 +434,18 @@ impl Engine {
         Ok(())
     }
 
+    /// The ranking begins again from zero and the old one goes to the older leaderboards.
+    pub fn reset_race(&self) -> Result<(), RoomError> {
+        self.host()?.hub().reset_race();
+        Ok(())
+    }
+
+    /// Deletes one of the older leaderboards for everybody.
+    pub fn delete_race(&self, id: u64) -> Result<(), RoomError> {
+        self.host()?.hub().delete_race(id);
+        Ok(())
+    }
+
     /// Stops the music and the hub. With `moved_to`, everybody follows to the
     /// hub of another phone.
     pub async fn stop_host(&self, moved_to: Option<String>) {

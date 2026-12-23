@@ -55,6 +55,7 @@ import dev.wifivc.app.ui.components.icon
 import dev.wifivc.app.ui.theme.LocalPalette
 import dev.wifivc.app.ui.theme.Sizes
 import dev.wifivc.app.ui.theme.Type
+import kotlinx.coroutines.flow.drop
 
 @Composable
 fun ChatScreen(model: ChatViewModel = hiltViewModel()) {
@@ -85,17 +86,20 @@ internal fun ChatContent(ui: ChatUi, onType: (String) -> Unit, onSend: () -> Uni
 
 @Composable
 private fun Lines(ui: ChatUi, onOlder: () -> Unit, modifier: Modifier) {
-    val state = rememberLazyListState()
+    // Opens at the newest message.
+    val end = (if (ui.hasOlder) 1 else 0) + ui.lines.size - 1
+    val state = rememberLazyListState(end.coerceAtLeast(0))
     // Whether the rider is at the end after the last time a finger moved the list.
     var following by remember { mutableStateOf(true) }
     val newest = ui.lines.lastOrNull()?.key
     LaunchedEffect(state) {
-        snapshotFlow { state.isScrollInProgress }.collect { moving ->
+        // The first value comes before anybody has moved the list.
+        snapshotFlow { state.isScrollInProgress }.drop(1).collect { moving ->
             if (!moving) following = state.layoutInfo.let { it.visibleItemsInfo.lastOrNull()?.index == it.totalItemsCount - 1 }
         }
     }
     LaunchedEffect(newest) {
-        if (following && ui.lines.isNotEmpty()) state.scrollToItem((if (ui.hasOlder) 1 else 0) + ui.lines.size - 1)
+        if (following && ui.lines.isNotEmpty()) state.scrollToItem(end)
     }
     LazyColumn(modifier.fillMaxWidth(), state, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (ui.hasOlder) {
