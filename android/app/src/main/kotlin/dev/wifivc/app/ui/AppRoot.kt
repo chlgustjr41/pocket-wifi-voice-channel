@@ -44,9 +44,12 @@ import dev.wifivc.app.settings.Language
 import dev.wifivc.app.ui.chat.ChatScreen
 import dev.wifivc.app.ui.components.LocalCues
 import dev.wifivc.app.ui.components.LocalTouchGuard
+import dev.wifivc.app.ui.components.LocalWaiting
 import dev.wifivc.app.ui.components.Sideways
 import dev.wifivc.app.ui.diagnostics.DiagnosticsScreen
 import dev.wifivc.app.ui.host.HostScreen
+import dev.wifivc.app.ui.map.MapScreen
+import dev.wifivc.app.ui.map.ResortsScreen
 import dev.wifivc.app.ui.music.MusicScreen
 import dev.wifivc.app.ui.music.SongsScreen
 import dev.wifivc.app.ui.prompts.MessageBar
@@ -116,9 +119,10 @@ private val Place.position: Int
         Place.Ride -> 0
         Place.Chat -> 1
         Place.Music -> 2
-        Place.Me -> 3
-        Place.Host -> 4
-        else -> 5
+        Place.Map -> 3
+        Place.Me -> 4
+        Place.Host -> 5
+        else -> 6
     }
 
 @Composable
@@ -133,7 +137,9 @@ private fun Page(place: Place, navigator: Navigator, back: () -> Unit, locked: B
         Place.Songs -> SongsScreen(back)
         Place.Chat -> ChatScreen()
         Place.Host -> HostScreen(navigator::go)
-        Place.Race -> RaceScreen(back)
+        Place.Race -> RaceScreen(navigator::go, back)
+        Place.Map -> MapScreen(navigator::go, onRace = navigator::ride)
+        Place.Resorts -> ResortsScreen(back)
         Place.Boards -> SavedBoardsScreen(back)
         Place.Router -> RouterScreen(back)
         Place.Server -> ServerScreen(back)
@@ -156,12 +162,14 @@ private fun InLanguage(language: Language, content: @Composable () -> Unit) {
     )
 }
 
-/** Locks after some time without a finger on the screen. */
+/** Locks after some time without a finger on the screen. Not while the rider types or waits for something. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AutoLock(active: Boolean, seconds: Int, onLock: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var touched by remember { mutableStateOf(false) }
-    if (active && seconds > 0 && !touched) {
+    val waiting = remember { mutableStateOf(false) }
+    if (active && seconds > 0 && !touched && !waiting.value && !WindowInsets.isImeVisible) {
         LaunchedEffect(seconds) {
             do {
                 delay(seconds * 1000L)
@@ -172,14 +180,16 @@ internal fun AutoLock(active: Boolean, seconds: Int, onLock: () -> Unit, content
             onLock()
         }
     }
-    Box(
-        Modifier.fillMaxSize().pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) touched = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
-            }
-        },
-        content = content,
-    )
+    CompositionLocalProvider(LocalWaiting provides waiting) {
+        Box(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) touched = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+                }
+            },
+            content = content,
+        )
+    }
 }
 
 /** Screen on, brightness, and the app above the lock screen. */

@@ -1169,6 +1169,18 @@ async fn a_race_listens_to_every_chat() {
     assert_eq!(rules["message"]["source"], "race");
     assert_eq!(rules["message"]["from"], "WiFiVC");
 
+    // The host corrects the slope. A wrong length and an answer for another race change nothing.
+    let id = hub.state(hub.host()).race.unwrap().id;
+    assert!(hub.set_race_slope(id, "Ridge", 5).is_err());
+    assert!(hub.set_race_slope(id, " \n", 500).is_err());
+    hub.set_race_slope(id + 1, "Ridge", 700).unwrap();
+    hub.set_race_slope(id, "Ridge\n", 800).unwrap();
+    let race = &event(&mut socket, "race").await["race"];
+    assert_eq!(
+        (&race["courseM"], &race["slope"]),
+        (&json!(800), &json!("Ridge"))
+    );
+
     // One rider writes in the voice app, one on the page, and the host in the app.
     let run = |name: &str| {
         let members = hub.state(hub.host()).members;
@@ -1236,7 +1248,7 @@ async fn a_race_listens_to_every_chat() {
     assert_eq!(hub.state(hub.host()).races.len(), 1);
     let last = s.backend.chat.lock().last().unwrap().1.clone();
     assert!(
-        last.starts_with("The race is over\nPowder · 500 m\n\n1. "),
+        last.starts_with("The race is over\nRidge · 800 m\n\n1. "),
         "{last}"
     );
 }

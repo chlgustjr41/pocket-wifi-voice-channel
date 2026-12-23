@@ -43,3 +43,6 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# Answers of the map servers
+/tools/resorts/.cache/

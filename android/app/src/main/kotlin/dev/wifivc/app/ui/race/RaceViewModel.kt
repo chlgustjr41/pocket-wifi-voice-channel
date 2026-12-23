@@ -75,10 +75,6 @@ class RaceViewModel @Inject constructor(
         viewModelScope.launch { settings.change { it.copy(host = it.host.copy(slopes = it.host.slopes - slope)) } }
     }
 
-    fun start(slope: Slope?, korean: Boolean) {
-        host.startRace(slope, korean).orTell(messages)
-    }
-
     fun stop() {
         host.stopRace().orTell(messages)
     }

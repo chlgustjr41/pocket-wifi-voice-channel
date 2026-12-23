@@ -3,6 +3,7 @@ package dev.wifivc.app.ui.race
 import androidx.compose.foundation.layout.only
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -24,12 +25,20 @@ import dev.wifivc.app.settings.race
 import dev.wifivc.app.settings.saved
 import dev.wifivc.app.settings.with
 import dev.wifivc.app.showApp
+import dev.wifivc.app.slope.FinderState
 import dev.wifivc.app.slope.Measuring
+import dev.wifivc.app.slope.Run
 import dev.wifivc.app.slope.SlopeEnd
 import dev.wifivc.app.slope.SlopeLength
 import dev.wifivc.app.slope.SlopeProblem
+import dev.wifivc.app.slope.SlopeQuestion
 import dev.wifivc.app.slope.SlopeState
 import dev.wifivc.app.slope.Spot
+import dev.wifivc.app.ui.map.ChooserActions
+import dev.wifivc.app.ui.map.ChooserContent
+import dev.wifivc.app.ui.map.FinderActions
+import dev.wifivc.app.ui.map.SlopeNewsContent
+import dev.wifivc.app.ui.map.SlopeUi
 import dev.wifivc.engine.model.RaceResult
 import dev.wifivc.engine.model.RaceTry
 import org.junit.Assert.assertEquals
@@ -46,6 +55,8 @@ internal class RaceContentTest(language: Language) : InBothLanguages(language) {
     val rule = createComposeRule()
 
     private val calls = mutableListOf<String>()
+    private var finder by mutableStateOf(FinderState())
+    private val powder = Slope("Powder", 820)
     private val actions = RaceActions(
         measure = { calls += it.name },
         cancel = { calls += "cancel" },
@@ -53,14 +64,20 @@ internal class RaceContentTest(language: Language) : InBothLanguages(language) {
         save = { calls += "save:${it.name}:${it.metres}" },
         remove = { calls += "remove:${it.name}" },
         board = BoardActions(
-            start = { calls += "start:${it?.name}" },
+            chooser = { done ->
+                val use = { slope: Slope? ->
+                    calls += "use:${slope?.name}"
+                    done()
+                }
+                ChooserContent(SlopeUi(slopes = listOf(powder), mayRace = true), ChooserActions({}, use, {}, {}, {}))
+            },
+            news = { choose -> SlopeNewsContent(finder, FinderActions({ run, metres -> calls += "answer:${run.name}:$metres" }, { calls += "new:${it.name}" }, { calls += "dismiss" }), choose) },
             stop = { calls += "stop" },
             reset = { calls += "reset" },
             delete = { calls += "delete:$it" },
             save = { race, title -> calls += "keep:${race.id}:$title" },
         ),
     )
-    private val powder = Slope("Powder", 820)
     private val spot = Spot(0.0, 0.0, 4.0, null, 0.0)
 
     private fun show(ui: RaceUi) = rule.showApp(language = language) { RaceContent(ui, actions, {}) }
@@ -126,7 +143,7 @@ internal class RaceContentTest(language: Language) : InBothLanguages(language) {
         rule.press("Powder  " + text(R.string.race_metres, 820))
         rule.press(text(R.string.race_start))
         rule.press(text(R.string.race_no_slope))
-        assertEquals(listOf("remove:Ridge", "start:Powder", "start:null"), calls)
+        assertEquals(listOf("remove:Ridge", "use:Powder", "use:null"), calls)
     }
 
     @Test
@@ -214,6 +231,40 @@ internal class RaceContentTest(language: Language) : InBothLanguages(language) {
         rule.press(text(R.string.race_delete), exact = true)
         rule.press(text(R.string.race_delete), exact = true)
         assertEquals(listOf("delete:1000"), calls)
+    }
+
+    @Test
+    fun `the host changes the slope of the race that is on`() {
+        show(RaceUi(emptyList(), race = race("Powder", 800u)))
+        rule.press("Powder · " + text(R.string.race_metres, 800))
+        rule.press("Powder  " + text(R.string.race_metres, 820))
+        rule.assertShows(text(R.string.race_end))
+        assertEquals(listOf("use:Powder"), calls)
+    }
+
+    @Test
+    fun `riders see the slope but cannot change it, and get no questions`() {
+        finder = FinderState(on = true, question = SlopeQuestion.Which(emptyList()))
+        show(RaceUi(emptyList(), race = race("Powder", 800u), mayStart = false))
+        rule.assertShows("Powder · " + text(R.string.race_metres, 800))
+        rule.assertMissing(text(R.string.slope_type))
+        rule.assertMissing(text(R.string.slope_ask_which))
+    }
+
+    @Test
+    fun `the host answers the questions of the GPS`() {
+        val run = Run("drifter", "Drifter", metres = 900)
+        finder = FinderState(on = true)
+        show(RaceUi(emptyList(), race = race(null, null)))
+        rule.assertShows(text(R.string.slope_finding))
+        finder = FinderState(on = true, question = SlopeQuestion.Which(listOf(run)))
+        rule.press("Drifter  " + text(R.string.race_metres, 900))
+        finder = FinderState(on = true, question = SlopeQuestion.Length(run, 500))
+        rule.press(text(R.string.slope_length_rode, 500))
+        finder = FinderState(on = true, question = SlopeQuestion.OtherRun(run))
+        rule.press(text(R.string.slope_keep))
+        rule.press(text(R.string.slope_new_ranking))
+        assertEquals(listOf("answer:Drifter:900", "answer:Drifter:500", "dismiss", "new:Drifter"), calls)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.wifivc.app.service
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -10,6 +11,7 @@ import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.LifecycleService
@@ -27,6 +29,7 @@ import dev.wifivc.app.audio.SpeakerPump
 import dev.wifivc.app.audio.Speech
 import dev.wifivc.app.audio.canCapture
 import dev.wifivc.app.core.inLanguage
+import dev.wifivc.app.core.may
 import dev.wifivc.app.core.mayRecord
 import dev.wifivc.app.core.textLocale
 import dev.wifivc.app.host.HostControl
@@ -36,6 +39,7 @@ import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.SecretStore
 import dev.wifivc.app.settings.SettingsStore
 import dev.wifivc.app.settings.volumeToGain
+import dev.wifivc.app.slope.SlopeFinder
 import dev.wifivc.engine.Link
 import dev.wifivc.engine.Notice
 import dev.wifivc.engine.ServerProfile
@@ -49,6 +53,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -70,6 +75,7 @@ class RoomService : LifecycleService() {
     @Inject lateinit var speech: Speech
     @Inject lateinit var host: HostControl
     @Inject lateinit var keys: TalkKeys
+    @Inject lateinit var finder: SlopeFinder
 
     private val notification by lazy { RoomNotification(this) }
     private val wakeLock by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wifivc:room") }
@@ -184,6 +190,10 @@ class RoomService : LifecycleService() {
                     old.player?.item?.id == new.player?.item?.id
             }.collect { notification.show(it, texts) }
         }
+        lifecycleScope.launch {
+            // With the screen off, Android gives places only to a service that says so.
+            finder.state.map { it.on }.distinctUntilChanged().filter { it }.collect { showInStatusBar() }
+        }
         lifecycleScope.launch { rememberWifi() }
         lifecycleScope.launch {
             while (true) {
@@ -250,7 +260,16 @@ class RoomService : LifecycleService() {
             if (capturing) kind = kind or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mayRecord.value) kind = kind or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         }
-        ServiceCompat.startForeground(this, RoomNotification.ID, notification.build(room.state.value, texts), kind)
+        val shown = notification.build(room.state.value, texts)
+        val locating = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && finder.state.value.on && may(Manifest.permission.ACCESS_FINE_LOCATION)
+        try {
+            ServiceCompat.startForeground(this, RoomNotification.ID, shown, if (locating) kind or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else kind)
+        } catch (e: SecurityException) {
+            if (!locating) throw e
+            // Android allows the GPS only from the screen of the app. The voice must go on without it.
+            Log.w(TAG, "no GPS with the screen off", e)
+            ServiceCompat.startForeground(this, RoomNotification.ID, shown, kind)
+        }
     }
 
     /** [intent] carries what Android gave us after the rider agreed to the recording. */
@@ -329,6 +348,7 @@ class RoomService : LifecycleService() {
         private const val STOP_CAPTURE = "stopCapture"
         private const val CONSENT = "consent"
         private const val ONLY_APP = "app"
+        private const val TAG = "RoomService"
         private const val FIND_WIFI_MS = 1_000L
         private const val REPORT_EVERY_MS = 2_000L
         private const val WIFI_NAME_EVERY_MS = 15_000L

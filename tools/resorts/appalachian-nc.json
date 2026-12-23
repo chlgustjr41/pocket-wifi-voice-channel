@@ -1,0 +1,7 @@
+{
+  "name": "Appalachian Ski Mtn",
+  "region": "North Carolina, USA",
+  "center": [36.174, -81.663],
+  "radiusM": 1000,
+  "together": { "Big Appal": ["Upper Big Appal", "Lower Big Appal"] }
+}

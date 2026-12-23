@@ -18,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -39,6 +38,7 @@ import dev.wifivc.app.slope.SlopeEnd
 import dev.wifivc.app.slope.SlopeProblem
 import dev.wifivc.app.slope.SlopeState
 import dev.wifivc.app.slope.metresOf
+import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.BareButton
 import dev.wifivc.app.ui.components.Card
 import dev.wifivc.app.ui.components.Field
@@ -49,6 +49,9 @@ import dev.wifivc.app.ui.components.Notice
 import dev.wifivc.app.ui.components.PlainRow
 import dev.wifivc.app.ui.components.Screen
 import dev.wifivc.app.ui.components.Segments
+import dev.wifivc.app.ui.map.SLOPE_NAME_CHARS
+import dev.wifivc.app.ui.map.SlopeChooser
+import dev.wifivc.app.ui.map.SlopeNews
 import dev.wifivc.app.ui.ride.openLocationSettings
 import dev.wifivc.app.ui.ride.rememberLocationQuestion
 import dev.wifivc.app.ui.theme.LocalPalette
@@ -58,10 +61,9 @@ import dev.wifivc.engine.model.Race
 
 /** The slope and the race, for the host. The buttons are big, because the host stands on the slope. */
 @Composable
-fun RaceScreen(onBack: () -> Unit, model: RaceViewModel = hiltViewModel()) {
+fun RaceScreen(go: (Place) -> Unit, onBack: () -> Unit, model: RaceViewModel = hiltViewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val korean = LocalConfiguration.current.locales[0].language == "ko"
     var asked by rememberSaveable { mutableStateOf(SlopeEnd.Start) }
     val askLocation = rememberLocationQuestion { if (context.may(Manifest.permission.ACCESS_FINE_LOCATION)) model.measure(asked) }
     val actions = RaceActions(
@@ -73,7 +75,7 @@ fun RaceScreen(onBack: () -> Unit, model: RaceViewModel = hiltViewModel()) {
         openLocation = context::openLocationSettings,
         save = model::save,
         remove = model::remove,
-        board = BoardActions({ model.start(it, korean) }, model::stop, model::reset, model::delete, model::keep),
+        board = BoardActions({ SlopeChooser(go, it) }, { SlopeNews(it) }, model::stop, model::reset, model::delete, model::keep),
     )
     ui?.let { RaceContent(it, actions, onBack) }
 }
@@ -93,7 +95,7 @@ internal fun RaceContent(ui: RaceUi, actions: RaceActions, onBack: () -> Unit) {
     var wantsNew by rememberSaveable { mutableStateOf(false) }
     val adding = wantsNew || ui.slope != SlopeState()
     Screen(stringResource(R.string.race_title), onBack) {
-        RaceBox(ui.race, ui.races, ui.slopes, ui.mayStart, actions.board, onManage = null)
+        RaceBox(ui.race, ui.races, ui.mayStart, actions.board)
         if (ui.race != null) return@Screen
         if (ui.slopes.isNotEmpty()) {
             Group(title = stringResource(R.string.race_slopes)) { ui.slopes.forEach { SavedSlope(it, actions.remove) } }
@@ -137,7 +139,7 @@ private fun NewSlope(slope: SlopeState, actions: RaceActions, onSaved: () -> Uni
         Field(
             stringResource(R.string.race_name),
             name,
-            { name = it.take(NAME_CHARS) },
+            { name = it.take(SLOPE_NAME_CHARS) },
             keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
         )
         Field(
@@ -207,30 +209,14 @@ private fun Measure(slope: SlopeState, actions: RaceActions) {
     }
 }
 
-/**
- * Before a race the host starts one here and says on which slope. During the race it is
- * the leaderboard for everybody. [onManage] is null where the slopes are on the same page.
- */
+/** Before a race the host starts one here and says on which slope. During the race it is the leaderboard for everybody. */
 @Composable
-internal fun RaceBox(race: Race?, earlier: List<Race>, slopes: List<Slope>, isHost: Boolean, actions: BoardActions, onManage: (() -> Unit)?) {
+internal fun RaceBox(race: Race?, earlier: List<Race>, isHost: Boolean, actions: BoardActions) {
     val palette = LocalPalette.current
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val wide = Modifier.fillMaxWidth()
     if (race != null) return RaceNow(race, earlier, isHost, actions)
-    if (isHost && choosing) {
-        val start = { slope: Slope? ->
-            choosing = false
-            actions.start(slope)
-        }
-        Text(stringResource(R.string.race_which), style = Type.title)
-        slopes.forEach { slope ->
-            GloveButton(slope.name + "  " + stringResource(R.string.race_metres, slope.metres), R.drawable.ic_flag, { start(slope) }, wide, palette.host)
-        }
-        GloveButton(stringResource(R.string.race_no_slope), R.drawable.ic_flag, { start(null) }, wide)
-        if (onManage != null) GloveButton(stringResource(R.string.race_edit), R.drawable.ic_ruler, onManage, wide)
-        return
-    }
-    if (isHost) GloveButton(stringResource(R.string.race_start), R.drawable.ic_flag, { choosing = true }, wide, palette.host)
+    if (isHost && choosing) return actions.chooser { choosing = false }
+    if (isHost) GloveButton(stringResource(R.string.race_start), R.drawable.ic_flag, { choosing = true }, Modifier.fillMaxWidth(), palette.host)
     if (earlier.isNotEmpty()) {
         Text(stringResource(R.string.race_earlier), style = Type.strong)
         Earlier(earlier, isHost, actions)
@@ -238,6 +224,3 @@ internal fun RaceBox(race: Race?, earlier: List<Race>, slopes: List<Slope>, isHo
 }
 
 private const val SENSELESS_M = 1000
-
-/** The hub cuts longer names. */
-private const val NAME_CHARS = 40

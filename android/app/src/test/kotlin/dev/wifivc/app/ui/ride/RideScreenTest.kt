@@ -2,7 +2,10 @@ package dev.wifivc.app.ui.ride
 
 import androidx.compose.ui.test.hasStateDescription
 import dev.wifivc.app.otherApp
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -46,6 +49,13 @@ import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.settings.TalkChoice
 import dev.wifivc.app.showApp
 import dev.wifivc.app.tap
+import dev.wifivc.app.slope.Fix
+import dev.wifivc.app.slope.Resorts
+import dev.wifivc.app.slope.RunMatcherTest
+import dev.wifivc.app.ui.map.ChooserActions
+import dev.wifivc.app.ui.map.ChooserContent
+import dev.wifivc.app.ui.map.Here
+import dev.wifivc.app.ui.map.SlopeUi
 import dev.wifivc.app.ui.race.BoardActions
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.theme.Night
@@ -89,7 +99,13 @@ class RideScreenTest {
         mark = { id, mark -> did += "$mark:$id" },
         say = { did += "say:$it" },
         openWifi = { did += "wifi" },
-        board = BoardActions({ did += "race:${it?.name}" }, { did += "endRace" }, { did += "reset" }, { did += "delete" }, { _, title -> did += title }),
+        board = BoardActions({ done ->
+            val use = { slope: Slope? ->
+                did += "race:${slope?.name}"
+                done()
+            }
+            ChooserContent(SlopeUi(slopes = listOf(Slope("Powder", 800)), mayRace = true), ChooserActions({}, use, {}, {}, {}))
+        }, {}, { did += "endRace" }, { did += "reset" }, { did += "delete" }, { _, title -> did += title }),
         changeChannel = { did += "channel:$it" },
         leave = { did += "leave" },
     )
@@ -202,6 +218,38 @@ class RideScreenTest {
         rule.mainClock.advanceTimeBy(4_000)
         rule.assertMissing(english(R.string.riders_volume))
         shows(english(R.string.zone_hold))
+    }
+
+    @Test
+    fun thePanelStaysOpenWhileTheHostWaitsForTheGps() {
+        var here by mutableStateOf(Here(on = true))
+        val waiting = RideActions(
+            actions.mute, actions.silence, actions.player, actions.setMusicOn, actions.setMusicVolume, actions.setMicVolume, actions.setVolume, actions.remove, actions.mark, actions.say, actions.openWifi,
+            board = BoardActions({
+                val resort = RunMatcherTest.resort("northstar-ca")
+                ChooserContent(SlopeUi(Resorts(listOf(resort), resort), here, mayRace = true), ChooserActions({}, {}, {}, {}, {}))
+            }, {}, {}, {}, {}, { _, _ -> }),
+            actions.changeChannel, actions.leave,
+        )
+        rule.mainClock.autoAdvance = false
+        rule.showApp { RideContent(ui(busyRoom.copy(hub = hub(isMine = true, Role.HOST))), false, {}, {}, fake.actions, waiting) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.press(english(R.string.ride_media))
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.press(english(R.string.race_title), exact = true)
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.press(english(R.string.race_start))
+        rule.mainClock.advanceTimeBy(3 * PANEL_CLOSES_MS)
+        shows(english(R.string.race_waiting))
+        // The place is there, so the usual time begins.
+        rule.runOnUiThread {
+            here = Here(on = true, Fix(39.24577, -120.1402, 5.0))
+            Snapshot.sendApplyNotifications()
+        }
+        rule.mainClock.advanceTimeBy(PANEL_CLOSES_MS - 3_000)
+        shows(english(R.string.slope_near))
+        rule.mainClock.advanceTimeBy(5_000)
+        rule.assertMissing(english(R.string.slope_near))
     }
 
     @Test

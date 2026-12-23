@@ -101,7 +101,6 @@
     <string name="race_remove">%1$s 지우기</string>
     <string name="race_which">어느 슬로프인가요?</string>
     <string name="race_no_slope">길이 없이, 속도 없이</string>
-    <string name="race_edit">슬로프 편집</string>
     <string name="race_about_kmh">약 %1$d km/h</string>
     <string name="race_page_best">순위</string>
     <string name="race_page_runs">기록</string>

@@ -104,6 +104,9 @@ class HostControl @Inject constructor(
     /** The rules go to everybody, in the language of the host. */
     fun startRace(slope: Slope?, korean: Boolean): AppResult<Unit> = result { room.engine.startRace(slope?.name, slope?.metres?.toUInt(), korean) }
 
+    /** For the race with this id. An answer for another one changes nothing. */
+    fun setRaceSlope(raceId: ULong, slope: Slope): AppResult<Unit> = result { room.engine.setRaceSlope(raceId, slope.name, slope.metres.toUInt()) }
+
     fun stopRace(): AppResult<Unit> = result { room.engine.stopRace() }
 
     fun resetRace(): AppResult<Unit> = result { room.engine.resetRace() }

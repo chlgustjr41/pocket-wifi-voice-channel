@@ -1,23 +1,10 @@
 package dev.wifivc.app.slope
 
-import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Context
-import android.location.Location
-import android.location.LocationManager
-import android.os.Looper
-import androidx.core.location.LocationListenerCompat
-import androidx.core.location.LocationManagerCompat
-import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.wifivc.app.core.may
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeout
@@ -42,8 +29,7 @@ data class SlopeState(
  * length goes to the group.
  */
 @Singleton
-class SlopeMeter @Inject constructor(@ApplicationContext private val context: Context) {
-    private val manager = context.getSystemService(LocationManager::class.java)
+class SlopeMeter @Inject constructor(private val locator: Locator) {
     private val _state = MutableStateFlow(SlopeState())
     val state: StateFlow<SlopeState> = _state
 
@@ -54,11 +40,7 @@ class SlopeMeter @Inject constructor(@ApplicationContext private val context: Co
 
     /** Ends when the place is known, or with a problem. Cancelling stops the GPS. */
     suspend fun measure(end: SlopeEnd) {
-        val problem = when {
-            !context.may(Manifest.permission.ACCESS_FINE_LOCATION) -> SlopeProblem.NoPermission
-            !LocationManagerCompat.isLocationEnabled(manager) -> SlopeProblem.LocationOff
-            else -> null
-        }
+        val problem = locator.problem()
         if (problem != null) return _state.update { it.copy(problem = problem) }
         // A new start is a new slope.
         _state.update { if (end == SlopeEnd.Start) SlopeState(measuring = Measuring(end)) else it.copy(measuring = Measuring(end), length = null, problem = null) }
@@ -82,10 +64,8 @@ class SlopeMeter @Inject constructor(@ApplicationContext private val context: Co
     private suspend fun spot(end: SlopeEnd): Spot {
         val good = mutableListOf<Fix>()
         var since = 0L
-        answers().first { location ->
-            val fix = location.toFix()
-            val moving = location.hasSpeed() && location.speed > STANDING_MPS
-            val now = location.elapsedRealtimeNanos / NANOS_PER_MS
+        locator.answers().first { (fix, speed, now) ->
+            val moving = speed != null && speed > STANDING_MPS
             if (moving || fix.errorM > GOOD_ERROR_M) good.clear() else good += fix
             if (good.size <= 1) since = now
             val left = (STAND_MS - (now - since)).coerceAtLeast(0)
@@ -95,28 +75,11 @@ class SlopeMeter @Inject constructor(@ApplicationContext private val context: Co
         return good.middle()
     }
 
-    @SuppressLint("MissingPermission") // [measure] has looked.
-    private fun answers(): Flow<Location> = callbackFlow {
-        val listener = LocationListenerCompat { trySend(it) }
-        manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, EVERY_MS, 0f, listener, Looper.getMainLooper())
-        awaitClose { manager.removeUpdates(listener) }
-    }
-
-    private fun Location.toFix() = Fix(
-        latitude,
-        longitude,
-        errorM = if (hasAccuracy()) accuracy.toDouble() else Double.MAX_VALUE,
-        altitude = altitude.takeIf { hasAltitude() },
-        altitudeErrorM = if (hasVerticalAccuracy()) verticalAccuracyMeters.toDouble() else null,
-    )
-
     private companion object {
         /** Without internet the first answer can take minutes. */
         const val FIND_MS = 4 * 60_000L
         const val STAND_MS = 10_000L
-        const val EVERY_MS = 1_000L
         const val GOOD_ERROR_M = 15.0
         const val STANDING_MPS = 1f
-        const val NANOS_PER_MS = 1_000_000L
     }
 }

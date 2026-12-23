@@ -59,7 +59,7 @@ You can also use another Mumble app for Android, for example Mumla.
 | Touch the note | You control the music and its volume for you, see the next songs, and see the race. |
 | Touch **Lock** | Snow and sleeves cannot press buttons. Hold **Hold 2 s to unlock** to open. |
 | Touch the red **Leave** | You leave the voice channel. |
-| Touch the bar at the bottom | **Ride**, **Chat**, **Music** and **Me** (sound, volume of each rider, name, theme). Hosts also have **Host**. |
+| Touch the bar at the bottom | **Ride**, **Chat**, **Music**, **Map** and **Me** (sound, volume of each rider, name, theme). Hosts also have **Host**. |
 
 Names, channels and music open in the place of the talk button. Close them with the cross, or wait 15 seconds.
 
@@ -84,6 +84,11 @@ Try again as often as you like: only a better time replaces your old one. In the
 all runs and the earlier leaderboards. **Save** keeps a leaderboard on your phone, under **Me**, **Saved leaderboards**.
 
 The host can record **Go** and **Goal** for you. While somebody is on the way, their time runs next to their name.
+
+### Slope map
+
+The tab **Map** shows the runs of a resort, also without internet: choose the resort, then touch a run. The button with the target
+shows where you are and puts the nearest runs first. Only your phone knows your position. The map does not show which runs are open.
 
 ### Commands in the chat
 

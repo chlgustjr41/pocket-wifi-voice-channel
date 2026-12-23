@@ -430,6 +430,20 @@ impl Engine {
         Ok(self.host()?.hub().start_race(slope, course_m, korean)?)
     }
 
+    /// Names the slope of the race that is on, or corrects it. Nothing happens when
+    /// `race_id` is not this race any more.
+    pub fn set_race_slope(
+        &self,
+        race_id: u64,
+        slope: String,
+        course_m: u32,
+    ) -> Result<(), RoomError> {
+        Ok(self
+            .host()?
+            .hub()
+            .set_race_slope(race_id, &slope, course_m)?)
+    }
+
     /// Everybody gets the ranking in the chat.
     pub fn stop_race(&self) -> Result<(), RoomError> {
         self.host()?.hub().stop_race();

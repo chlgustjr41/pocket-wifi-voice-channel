@@ -154,6 +154,30 @@ impl Runs {
         card(title, &[self.about(), how, vec![care.into()]])
     }
 
+    /// The host names the slope while the race is on, or corrects it. Returns the news for the
+    /// chat, or `None` when it is not this race any more or nothing is new. The times stay.
+    pub fn set_slope(&mut self, id: u64, name: String, course_m: u32) -> Option<String> {
+        let contest = self.contest.as_mut().filter(|contest| contest.id == id)?;
+        if contest.slope.as_deref() == Some(&name) && contest.course_m == Some(course_m) {
+            return None;
+        }
+        contest.slope = Some(name);
+        contest.course_m = Some(course_m);
+        let speeds: Vec<_> = (contest.tries.iter())
+            .map(|run| contest.speed(Duration::from_millis(run.ms)))
+            .collect();
+        for (run, kmh) in contest.tries.iter_mut().zip(speeds) {
+            run.kmh = kmh;
+        }
+        self.unsaved |= !contest.tries.is_empty();
+        let title = if contest.korean {
+            "이번 슬로프"
+        } else {
+            "The slope of this race"
+        };
+        Some(card(title, &[self.about()]))
+    }
+
     /// The slope and its length, as far as they are known.
     fn about(&self) -> Vec<String> {
         let Some(contest) = &self.contest else {
@@ -540,6 +564,35 @@ mod tests {
             (95_000, Some(38), 400),
         ];
         assert_eq!(tries, all);
+    }
+
+    #[test]
+    fn the_slope_can_come_later_and_only_changes_the_speeds() {
+        let (mut runs, t) = (Runs::default(), Instant::now());
+        assert_eq!(runs.set_slope(1, "Ridge".into(), 500), None, "no race");
+        runs.start(None, None, false, 7);
+        say(&mut runs, "Mina", "/go", t, 0);
+        say(&mut runs, "Mina", "/goal", t + s(100), 1);
+        say(&mut runs, "Joon", "/go", t, 0);
+        runs.take_unsaved();
+        assert_eq!(runs.set_slope(6, "Ridge".into(), 500), None, "an old race");
+        assert_eq!(runs.race().unwrap().tries[0].kmh, None);
+
+        let text = runs.set_slope(7, "Ridge".into(), 1000);
+        assert_eq!(text.unwrap(), "The slope of this race\nRidge · 1000 m");
+        assert!(runs.is_unsaved());
+        assert_eq!(runs.set_slope(7, "Ridge".into(), 1000), None, "not twice");
+        let race = runs.race().unwrap();
+        assert_eq!((race.tries[0].ms, race.tries[0].kmh), (100_000, Some(36)));
+        assert_eq!(race.ranking[0].kmh, Some(36));
+
+        // Joon was on the way and is not lost.
+        let text = say(&mut runs, "Joon", "/goal", t + s(200), 2).unwrap();
+        assert!(text.contains("Rank 2 of 2\nAbout 18 km/h"), "{text}");
+        // A correction counts for all runs.
+        runs.set_slope(7, "Ridge".into(), 2000);
+        let speeds: Vec<_> = runs.race().unwrap().tries.iter().map(|t| t.kmh).collect();
+        assert_eq!(speeds, [Some(72), Some(36)]);
     }
 
     #[test]

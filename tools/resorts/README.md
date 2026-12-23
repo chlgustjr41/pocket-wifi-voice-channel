@@ -1,0 +1,32 @@
+# Resort files
+
+`make.mjs` makes the resorts that come with the app, in `android/app/src/main/assets/resorts/`. It needs Node 20 or newer
+and the internet, and no packages. The app itself needs no internet for them.
+
+```powershell
+node tools/resorts/make.mjs
+```
+
+It keeps the answers of the servers in `.cache/`, which is not in git. `--fresh` asks the servers again.
+
+## A new resort
+
+Add a file such as `my-resort.json` here. The name of the file is the id.
+
+| Field | What |
+|---|---|
+| `name`, `region`, `center` | Shown in the app. `center` is latitude, longitude. |
+| `radiusM` | How far around the center to look. Keep it small, or lifts of the neighbor come in. |
+| `names` | Other names for runs: old name, new name |
+| `leaveOut` | Names of runs that the app should not have |
+| `runs` | Corrections by name: `level`, and `metres`. A length here counts as checked. |
+| `together` | One run made of others that follow each other |
+
+The tool lists what looks wrong: gaps, straight sketches and very short pieces. Compare those with the map of the resort.
+Heights come from USGS, so this works in the USA only.
+
+## Licence
+
+The lines, names and levels are from OpenStreetMap, © OpenStreetMap contributors, under the
+[ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The files made from them are under the same licence. The heights
+are from the 3D Elevation Program of the U.S. Geological Survey, public domain.

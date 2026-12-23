@@ -1,11 +1,14 @@
 package dev.wifivc.app.ui
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.wifivc.app.ui.components.LONGEST_WAIT_MS
+import dev.wifivc.app.ui.components.Waits
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,11 +27,11 @@ class AutoLockTest {
     private val screen = FakeScreen()
     private var locks = 0
 
-    private fun show() {
+    private fun show(content: @Composable () -> Unit = {}) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides screen) {
-                AutoLock(active = true, seconds = 20, onLock = { locks++ }) {}
+                AutoLock(active = true, seconds = 20, onLock = { locks++ }) { content() }
             }
         }
     }
@@ -39,6 +42,15 @@ class AutoLockTest {
         rule.mainClock.advanceTimeBy(19_000)
         assertEquals(0, locks)
         rule.mainClock.advanceTimeBy(2_000)
+        assertEquals(1, locks)
+    }
+
+    @Test
+    fun `it waits with the rider, but not forever`() {
+        show { Waits() }
+        rule.mainClock.advanceTimeBy(LONGEST_WAIT_MS)
+        assertEquals(0, locks)
+        rule.mainClock.advanceTimeBy(21_000)
         assertEquals(1, locks)
     }
 

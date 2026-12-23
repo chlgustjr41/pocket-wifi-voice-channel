@@ -524,6 +524,21 @@ impl Shared {
         Ok(())
     }
 
+    /// The slope of the race that is on, when the host knows it only now. `id` is the race that
+    /// the host means, so a late answer cannot change a newer one.
+    pub fn set_race_slope(&self, id: u64, name: &str, course_m: u32) -> Result<(), Failure> {
+        let name = clean(name, MAX_SLOPE_CHARS);
+        if name.is_empty() || !COURSE_M.contains(&course_m) {
+            return Err(Failure(ErrorCode::BadRequest));
+        }
+        let news = self.inner.lock().runs.set_slope(id, name, course_m);
+        if let Some(news) = news {
+            self.race_changed();
+            self.tell_all(ChatSource::Race, &news);
+        }
+        Ok(())
+    }
+
     pub fn stop_race(&self) {
         let result = self.inner.lock().runs.stop();
         if let Some(result) = result {

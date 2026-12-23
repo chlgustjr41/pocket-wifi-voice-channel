@@ -23,7 +23,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import dev.wifivc.app.R
-import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.ui.chat.clockTime
 import dev.wifivc.app.ui.components.Card
 import dev.wifivc.app.ui.components.ConfirmCard
@@ -44,7 +43,10 @@ import java.util.Locale
 
 /** What can be done with leaderboards. All except [save] are only for the host. */
 internal class BoardActions(
-    val start: (Slope?) -> Unit,
+    /** Asks for the slope, for a new race or for the one that is on. */
+    val chooser: @Composable (onDone: () -> Unit) -> Unit,
+    /** What the GPS says about the slope. */
+    val news: @Composable (onChoose: () -> Unit) -> Unit,
     val stop: () -> Unit,
     /** An empty ranking for the same race. */
     val reset: () -> Unit,
@@ -56,7 +58,7 @@ internal class BoardActions(
 
 private enum class Page { Best, Runs, Earlier }
 
-private enum class Question { Reset, Save, Stop }
+private enum class Question { Reset, Save, Stop, Slope }
 
 /** The race that is on: its ranking, all runs, and the leaderboards before it. */
 @Composable
@@ -64,6 +66,12 @@ internal fun RaceNow(race: Race, earlier: List<Race>, isHost: Boolean, actions: 
     var page by rememberSaveable { mutableStateOf(Page.Best) }
     var question by rememberSaveable { mutableStateOf<Question?>(null) }
     val done = { question = null }
+    if (isHost) actions.news { question = Question.Slope }
+    if (question == Question.Slope) {
+        actions.chooser(done)
+        GloveButton(stringResource(R.string.cancel), R.drawable.ic_close, done, Modifier.fillMaxWidth())
+        return
+    }
     val pages = listOf(
         Page.Best to stringResource(R.string.race_page_best),
         Page.Runs to stringResource(R.string.race_page_runs),
@@ -99,7 +107,7 @@ internal fun RaceNow(race: Race, earlier: List<Race>, isHost: Boolean, actions: 
             onNo = done,
         )
         Question.Save -> SaveBoard(race, actions.save, done)
-        null -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        null, Question.Slope -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
             val one = Modifier.weight(1f).fillMaxHeight()
             val hasTimes = race.tries.isNotEmpty()
             if (isHost) IconButton(stringResource(R.string.race_reset), R.drawable.ic_reload, { question = Question.Reset }, one, enabled = hasTimes)
@@ -108,7 +116,12 @@ internal fun RaceNow(race: Race, earlier: List<Race>, isHost: Boolean, actions: 
         }
     }
     // The least important, so it is the first that needs scrolling.
-    if (race.about().isNotEmpty()) Hint(race.about())
+    val about = race.about()
+    if (isHost) {
+        GloveButton(about.ifEmpty { stringResource(R.string.slope_set) }, R.drawable.ic_ruler, { question = Question.Slope }, Modifier.fillMaxWidth())
+    } else if (about.isNotEmpty()) {
+        Hint(about)
+    }
     if (isHost) Hint(stringResource(R.string.race_record_hint))
 }
 

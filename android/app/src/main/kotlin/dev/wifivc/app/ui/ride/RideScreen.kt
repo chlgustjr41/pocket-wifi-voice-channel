@@ -48,7 +48,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -68,6 +67,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifivc.app.R
 import dev.wifivc.app.network.NameHidden
 import dev.wifivc.app.network.WifiProblem
+import dev.wifivc.app.ui.map.SlopeChooser
+import dev.wifivc.app.ui.map.SlopeNews
 import dev.wifivc.app.ui.race.BoardActions
 import dev.wifivc.app.ui.Place
 import dev.wifivc.app.ui.components.AppIcon
@@ -121,7 +122,6 @@ fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, 
     val context = LocalContext.current
     val askMicrophone = rememberMicrophoneQuestion(model::microphoneAnswered)
     val askLocation = rememberLocationQuestion(model::refresh)
-    val korean = LocalConfiguration.current.locales[0].language == "ko"
     LifecycleResumeEffect(model) {
         model.refresh()
         model.microphoneAnswered()
@@ -158,7 +158,7 @@ fun RideScreen(locked: Boolean, onLock: (Boolean) -> Unit, go: (Place) -> Unit, 
                 null -> context.openWifiSettings()
             }
         },
-        board = BoardActions({ model.startRace(it, korean) }, model::stopRace, model::resetRace, model::deleteRace, model::keepRace),
+        board = BoardActions({ SlopeChooser(go, it) }, { SlopeNews(it) }, model::stopRace, model::resetRace, model::deleteRace, model::keepRace),
         changeChannel = model::changeChannel,
         leave = model::leave,
     )

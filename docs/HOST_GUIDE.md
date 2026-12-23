@@ -110,12 +110,18 @@ cannot undo it. The Mumble app keeps its own copy on each iPhone; WiFiVC cannot 
 
 ### Race
 
-1. Save your slopes, once per slope. Open **Host**, **Race**. Type a name and the length from the slope map, in m, km or
-   ft. Or measure the length: stand still at the start and touch **I am at the start**. Ride down, stand still at the
+1. For a resort in the tab **Map** you need no preparation, see "Slope map" below. For other slopes, save them once: open
+   **Host**, **Race**. Type a name and the length from the slope map, in m, km or ft. Or measure the length: stand still at the start and touch **I am at the start**. Ride down, stand still at the
    finish and touch **I am at the finish**. Each takes about 10 seconds with a good signal, and up to 4 minutes without
    one. Then touch **Save the slope**.
-2. Touch **Start a race**, there or on the Ride screen (the note, then **Race**), and choose the slope. The rules and the
-   length appear in the chat. Without a length there is no speed.
+2. Touch **Start a race**, there or on the Ride screen (the note, then **Race**), and say on which slope:
+   - **Find my run by GPS:** the race starts at once. Ride with **Go** and **Goal**, and the app names the run on the way or at
+     the goal. When it is not sure, it asks you at the bottom.
+   - **Runs that begin near you**, **Choose on the map**, or one of your saved slopes.
+   - **Type the slope:** a name and a length, for this race only.
+
+   Your own choice always wins, and it turns the GPS off for this race. During the race touch the name of the slope to change it:
+   the times stay, and the speeds are calculated again. The rules and the length appear in the chat. Without a length there is no speed.
 3. Each rider writes `/go` at the start and `/goal` at the bottom, or uses the button in the app or on the page.
    In Mumble they write it in the channel chat. The slash is important: a plain "go" is only chat.
    You can also record for a rider: on the Ride screen touch their name, then **Go**, and **Goal** when they are down. **Cancel**
@@ -132,9 +138,24 @@ cannot undo it. The Mumble app keeps its own copy on each iPhone; WiFiVC cannot 
 Your phone measures the time when the command arrives. So a rider who is out of range at the start or at the bottom gets
 no exact time. The speed is an estimate: length divided by time.
 
-The length is a straight line through the air, with the height difference in it. Curves are not in it, so the real way
+A length that you measure in **Host**, **Race** is a straight line through the air, with the height difference in it. Curves are not in it, so the real way
 is longer. The app shows how many metres the length can be wrong. It uses GPS only while you measure. It keeps the two
 places only until the app closes, and it saves only the name and the length.
+
+### Slope map
+
+1. Open **Map** and choose the resort. Northstar (CA) and Appalachian Ski Mtn (NC) are there as examples.
+2. Touch a run on the map or in the list. You see its difficulty, length, height difference and steepness. **Race on this
+   run** starts a race there.
+3. Touch the button with the target to see where you are. Then the nearest runs are first in the list.
+
+To change a resort, touch the gear, or open **Host**, **Resorts and runs**. There you can change names, the location, the
+difficulty and the length, and add or delete runs and resorts. For a run of your own, stand at its top and at its bottom and touch
+the two buttons, so that the GPS can find it later.
+
+The lengths come from a public map, and nobody has checked them. Compare them with the slope map of the resort. The ones of
+Appalachian are probably too short. Your phone keeps your position to itself: the group sees only the name and the length of the run.
+The map does not show which runs are open.
 
 ## 6. Another host
 

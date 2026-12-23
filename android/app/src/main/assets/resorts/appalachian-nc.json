@@ -1,0 +1,14 @@
+{"id":"appalachian-nc","name":"Appalachian Ski Mtn","region":"North Carolina, USA","latitude":36.174,"longitude":-81.663,"runs":[
+{"id":"appal-jam","name":"Appal Jam","level":"advanced","metres":130,"dropM":34,"line":[[36.17275,-81.66657,1169],[36.17317,-81.66527,1135]]},
+{"id":"appaljack","name":"Appaljack","level":"advanced","metres":160,"dropM":34,"line":[[36.1722,-81.66252,1151],[36.17357,-81.66284,1117]]},
+{"id":"appaltizer","name":"Appaltizer","level":"easy","metres":100,"dropM":9,"line":[[36.17388,-81.66151,1124],[36.17412,-81.66257,1114]]},
+{"id":"appaltop","name":"AppalTop","level":"advanced","metres":100,"dropM":12,"line":[[36.17068,-81.66447,1192],[36.1714,-81.66382,1180]]},
+{"id":"averys-appal","name":"Avery's Appal","level":"easy","metres":30,"dropM":2,"line":[[36.17433,-81.66309,1114],[36.17446,-81.66343,1112]]},
+{"id":"big-appal","name":"Big Appal","level":"advanced","metres":390,"dropM":77,"line":[[36.17095,-81.66454,1192],[36.17251,-81.66366,1145],[36.17406,-81.66275,1114]]},
+{"id":"candied-appal","name":"Candied Appal","level":"easy","metres":120,"dropM":14,"line":[[36.17327,-81.66503,1131],[36.17375,-81.66389,1117]]},
+{"id":"hard-core","name":"Hard Core","level":"advanced","metres":150,"dropM":44,"line":[[36.17165,-81.66501,1186],[36.17195,-81.66502,1173],[36.1727,-81.66416,1141]]},
+{"id":"lower-big-appal","name":"Lower Big Appal","level":"intermediate","metres":190,"dropM":31,"line":[[36.17251,-81.66366,1145],[36.17406,-81.66275,1114]]},
+{"id":"orchard-run","name":"Orchard Run","level":"intermediate","metres":510,"dropM":77,"line":[[36.17126,-81.66484,1192],[36.17148,-81.66499,1191],[36.17158,-81.66519,1190],[36.17179,-81.66606,1180],[36.172,-81.66624,1174],[36.17225,-81.66628,1168],[36.17253,-81.66617,1161],[36.17268,-81.66593,1154],[36.17287,-81.66525,1139],[36.17334,-81.66427,1122],[36.17382,-81.66349,1115]]},
+{"id":"strudel","name":"Strudel","level":"intermediate","metres":200,"dropM":35,"line":[[36.17224,-81.66172,1151],[36.17398,-81.6623,1116]]},
+{"id":"thin-slice","name":"Thin Slice","level":"advanced","metres":70,"dropM":18,"line":[[36.17279,-81.66412,1138],[36.17308,-81.66414,1127],[36.17335,-81.6639,1120]]},
+{"id":"upper-big-appal","name":"Upper Big Appal","level":"advanced","metres":200,"dropM":47,"line":[[36.17095,-81.66454,1192],[36.17251,-81.66366,1145]]}],"lifts":[{"name":"A #1 Quad","line":[[36.17372,-81.66265],[36.17233,-81.66199]]},{"name":"B Double","line":[[36.17411,-81.66298],[36.17114,-81.66469]]},{"name":"C #2 Quad","line":[[36.1737,-81.66345],[36.17144,-81.66482]]},{"name":"D #1 Conveyor","line":[[36.17422,-81.66253],[36.17398,-81.66151]]},{"name":"F #2 Conveyor","line":[[36.17426,-81.66325],[36.17433,-81.66343]]},{"name":"E Handle Pull","line":[[36.17381,-81.664],[36.17342,-81.66499]]}]}

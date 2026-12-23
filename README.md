@@ -10,7 +10,8 @@ chat and race. The voice server runs on the router. The music, the chat and the 
 - **Talk:** hold to talk, or just talk. Several voice channels, and a volume for each rider.
 - **Music for everybody:** the host plays song files, or shares the sound of a music app such as YouTube Music. Riders can
   vote to skip a song, or control the music when the host allows it. Some apps or songs can block the sharing.
-- **Race:** the host saves a slope with its length, or measures it by GPS. Riders record their runs and see a leaderboard.
+- **Race:** the host saves a slope with its length, measures it by GPS, or lets the GPS find the run. Riders record their runs and see a leaderboard.
+- **Slope map:** the runs of a resort without internet, the nearest first. Two resorts are in the app, and you can add your own.
 - **Chat:** in the app, on the web page and in Mumble, with commands such as `/go`, `/goal` and `/rank`.
 - **Web page:** music, riders and chat in any browser at `slope.lan`, protected by a group PIN.
 - **Join prompt:** a page that opens when a phone joins the Wi-Fi and helps to set up the voice app.
@@ -85,11 +86,12 @@ GL-AR300M16-Ext. A long day on the slope, iPhones in the group and many kinds of
 | `android/` | The Android app, Kotlin with Jetpack Compose |
 | `web/` | The web page, TypeScript with React |
 | `router/` | The shell scripts that the app puts on the router |
-| `tools/` | Test servers in Docker |
+| `tools/` | Test servers in Docker, and the tool that makes the resort files |
 
 The voice uses the protocol of [Mumble](https://www.mumble.info), so Mumble apps can join. The server on the router is
 [uMurmur](https://github.com/umurmur/umurmur).
 
 ## License
 
-[GPL 3.0](LICENSE). WiFiVC is not connected to GL.iNet, Mumble, YouTube or Spotify.
+[GPL 3.0](LICENSE). The resort files in `android/app/src/main/assets/resorts/` are made from OpenStreetMap,
+© OpenStreetMap contributors, and are under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). WiFiVC is not connected to GL.iNet, Mumble, YouTube or Spotify.

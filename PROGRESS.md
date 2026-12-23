@@ -11,7 +11,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 | Hub server (Rust) | done, tested |
 | Web page (TypeScript) | done, tested in Chromium. Edge and Firefox show it. Safari is open |
 | Router scripts and router control (Rust, shell) | done, tested on a stand-in. Jacob set up the real router with the app on 2026-12-21; its voice server and `slope.lan` answer |
-| Android app (Kotlin) | done, tested on the emulator and on the S24 Ultra with the router Wi-Fi. The new screens, the race, the slope measurement and the new reconnect (2026-12-22) have only automated tests, see M-14 to M-19 |
+| Android app (Kotlin) | done, tested on the emulator and on the S24 Ultra with the router Wi-Fi. The new screens, the race, the slope measurement and the new reconnect (2026-12-22) have only automated tests, see M-14 to M-19. The map, the resorts and the recognition of the run (2026-12-23) work on the emulator with made-up GPS, see M-20 to M-22 |
 | Guides | done, the Korean needs a check by Jacob |
 | Release build | builds and runs; the signature needs Jacob's keystore |
 | Tests with the real phone, iPhones, earwear and router | S24 Ultra and router partly done (see "Tests for Jacob"). iPhones and earwear open |
@@ -53,6 +53,10 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-22: The player on the web page has the colors and the name of YouTube Music or Spotify while that app plays (Jacob's request), in both themes. Other apps keep the normal look. The colors are the same as in `MusicLook.kt`.
 - 2026-12-22: The join prompt has no button for the dashboard any more, because it did nothing on a real phone. It has the address `http://slope.lan` and a copy button. In the mode "Show once", copying also lets the phone stay on the Wi-Fi. The router gets the new page after the next sign-in under **Router**.
 - 2026-12-22: Chat in the app: the text field and the send button always have the same height, with a gap to the menu below.
+- 2026-12-23: Slopes (Jacob's request, `docs/SLOPES.md`): a tab **Map**, a page to edit resorts and runs, and the GPS finds the run of the host in a race. The host can always choose or type the slope, and this wins. Northstar and Appalachian are in the app as examples. No cameras for now, and no GPS of friends.
+- 2026-12-23: The exact location is now also for the map and for the recognition. As before: only after a touch, and only the name and the length leave the phone. The recognition is chosen for each race, and no setting keeps it on.
+- 2026-12-23: Tried on the emulator with made-up GPS and a test voice server: a ride with the screen off was recognized on the way, a half ride and a ride on another run led to the right questions, and the slope was changed by hand. The panel of the Ride screen and the pocket lock now wait up to 1 minute for the first place, and do not come while somebody types.
+- 2026-12-23: The length of a run from the map is the way along its line, and not the straight line. Lengths from the public map say "not checked".
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
@@ -106,10 +110,10 @@ All voices, songs and settings in these tests are generated test data.
 
 | Test | Result |
 |---|---|
-| Rust unit tests | 128 pass |
+| Rust unit tests | 129 pass |
 | Live voice tests (9) and room tests (11) against the test servers | pass. The song test failed 2 times in 20 runs, see below |
 | Live router tests on the stand-in (6) | pass |
-| App tests (515) and Android lint | pass |
+| App tests (576) and Android lint | pass |
 | Web page tests (77) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
@@ -283,6 +287,9 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 | M-13 Full run | Set up the router with `docs/HOST_GUIDE.md`, step by step. Then ride with everybody for 30 minutes. | Everybody can talk and hears the music. Nothing in the guide is wrong or missing. | |
 | M-4 Gloves | With ski gloves, also with a wet screen: talk, **Silence**, **Hear again**, **Lock**, unlock, next song, volume. | Every button works at the first try. Snow on the screen presses nothing while it is locked. | |
 | M-19 Length of the slope | Measure a slope two times. Compare with the slope map. | Both results are close to each other, within the error on the screen. Also write down how long the GPS took. | |
+| M-20 Resorts | At home open **Map** and look at each run that you know, in both resorts. Compare names, difficulty and lengths with the map of the resort. | You find each run. Correct wrong lengths in the app and write them down. | |
+| M-21 Find my run | Start a race with **Find my run by GPS**. Ride 5 different runs, 2 times each, with the phone in the pocket and the screen off. Write down the real run, and what the app said and when. | At least 9 of 10 are right at the goal, and no wrong run is set. The voice works all the time. | |
+| M-22 Friends and choice | One friend in Mumble races with you on a found run. Then change the slope by hand during the race. | The friend sees the run in the chat, and both get a speed. Your choice stays. | |
 | M-5 Bright light | Use the Snow theme in the sun. | You can read names and buttons without shade. | |
 | M-8 Range | Walk away until the connection is lost. Come back. | The app warns before the loss, and joins again by itself within 5 seconds when the Wi-Fi is back. | |
 | R-5 Join prompt, Android | Failed on the S24 Ultra with the old address. After the fix (finding 16): update the app, sign in to the router once, forget the Wi-Fi and join it again. | "Sign in" appears. One tap shows the group's page. | 2026-12-21, S24 Ultra, real router: the prompt appears. 2026-12-22: the page came, but it stayed at "No host yet" (finding 18). Then the dashboard button did nothing, so a copy button replaced it. Repeat with the new app: sign in to the router once, host, then join the Wi-Fi, copy the address and paste it in the browser. |

@@ -52,6 +52,7 @@ import dev.wifivc.app.ui.components.Sideways
 import dev.wifivc.app.ui.components.VolumeInput
 import dev.wifivc.app.ui.components.icon
 import dev.wifivc.app.ui.components.painted
+import dev.wifivc.app.ui.components.LocalWaiting
 import dev.wifivc.app.ui.music.OrderButtons
 import dev.wifivc.app.ui.music.Progress
 import dev.wifivc.app.ui.music.SongRow
@@ -77,18 +78,19 @@ internal const val PANEL_CLOSES_MS = 15_000L
 internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> Unit, actions: RideActions, position: () -> Long, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     var touched by remember { mutableStateOf(false) }
+    val waiting = LocalWaiting.current ?: remember { mutableStateOf(false) }
     val hasRace = ui.race != null || ui.iAmHost || ui.races.isNotEmpty()
     var race by rememberSaveable { mutableStateOf(ui.race != null) }
     val close by rememberUpdatedState(onClose)
     // Screen readers need more time.
     val patience = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(PANEL_CLOSES_MS, containsControls = true) ?: PANEL_CLOSES_MS
-    if (!touched && !WindowInsets.isImeVisible) {
+    if (!touched && !waiting.value && !WindowInsets.isImeVisible) {
         LaunchedEffect(patience) {
             delay(patience)
             close()
         }
     }
-    CompositionLocalProvider(LocalContentColor provides palette.card.text) {
+    CompositionLocalProvider(LocalContentColor provides palette.card.text, LocalWaiting provides waiting) {
         Column(
             modifier
                 .fillMaxWidth()
@@ -121,7 +123,7 @@ internal fun PanelBox(panel: Panel, ui: RideUi, rider: Member?, go: (Place) -> U
             if (panel == Panel.Media) {
                 Sideways(race && hasRace, { if (it) 1 else 0 }, Modifier.weight(1f, fill = false)) { showsRace ->
                     PanelPage {
-                        if (showsRace) RaceBox(ui.race, ui.races, ui.slopes, ui.iAmHost, actions.board, onManage = { go(Place.Race) }) else Media(ui, go, actions, position)
+                        if (showsRace) RaceBox(ui.race, ui.races, ui.iAmHost, actions.board) else Media(ui, go, actions, position)
                     }
                 }
                 return@Column

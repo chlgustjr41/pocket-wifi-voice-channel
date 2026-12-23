@@ -19,6 +19,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Only while the host lets the GPS find the slope of a race. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The app comes as a file, not from a store, and must run in a pocket for hours. -->
@@ -78,7 +80,7 @@
         <service
             android:name=".service.RoomService"
             android:exported="false"
-            android:foregroundServiceType="microphone|mediaPlayback|mediaProjection" />
+            android:foregroundServiceType="microphone|mediaPlayback|mediaProjection|location" />
 
         <!-- For the playlist and the buttons of the music app. Off until the host allows it. -->
         <service

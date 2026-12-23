@@ -54,6 +54,7 @@ fun BottomBar(tab: Place, isHost: Boolean, unread: Int, onTab: (Place) -> Unit, 
         Tab(R.string.tab_ride, R.drawable.ic_ride, tab == Place.Ride, palette.main, { onTab(Place.Ride) }, Modifier.weight(1f))
         Tab(R.string.chat_title, R.drawable.ic_chat, tab == Place.Chat, palette.main, { onTab(Place.Chat) }, Modifier.weight(1f), badge = unread)
         Tab(R.string.music_title, R.drawable.ic_music, tab == Place.Music, palette.main, { onTab(Place.Music) }, Modifier.weight(1f))
+        Tab(R.string.tab_map, R.drawable.ic_map, tab == Place.Map, palette.main, { onTab(Place.Map) }, Modifier.weight(1f))
         Tab(R.string.tab_me, R.drawable.ic_me, tab == Place.Me, palette.main, { onTab(Place.Me) }, Modifier.weight(1f))
         if (isHost) Tab(R.string.tab_host, R.drawable.ic_host, tab == Place.Host, palette.host, { onTab(Place.Host) }, Modifier.weight(1f), accent = true)
     }

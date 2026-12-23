@@ -49,6 +49,7 @@ import dev.wifivc.app.ui.components.FoldRow
 import dev.wifivc.app.ui.components.GloveButton
 import dev.wifivc.app.ui.components.Group
 import dev.wifivc.app.ui.components.Hint
+import dev.wifivc.app.ui.components.LinkRow
 import dev.wifivc.app.ui.components.IconButton
 import dev.wifivc.app.ui.components.MainButton
 import dev.wifivc.app.ui.components.Notice
@@ -123,6 +124,7 @@ internal fun HostContent(ui: HostUi, actions: HostActions, go: (Place) -> Unit) 
                 if (ui.choice.pinOn) Pin(ui.choice.pin, actions)
             }
             FoldRow(stringResource(R.string.host_chat), R.drawable.ic_chat, ui.choice.chatKeep.title()) { ChatHistory(ui, actions) }
+            LinkRow(stringResource(R.string.resorts_title), R.drawable.ic_map, { go(Place.Resorts) })
             FoldRow(stringResource(R.string.host_advanced), R.drawable.ic_settings) { Advanced(ui, actions) }
         }
         if (status != null) StopHosting(actions.stop)

@@ -20,7 +20,6 @@ import dev.wifivc.app.room.VoiceRoom
 import dev.wifivc.app.service.RoomService
 import dev.wifivc.app.settings.BoardStore
 import dev.wifivc.app.settings.SettingsStore
-import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.settings.saved
 import dev.wifivc.app.ui.riders.withRiderVolume
 import dev.wifivc.engine.Link
@@ -129,10 +128,6 @@ class RideViewModel @Inject constructor(
     /** The hub listens for "/go" and "/goal" in the chat. */
     fun say(word: String) {
         viewModelScope.launch { room.sendChat(word).orTell(messages) }
-    }
-
-    fun startRace(slope: Slope?, korean: Boolean) {
-        host.startRace(slope, korean).orTell(messages)
     }
 
     fun stopRace() {

@@ -101,7 +101,6 @@
     <string name="race_remove">Delete %1$s</string>
     <string name="race_which">Which slope?</string>
     <string name="race_no_slope">No length, no speed</string>
-    <string name="race_edit">Edit the slopes</string>
     <string name="race_about_kmh">about %1$d km/h</string>
     <string name="race_page_best">Ranking</string>
     <string name="race_page_runs">All runs</string>

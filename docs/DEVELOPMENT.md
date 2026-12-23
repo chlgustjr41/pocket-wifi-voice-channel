@@ -30,6 +30,7 @@ $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
 | `router/` | The files that the app puts on the router |
 | `tools/test-server/` | Voice servers in Docker, for tests |
 | `tools/test-router/` | A stand-in for the router in Docker, for tests |
+| `tools/resorts/` | Makes the resort files of the app from public map data |
 
 ## 3. Checks that need no device
 

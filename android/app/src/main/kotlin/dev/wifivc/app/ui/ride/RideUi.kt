@@ -9,7 +9,6 @@ import dev.wifivc.app.room.canChat
 import dev.wifivc.app.settings.AppSettings
 import dev.wifivc.app.settings.AudioMode
 import dev.wifivc.app.settings.Server
-import dev.wifivc.app.settings.Slope
 import dev.wifivc.app.ui.riders.ChannelTile
 import dev.wifivc.app.ui.riders.channelTiles
 import dev.wifivc.engine.Link
@@ -106,7 +105,6 @@ data class RideUi(
     /** The leaderboards before it, the newest first. */
     val races: List<Race>,
     val iAmHost: Boolean,
-    val slopes: List<Slope>,
 ) {
     /** The voice channel that this rider is in. */
     val channel: String? get() = channels.firstOrNull { it.mine }?.name
@@ -138,7 +136,6 @@ internal fun rideUi(room: RoomState, settings: AppSettings, audio: AudioView, ph
     race = room.race,
     races = room.races,
     iAmHost = room.hub?.isMine == true,
-    slopes = settings.host.slopes,
 )
 
 private fun status(room: RoomState): RideStatus = when (room.link) {
