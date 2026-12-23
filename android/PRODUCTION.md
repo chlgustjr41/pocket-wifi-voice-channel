@@ -70,7 +70,7 @@ These rules come from Jacob's standing preferences. Follow all of them.
 - Do not create extra Markdown files for notes or copy-paste. Text for Jacob to copy goes in the chat.
 - At the end, list every temporary planning or review file and **ask Jacob before deleting** them.
 - Commit locally after each finished task with a clear message. Push only when Jacob asks.
-- Commit messages, PR text and any other text on GitHub must **not** say "Generated with Claude Code" or mention an LLM in any way.
+- Commit messages, PR text and any other text on GitHub must **not** name the tools that helped to write it.
 
 ### 1.7 Three quality levels
 
@@ -133,7 +133,7 @@ Jacob wants every app design shown in three levels: prototype, middle, full. For
 | Install method | APK file, no store |
 | Reaching the web page | It should open by itself when a device joins the Wi-Fi, through the phone's "Sign in to Wi-Fi" prompt |
 | Router control | The host reaches the Wi-Fi settings and the whole system from the custom app |
-| Hand-over | Jacob gives this file to a Claude Code agent, which builds everything |
+| Hand-over | Jacob hands over this file, and everything is built from it |
 
 ### 3.2 Ask Jacob when you reach them
 
