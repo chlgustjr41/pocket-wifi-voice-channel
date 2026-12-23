@@ -6,6 +6,7 @@ import { mayControl } from '../app/state';
 import type { Key } from '../i18n';
 import { useT } from '../i18n/react';
 import { formatDuration } from '../lib/format';
+import { musicLook } from '../lib/look';
 import { AUDIO_EXTENSIONS, isAudioFile } from '../lib/validate';
 import { useAppState, useController, useDebounced } from './hooks';
 import { IconCheck, IconClose, IconDown, IconPlay, IconPlug, IconPlus, IconSearch, IconTrash, IconUp, IconUpload } from './Icons';
@@ -61,7 +62,7 @@ function Playlist(props: { app: OtherApp }) {
   const { name, playlist, current } = props.app;
   if (!name) return null;
   return (
-    <section className="card stack" aria-label={t('app.playlist')}>
+    <section className="card stack" data-look={musicLook(props.app)} aria-label={t('app.playlist')}>
       <h3>{t('app.playlist')}</h3>
       {playlist.length === 0 ? (
         <p className="muted">{t('app.noPlaylist', { name })}</p>
@@ -230,7 +231,7 @@ export function Music(props: { onVoice: () => void }) {
   const app = s.hub?.app;
   return (
     <div className="panel stack">
-      <section className="card stack">
+      <section className="card stack" data-look={musicLook(app)}>
         <NowPlaying />
         <SkipVote />
         <Controls />

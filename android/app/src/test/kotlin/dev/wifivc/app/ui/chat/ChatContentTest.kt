@@ -4,6 +4,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertCountEquals
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import dev.wifivc.app.InBothLanguages
 import dev.wifivc.app.PHONE
 import dev.wifivc.app.R
@@ -119,10 +122,20 @@ internal class ChatContentTest(language: Language) : InBothLanguages(language) {
     @Test
     fun `typing and sending work for an open chat`() {
         show(ui(draft = "Hi"))
-        rule.onNodeWithText(text(R.string.chat_input)).performTextInput("!")
+        rule.onNode(hasSetTextAction()).performTextInput("!")
         assertTrue(typed.single().contains("!"))
         rule.press(text(R.string.chat_send))
         assertEquals(1, sent)
+    }
+
+    @Test
+    fun `the field and the button are level and do not touch the bar below`() {
+        show(ui(draft = "Hi"))
+        val field = rule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        val button = rule.onAllNodes(hasText(text(R.string.chat_send)) and hasClickAction()).onFirst().getUnclippedBoundsInRoot()
+        assertEquals(field.top.value, button.top.value, 1f)
+        assertEquals(field.bottom.value, button.bottom.value, 1f)
+        assertTrue(rule.onRoot().getUnclippedBoundsInRoot().bottom - field.bottom >= 8.dp)
     }
 
     @Test

@@ -50,6 +50,9 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-22: The host can record go, goal and cancel for a rider. The hub sends the start time once, and each device counts by itself. A muted rider never looks like talking.
 - 2026-12-22: The web page is as high as the part of the screen that the keyboard leaves free. Only the lists scroll, so the text field stays.
 - 2026-12-22: `/nextTrack` from Mumble needs no group PIN, because Mumble cannot send one. It only works while **Riders may control the music** is on, and nobody in Mumble counts as the host, whatever their name is.
+- 2026-12-22: The player on the web page has the colors and the name of YouTube Music or Spotify while that app plays (Jacob's request), in both themes. Other apps keep the normal look. The colors are the same as in `MusicLook.kt`.
+- 2026-12-22: The join prompt has no button for the dashboard any more, because it did nothing on a real phone. It has the address `http://slope.lan` and a copy button. In the mode "Show once", copying also lets the phone stay on the Wi-Fi. The router gets the new page after the next sign-in under **Router**.
+- 2026-12-22: Chat in the app: the text field and the send button always have the same height, with a gap to the menu below.
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
@@ -106,8 +109,8 @@ All voices, songs and settings in these tests are generated test data.
 | Rust unit tests | 128 pass |
 | Live voice tests (9) and room tests (11) against the test servers | pass. The song test failed 2 times in 20 runs, see below |
 | Live router tests on the stand-in (6) | pass |
-| App tests (513) and Android lint | pass |
-| Web page tests (76) | pass; page is 94 KB compressed |
+| App tests (515) and Android lint | pass |
+| Web page tests (77) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
 The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 13 runs passed, 6 of them on a quiet PC, each with no gap and no missed frame. On 2026-12-22 it failed again in the same place while other work ran on the PC, and then passed 5 times in a row alone. After the chat commands it failed 2 times in 3 runs, and the test with the low server limit once in 3, while the PC was 50 to 68% busy. Right after, the version before the change and the new one ran in turns: each test passed 3 of 3 times on both, without a gap.
@@ -282,8 +285,8 @@ Prepare the PC and the phone with "Try it at home without the router" in `docs/H
 | M-19 Length of the slope | Measure a slope two times. Compare with the slope map. | Both results are close to each other, within the error on the screen. Also write down how long the GPS took. | |
 | M-5 Bright light | Use the Snow theme in the sun. | You can read names and buttons without shade. | |
 | M-8 Range | Walk away until the connection is lost. Come back. | The app warns before the loss, and joins again by itself within 5 seconds when the Wi-Fi is back. | |
-| R-5 Join prompt, Android | Failed on the S24 Ultra with the old address. After the fix (finding 16): update the app, sign in to the router once, forget the Wi-Fi and join it again. | "Sign in" appears. One tap shows the group's page. | 2026-12-21, S24 Ultra, real router: the prompt appears. 2026-12-22: the page came, but it stayed at "No host yet" (finding 18). Repeat with the new app: host first, then join the Wi-Fi. |
-| R-6 Join prompt, iPhone | The same with an iPhone, with **Show once** and with **Show at every join**. | The page opens by itself. The dashboard button opens Safari, and Mumble connects. Write down what the button did, and if mobile data still works. | |
+| R-5 Join prompt, Android | Failed on the S24 Ultra with the old address. After the fix (finding 16): update the app, sign in to the router once, forget the Wi-Fi and join it again. | "Sign in" appears. One tap shows the group's page. | 2026-12-21, S24 Ultra, real router: the prompt appears. 2026-12-22: the page came, but it stayed at "No host yet" (finding 18). Then the dashboard button did nothing, so a copy button replaced it. Repeat with the new app: sign in to the router once, host, then join the Wi-Fi, copy the address and paste it in the browser. |
+| R-6 Join prompt, iPhone | The same with an iPhone, with **Show once** and with **Show at every join**. | The page opens by itself. **Copy the address** says "Copied", and the address can be pasted in Safari. Mumble connects. Write down if mobile data still works. | |
 | R-10 App from the page | On another Android phone open `slope.lan`, type the PIN, touch **Download the Android app**. | The app downloads, installs and joins. | |
 
 R-1 to R-4 and R-7 to R-9 run again on the real router when it is here. Before the first change the app saves the old settings.

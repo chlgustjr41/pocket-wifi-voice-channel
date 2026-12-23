@@ -88,6 +88,8 @@ node scripts/mock-hub.mjs
 npm run dev
 ```
 
+With a name, a music app plays: `node scripts/mock-hub.mjs "YouTube Music"` or `Spotify`.
+
 With the real hub and no phone: start the test voice servers (section 4), then in `engine/`:
 
 ```powershell

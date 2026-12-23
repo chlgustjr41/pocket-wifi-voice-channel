@@ -1,5 +1,6 @@
 // Test-only stand-in for the hub, for looking at the page with `vite dev`.
-// Usage: node scripts/mock-hub.mjs   (listens on 127.0.0.1:8080, PIN 1234)
+// Usage: node scripts/mock-hub.mjs ["YouTube Music"]   (listens on 127.0.0.1:8080, PIN 1234)
+// With a name, that music app plays.
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 
@@ -10,6 +11,8 @@ const members = [
   { id: 'w:1', kind: 'web', name: 'Sol', channelId: null, talking: false, muted: false, deafened: false, isHost: false, listening: false, battery: null, signalDbm: null, atRisk: false },
 ];
 const item = { id: 7, track: { id: 't1', title: 'Powder Day', artist: 'Aurora', durationMs: 200000, uploaded: false }, addedBy: 'Haru', addedById: 'm:1' };
+const songs = ['Powder Day', 'Chairlift', 'Summit'].map((title, i) => ({ id: `${i}`, title, artist: 'Aurora' }));
+const app = process.argv[2] ? { name: process.argv[2], canSeek: true, playlist: songs, current: '0' } : null;
 const sessions = new Map();
 const ago = (minutes) => Date.now() - minutes * 60_000;
 const talk = Array.from({ length: 30 }, (_, i) => ({ at: ago(90 - i), from: ['Haru', 'Mina', 'Jun'][Math.floor(i / 2) % 3], text: `Message ${i + 1}. Meet at the lift.`, source: i % 2 ? 'web' : 'voice' }));
@@ -35,6 +38,7 @@ const stateFor = (you) => ({
     tries: [{ name: 'Jun', ms: 80_000, kmh: 45, at: Date.now() }],
   },
   races: [],
+  app,
   now: Date.now() - 600_000,
   queue: [item, { ...item, id: 8, track: { ...item.track, id: 't2', title: 'Chairlift', artist: null } }],
 });

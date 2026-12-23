@@ -102,8 +102,9 @@ case "$HTTP_ACCEPT_LANGUAGE" in
 ko*)
 	lang=ko
 	t_on='호스트가 있어요' t_off='아직 호스트가 없어요. 이 페이지가 자동으로 확인해요.'
-	t_open='브라우저에서 대시보드 열기' t_dash='음악, 채팅, 라이더는 대시보드에 있어요.'
-	t_done='Wi-Fi에 연결됐어요' t_type='대시보드가 안 열리면 <b>완료</b>를 누르거나 이 창을 닫고, 브라우저에서 이 주소를 입력하세요:'
+	t_open='대시보드 열기' t_dash='음악, 채팅, 라이더는 대시보드에 있어요. 브라우저에서 이 주소로 열어요:'
+	t_done='Wi-Fi에 연결됐어요' t_link='주소 복사' t_hold='주소를 길게 누르세요'
+	t_paste='그다음 <b>완료</b>를 누르거나 이 창을 닫고, 브라우저를 열어 주소를 붙여넣으세요.'
 	t_keep='이 Wi-Fi 계속 사용'
 	t_setup='음성 앱 설정' t_get='<b>Mumble</b> 앱을 준비하세요 (안드로이드는 Mumla). 이 Wi-Fi에는 인터넷이 없어요. 없으면 Wi-Fi를 끄고 모바일 데이터로 설치한 뒤 돌아오세요.'
 	t_add='앱에서 서버를 추가하고 이 값을 입력하세요. 이름은 마음대로 정하세요.'
@@ -116,8 +117,9 @@ ko*)
 *)
 	lang=en
 	t_on='The host is here' t_off='No host yet. This page keeps checking.'
-	t_open='Open the dashboard in the browser' t_dash='Music, chat and riders are on the dashboard.'
-	t_done='You are on the Wi-Fi' t_type='If the dashboard does not open, tap <b>Done</b> or close this window, and type this in your browser:'
+	t_open='Open the dashboard' t_dash='Music, chat and riders are on the dashboard. Open it in your browser with this address:'
+	t_done='You are on the Wi-Fi' t_link='Copy the address' t_hold='Hold the address above'
+	t_paste='Then tap <b>Done</b> or close this window, open your browser, and paste the address.'
 	t_keep='Stay on this Wi-Fi'
 	t_setup='Set up the voice app' t_get='Have the app <b>Mumble</b> (on Android: Mumla). This Wi-Fi has no internet. To install it now, turn Wi-Fi off, use mobile data, and come back.'
 	t_add='Add a server in the app and enter these values. The user name is your choice.'
@@ -156,11 +158,13 @@ li{margin:8px 0}
 .quiet{color:#cfc9ee}
 code{font:700 18px ui-monospace,monospace;color:#ffd166;overflow-wrap:anywhere}
 .go,button{font:700 18px system-ui,sans-serif;border:0;border-radius:14px}
-.go{display:block;background:#ffd166;color:#14122a;text-align:center;text-decoration:none;padding:18px;margin:12px 0}
-.go.second{background:#363061;color:#f5f3ff}
-.off .go.dash{opacity:.4;pointer-events:none}
-.value{display:flex;justify-content:space-between;align-items:center;gap:12px}
 button{background:#363061;color:#f5f3ff;padding:14px 18px}
+.go{display:block;box-sizing:border-box;width:100%;background:#ffd166;color:#14122a;text-align:center;text-decoration:none;padding:18px;margin:12px 0}
+.go.second{background:#363061;color:#f5f3ff}
+.link{text-align:center}
+.link code{font-size:24px}
+code{-webkit-user-select:all;user-select:all}
+.value{display:flex;justify-content:space-between;align-items:center;gap:12px}
 </style>
 <body class="$state">
 <main>
@@ -171,15 +175,14 @@ $(
 	released && echo "<h2>$t_done</h2>"
 	[ "$state" = off ] && now_is=$t_off || now_is=$t_on
 	echo "<p id=host role=status data-on=\"$t_on\" data-off=\"$t_off\">$now_is</p>"
-	link=/
-	[ "$mode" = once ] && ! released && link=/release
-	[ "$state" = off ] && off=' aria-disabled=true' || off=''
-	echo "<a class='go dash' id=dash target=_blank rel=noopener href='http://slope.lan$link'$off>$t_open</a>"
-	if released || [ "$path" = /release ] || [ "$mode" != once ]; then
-		echo "<p class=quiet>$t_type <code>slope.lan</code></p>"
-	else
-		echo "<p class=quiet>$t_dash</p><a class='go second' href='http://slope.lan/release'>$t_keep</a>"
-	fi
+	# Copying is the wish to go on, so it lets the phone stay on this Wi-Fi too.
+	next=''
+	[ -n "$window" ] && [ "$mode" = once ] && ! released && next=" data-next='http://slope.lan/release?copied'"
+	echo "<p class=quiet>$t_dash</p><p class=link><code>http://slope.lan</code></p>"
+	echo "<button type=button class=go id=link data-copy='http://slope.lan'$next>$t_link</button><p>$t_paste</p>"
+	# The sign-in window of a phone cannot open the browser. A real browser is already one.
+	[ -z "$window" ] && echo "<a class='go second' href='http://slope.lan/'>$t_open</a>"
+	[ "$mode" = once ] && ! released && echo "<a class='go second' href='http://slope.lan/release'>$t_keep</a>"
 )
 </section>
 <section><h2>$t_setup</h2>
@@ -198,17 +201,20 @@ $(
 <ul><li>$t_data</li><li>$t_vpn</li><li>$t_name</li></ul></section>
 </main>
 <script>
-var was='$state',host=document.getElementById('host'),dash=document.getElementById('dash');
+var was='$state',host=document.getElementById('host'),link=document.getElementById('link');
 function ask(){var r=new XMLHttpRequest();r.open('GET','/wifivc-host');r.timeout=4000;r.onloadend=function(){
 var now=r.status==200?r.responseText.trim():was;
-if((now=='open')!=(was=='open'))return location.reload();
-if(now!=was){was=now;document.body.className=now;host.textContent=host.getAttribute(now=='off'?'data-off':'data-on');
-if(now=='off')dash.setAttribute('aria-disabled','true');else dash.removeAttribute('aria-disabled')}
+if((now=='open')!=(was=='open')||(was=='off'&&now!='off'&&location.hostname=='slope.lan'))return location.reload();
+if(now!=was){was=now;document.body.className=now;host.textContent=host.getAttribute(now=='off'?'data-off':'data-on')}
 setTimeout(ask,4000)};r.send()}
 setTimeout(ask,4000);
-document.addEventListener('click',function(e){var v=e.target.getAttribute&&e.target.getAttribute('data-copy');if(!v)return;
+if(location.search=='?copied')link.textContent='$t_copied';
+document.addEventListener('click',function(e){var b=e.target,v=b.getAttribute&&b.getAttribute('data-copy');if(!v)return;
 var t=document.createElement('textarea');t.value=v;t.readOnly=true;t.style.position='fixed';t.style.top=0;document.body.appendChild(t);t.select();t.setSelectionRange(0,999);
-var ok=document.execCommand('copy');document.body.removeChild(t);if(ok){e.target.textContent='$t_copied';setTimeout(function(){e.target.textContent='$t_copy'},2000)}});
+var ok=false;try{ok=document.execCommand('copy')}catch(x){}document.body.removeChild(t);
+var next=b.getAttribute('data-next'),was=b.getAttribute('data-word')||b.textContent;b.setAttribute('data-word',was);
+if(ok)b.textContent='$t_copied';else if(b==link)b.textContent='$t_hold';else return;
+if(ok&&next)setTimeout(function(){location.href=next},700);else setTimeout(function(){b.textContent=was},2500)});
 </script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ridersOnline } from '../lib/channels';
+import { musicLook } from '../lib/look';
 import { checkName } from '../lib/validate';
 import { useAppState, useController } from './hooks';
 import { IconAlert, IconCheck, IconSettings, IconWave, Logo } from './Icons';
@@ -54,7 +55,7 @@ export function StartScreen(props: { onSettings: () => void }) {
         </button>
       </header>
       <HubStatus />
-      {s.hub && <section className="card"><NowPlaying /></section>}
+      {s.hub && <section className="card" data-look={musicLook(s.hub.app)}><NowPlaying /></section>}
       <section className="card stack">
         <h1>{t('start.headline')}</h1>
         <p className="muted">{t('start.lead')}</p>

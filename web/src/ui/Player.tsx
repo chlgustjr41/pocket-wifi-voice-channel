@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Player } from '../api/model';
 import { formatDuration } from '../lib/format';
+import { musicLook } from '../lib/look';
 import { useT } from '../i18n/react';
 import { mayControl } from '../app/state';
 import { useAppState, useController, useNow } from './hooks';
@@ -59,7 +60,7 @@ export function NowPlaying(props: { compact?: boolean }) {
       <div className="now compact">
         <div className="now-line">
           {player.status === 'playing' ? <IconPlay size={16} /> : <IconPause size={16} />}
-          <span className="sr-only">{t(`player.status.${player.status}`)}</span>
+          <span className="sr-only">{t(`player.status.${player.status}`)}{app?.name && ` · ${app.name}`}</span>
           <span className="now-title"><strong>{title}</strong>{item?.track.artist && ` · ${item.track.artist}`}</span>
           {item && duration > 0 && <span className="time">{formatDuration(position)} / {formatDuration(duration)}</span>}
         </div>
@@ -73,7 +74,7 @@ export function NowPlaying(props: { compact?: boolean }) {
         <span className="now-state">
           {app && !app.name ? <IconWave size={16} /> : player.status === 'playing' ? <IconPlay size={16} /> : <IconPause size={16} />}
           {t(`player.status.${player.status}`)}
-          {app?.name && ` · ${app.name}`}
+          {app?.name && (musicLook(app) ? <span className="app-badge">{app.name}</span> : ` · ${app.name}`)}
         </span>
         <strong className="now-title">{title}</strong>
         <span className="muted now-sub">{sub}</span>
@@ -190,7 +191,7 @@ export function PlayerBar(props: { compact?: boolean; onOpen?: () => void }) {
   if (!s.hub) return null;
   const body = <NowPlaying compact />;
   return (
-    <div className={props.compact ? 'player-bar mini' : 'player-bar'}>
+    <div className={props.compact ? 'player-bar mini' : 'player-bar'} data-look={musicLook(s.hub.app)}>
       {props.onOpen ? (
         <button type="button" className="mini-open" onClick={props.onOpen} aria-label={t('player.open')}>{body}</button>
       ) : (

@@ -6,7 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -208,17 +210,21 @@ private fun Marker(@DrawableRes icon: Int, @StringRes word: Int) {
 @Composable
 private fun Input(ui: ChatUi, onType: (String) -> Unit, onSend: () -> Unit) {
     val canSend = ui.draft.isNotBlank() && !ui.sending
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Sizes.gap), Alignment.Top) {
-        Field(
-            stringResource(R.string.chat_input),
-            ui.draft,
-            onType,
-            Modifier.weight(1f),
-            hint = if (ui.draft.length > MAX_CHAT_CHARS - COUNTER_FROM) stringResource(R.string.chat_left, MAX_CHAT_CHARS - ui.draft.length) else null,
-            keyboard = KeyboardOptions(imeAction = ImeAction.Send),
-            actions = KeyboardActions(onSend = { if (canSend) onSend() }),
-        )
-        GloveButton(stringResource(R.string.chat_send), R.drawable.ic_send, onSend, Modifier.padding(top = 4.dp), height = Sizes.indoorTouch, enabled = canSend)
+    Column(Modifier.fillMaxWidth().padding(bottom = Sizes.gap), Arrangement.spacedBy(6.dp)) {
+        if (ui.draft.length > MAX_CHAT_CHARS - COUNTER_FROM) Hint(stringResource(R.string.chat_left, MAX_CHAT_CHARS - ui.draft.length))
+        // With big letters the field grows, and the button with it.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(Sizes.gap)) {
+            Field(
+                stringResource(R.string.chat_input),
+                ui.draft,
+                onType,
+                Modifier.weight(1f),
+                keyboard = KeyboardOptions(imeAction = ImeAction.Send),
+                actions = KeyboardActions(onSend = { if (canSend) onSend() }),
+                labelAbove = false,
+            )
+            GloveButton(stringResource(R.string.chat_send), R.drawable.ic_send, onSend, Modifier.fillMaxHeight(), height = Sizes.indoorTouch, enabled = canSend)
+        }
     }
 }
 

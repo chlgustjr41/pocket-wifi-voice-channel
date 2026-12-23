@@ -157,8 +157,11 @@ Under **Router**, **Join prompt**:
 | Show at every join | The page opens each time. Other apps keep their mobile data. iPhones may complain or leave the Wi-Fi. |
 | Off | Nothing opens. Riders open `slope.lan` by themselves. |
 
-The page only helps to set up the voice app: the address, the port, and what to do when it does not connect. The button
-**Open the dashboard in the browser** works while you host. Before that the page says **No host yet**. It looks again
+The page helps to set up the voice app: the address, the port, and what to do when it does not connect. For the dashboard
+it has the button **Copy the address**. Riders close the page, open their browser and paste. The page itself cannot open
+the browser on every phone. With **Show once**, copying also does the same as **Stay on this Wi-Fi**.
+
+The dashboard works while you host. Before that the page says **No host yet**. It looks again
 every 5 seconds and changes by itself. For this the app needs the router password: sign in once under **Router**. If
 **Host** says that `slope.lan` does not lead here yet, do that.
 

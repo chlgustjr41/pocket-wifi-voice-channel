@@ -20,7 +20,7 @@ The Wi-Fi on the slope has no internet, so install the voice app before you go.
 ### On the slope
 
 1. Join the group's Wi-Fi. A page opens by itself. It shows how to set up the voice app.
-2. Tap **Open the dashboard in the browser**. If the browser does not open, tap **Done**, open **Safari** and type `slope.lan`.
+2. Tap **Copy the address**. Then tap **Done**, open **Safari** and paste it. You can also type `slope.lan`.
 3. Type your name, and the group PIN if it asks. Tap **Join**. The music page opens. Your name is at the top.
 4. Tap **Connect**, then **Connect in Mumble**. Later you find this under **Voice**. If nothing happens, type the values from the page into Mumble: **Favourite Servers**, then **+**. The user name is your choice.
 5. Accept the certificate when Mumble asks.
@@ -31,7 +31,7 @@ Keep the page in Safari to control the music, to chat and to see who is online. 
 
 ### Music
 
-Open **Music** on the page. You see the song and the playlist of the host. If the host allows it, you can pause,
+Open **Music** on the page. You see the song and the playlist of the host. While YouTube Music or Spotify plays, the player has its name and its colors. If the host allows it, you can pause,
 go to the next song and choose a song. This changes the music for everybody. If not, you can vote to skip.
 
 ## Android
@@ -39,7 +39,7 @@ go to the next song and choose a song. This changes the music for everybody. If 
 You need Android 8 or newer, on a phone with a 64-bit ARM processor. Almost every phone since 2018 has one.
 
 1. Join the group's Wi-Fi. Tap **Sign in** if your phone shows it.
-2. Tap **Open the dashboard in the browser**, or open your browser and go to `slope.lan`. Type your name, and the group PIN if it asks.
+2. Tap **Copy the address**, open your browser and paste it, or type `slope.lan`. Type your name, and the group PIN if it asks.
 3. Open **Voice** and tap **Download the Android app**. If the button is missing, the host has turned it off.
 4. Open the file. If your phone asks, allow installs from this browser.
 5. Open WiFiVC and follow the 6 steps. The voice password is on the web page, under **Voice**.

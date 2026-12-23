@@ -393,6 +393,22 @@ progress.bar { height: 12px; }
 .search { display: flex; align-items: center; gap: 8px; }
 .search .icon { color: var(--muted); }
 
+/* While YouTube Music or Spotify plays, the player has the colors of that app, so everybody sees where the songs come from. */
+[data-look] { color: var(--text); --on-main: var(--on-accent); }
+[data-look='youtube-music'] { --surface: #1d1d1d; --raised: #2e2e2e; --bg: #0a0a0a; --line: #4a4a4a; --text: #ffffff; --muted: #c6c6c6; --accent: #ff0033; --main: #ffffff; --on-main: #0a0a0a; --brand: #b0001c; --on-brand: #ffffff; }
+[data-look='spotify'] { --surface: #1f1f1f; --raised: #2a2a2a; --bg: #121212; --line: #4d4d4d; --text: #ffffff; --muted: #bdbdbd; --accent: #1ed760; --main: #1ed760; --on-main: #000000; --brand: #1ed760; --on-brand: #000000; }
+[data-theme='snow'] [data-look='youtube-music'] { --surface: #f2f2f2; --raised: #ffffff; --bg: #ffffff; --line: #8a8a8a; --text: #0f0f0f; --muted: #404040; --accent: #d90026; --main: #0f0f0f; --on-main: #ffffff; }
+[data-theme='snow'] [data-look='spotify'] { --surface: #f0f0f0; --raised: #ffffff; --bg: #ffffff; --line: #8a8a8a; --text: #121212; --muted: #3d3d3d; --accent: #0a5a2a; --main: #0a5a2a; --on-main: #ffffff; }
+[data-look] .now-state { color: var(--text); gap: 6px; flex-wrap: wrap; }
+.app-badge { padding: 1px 10px; border-radius: 999px; background: var(--brand); color: var(--on-brand); }
+[data-look] .now-line .icon { box-sizing: content-box; padding: 4px; border-radius: 50%; background: var(--brand); color: var(--on-brand); }
+[data-look] .btn.primary, [data-look] .btn[aria-pressed='true'] { background: var(--main); border-color: var(--main); color: var(--on-main); }
+[data-look] .btn[aria-pressed='true'] .muted { color: inherit; }
+[data-look] .btn.primary { border-radius: 50%; }
+[data-look='youtube-music'] .track.current { margin-inline: -8px; padding-inline: 8px; border-radius: 8px; background: var(--raised); }
+[data-look='youtube-music'] .track.current strong { color: var(--text); }
+[data-look] :focus-visible, [data-look]:focus-visible { outline-color: var(--text); }
+
 /* A phone on its side, or with the keyboard open: the messages get the room. */
 [data-short] .app-head { padding-block: 4px; }
 [data-short] .app-title .me, [data-short] .player-bar.mini, [data-short] .run p { display: none; }

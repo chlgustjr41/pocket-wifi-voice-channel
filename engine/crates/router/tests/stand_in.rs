@@ -386,9 +386,14 @@ async fn the_join_prompt_leads_to_the_hub() {
     let page = in_window(APPLE);
     assert!(page.contains("<body class=\"on\">"), "{page}");
     assert!(
-        page.contains("href='http://slope.lan/release'>Open"),
+        page.contains(
+            "data-copy='http://slope.lan' data-next='http://slope.lan/release?copied'>Copy"
+        ),
         "{page}"
     );
+    // A sign-in window cannot open the browser, so it gets no link that does nothing.
+    assert!(!page.contains("Open the dashboard</a>"), "{page}");
+    assert!(get(APPLE).contains("href='http://slope.lan/'>Open the dashboard</a>"));
     assert!(get("http://www.naver.com/some/page?x=1").contains("<body class=\"on\">"));
     assert!(in_window("http://slope.lan/").contains("<body class=\"on\">"));
     assert!(get("http://slope.lan/").ends_with(&dashboard));
@@ -412,9 +417,9 @@ async fn the_join_prompt_leads_to_the_hub() {
     .await;
 
     // The button lets this phone go, in this mode only.
-    let page = in_window("http://slope.lan/release");
+    let page = in_window("'http://slope.lan/release?copied'");
     assert!(page.contains("You are on the Wi-Fi"), "{page}");
-    assert!(page.contains("href='http://slope.lan/'>Open"), "{page}");
+    assert!(page.contains("data-copy='http://slope.lan'>Copy"), "{page}");
     assert!(get("http://slope.lan/release").ends_with(&dashboard));
     assert!(get(APPLE).contains("Success"));
     assert!(get(GOOGLE).ends_with("204"));

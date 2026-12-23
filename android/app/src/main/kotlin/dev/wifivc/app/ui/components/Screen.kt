@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -154,7 +155,10 @@ fun <T> Choices(options: List<Triple<T, String, String?>>, chosen: T, onChoose: 
     }
 }
 
-/** A text field with its name above it and, if needed, what is wrong below it. */
+/**
+ * A text field with its name above it and, if needed, what is wrong below it.
+ * Without [labelAbove] the name is inside until somebody writes, and the field is as high as a button next to it.
+ */
 @Composable
 fun Field(
     label: String,
@@ -167,15 +171,16 @@ fun Field(
     placeholder: String? = null,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     actions: KeyboardActions = KeyboardActions.Default,
+    labelAbove: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(if (labelAbove) Modifier else Modifier.semantics { contentDescription = label }),
             textStyle = Type.body,
-            label = { Text(label, style = Type.hint) },
-            placeholder = placeholder?.let { { Text(it, color = LocalPalette.current.quiet) } },
+            label = if (labelAbove) ({ Text(label, style = Type.hint) }) else null,
+            placeholder = (placeholder ?: label.takeUnless { labelAbove })?.let { { Text(it, color = LocalPalette.current.quiet) } },
             isError = error != null,
             singleLine = true,
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,

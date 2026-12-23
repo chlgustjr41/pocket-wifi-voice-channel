@@ -232,6 +232,20 @@ describe('whole app against the fake hub', () => {
     expect(screen.getByRole('region', { name: 'Up next' })).toBeInTheDocument();
   });
 
+  it('the player has the colors of the music app, and says its name', async () => {
+    hub.playApp({ name: 'Spotify' });
+    await joinAndOpenMusic();
+    const badge = await screen.findByText('Spotify');
+    expect(badge.closest('[data-look]')).toHaveAttribute('data-look', 'spotify');
+    const playlist = screen.getByRole('region', { name: 'Playlist' });
+    expect(playlist).toHaveAttribute('data-look', 'spotify');
+    const app = { name: 'YouTube Music', canSeek: true, playlist: [], current: null };
+    await act(async () => hub.push({ type: 'app', app }));
+    expect(playlist).toHaveAttribute('data-look', 'youtube-music');
+    await act(async () => hub.push({ type: 'app', app: { ...app, name: 'Test Music' } }));
+    expect(playlist).not.toHaveAttribute('data-look');
+  });
+
   it('riders who may not control the app can only vote', async () => {
     hub.playApp();
     await joinAndOpenMusic();
