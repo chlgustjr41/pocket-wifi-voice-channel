@@ -27,18 +27,19 @@ released() {
 	until=$(cat "$STATE/released/$REMOTE_ADDR" 2>/dev/null) && [ "$until" -gt "$now" ]
 }
 
-# "off", "on", or "open" when the host lets everybody in without a PIN. Only the signed-in app
-# can say "open", never the answer of the hub: anybody could answer at that address.
+# "off", "on", or "open" when the host lets everybody in without a PIN. "open" needs both:
+# the signed-in app has said so, because anybody could answer at the address of the hub, and
+# the hub says so now, because the app may not reach us when the host turns the PIN on.
 # The host phone can leave without saying goodbye. Asks it at most every 5 seconds.
 host_state() {
-	local seen state
+	local seen state said
 	[ -n "$hub" ] || { echo off; return; }
 	read -r seen state 2>/dev/null <$STATE/hub_seen
 	if [ "${seen:-0}" -le "$now" ]; then
 		state=off
-		if uclient-fetch -q -T 2 -O /dev/null "$hub/api/hub" 2>/dev/null; then
-			[ -e $STATE/open ] && state=open || state=on
-		fi
+		said=$(uclient-fetch -q -T 2 -O - "$hub/api/hub" 2>/dev/null | head -c 16)
+		[ -n "$said" ] && state=on
+		[ "$said" = open ] && [ -e $STATE/open ] && state=open
 		echo "$((now + 5)) $state" >$STATE/hub_seen
 	fi
 	echo "$state"

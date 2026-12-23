@@ -198,8 +198,8 @@ async fn identity(
     Ok(Json(hub.identity(&challenge.nonce)?))
 }
 
-async fn router_check() -> &'static str {
-    "on"
+async fn router_check(State(hub): Hub) -> &'static str {
+    if hub.needs_pin() { "on" } else { "open" }
 }
 
 async fn open_session(

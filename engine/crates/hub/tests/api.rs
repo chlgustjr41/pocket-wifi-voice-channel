@@ -309,8 +309,16 @@ async fn the_router_finds_the_hub() {
     let question = script.split_once("\"$hub/").unwrap().1;
     let path = question.split_once('"').unwrap().0;
     let s = Setup::new().await;
-    let answer = reqwest::get(format!("{}/{path}", s.hub.url())).await;
-    assert_eq!(answer.unwrap().status(), StatusCode::OK);
+    let ask = async || {
+        let answer = reqwest::get(format!("{}/{path}", s.hub.url())).await;
+        answer.unwrap().text().await.unwrap()
+    };
+    assert_eq!(ask().await, "on");
+    // The voice password hides at once when the PIN is back, also without the router.
+    set_pin(&s, "");
+    assert_eq!(ask().await, "open");
+    set_pin(&s, "1357");
+    assert_eq!(ask().await, "on");
 }
 
 fn set_pin(s: &Setup, pin: &str) {

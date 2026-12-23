@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface RouterLink {
     /** This phone does not know the password. [problem] is why the last one did not work. */
@@ -123,6 +124,9 @@ class RouterControl @Inject constructor(
     /** The key stays, so another router is noticed next time. */
     suspend fun signOut() {
         waiting = null
+        // Afterwards nobody could take back that the join page shows the voice password.
+        val page = host.page.value
+        if (page?.open == true) withTimeoutOrNull(GOODBYE_MS) { ask { setHub(page.url, false) } }
         secrets.set(SecretStore.ROUTER, "")
         lock.withLock { close() }
         _link.value = RouterLink.SignedOut()
@@ -299,6 +303,7 @@ class RouterControl @Inject constructor(
         const val DEFAULT_ADDRESS = "192.168.8.1"
         const val REFRESH_MS = 4_000L
         const val RETRY_MS = 2_000L
+        const val GOODBYE_MS = 5_000L
 
         /** The router does not believe a phone that comes back earlier. */
         const val SETTLE_MS = 16_000L

@@ -301,6 +301,10 @@ impl Shared {
         self.chat_removed(removed);
     }
 
+    pub(crate) fn needs_pin(&self) -> bool {
+        !self.inner.lock().settings.pin.is_empty()
+    }
+
     fn chat_removed(&self, until: Option<u64>) {
         if let Some(until) = until {
             self.send(&ServerEvent::ChatRemoved { until });

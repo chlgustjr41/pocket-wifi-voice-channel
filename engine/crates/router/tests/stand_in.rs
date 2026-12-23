@@ -399,8 +399,17 @@ async fn the_join_prompt_leads_to_the_hub() {
     let password = "data-copy=\"test-voice\"";
     assert!(!page.contains("test-voice"), "{page}");
     router.set_hub(hub(), true).await.unwrap();
-    let page = in_window(APPLE);
-    assert!(page.contains(password), "{page}");
+    until("the page with the password", 10, async || {
+        in_window(APPLE).contains(password)
+    })
+    .await;
+    // The host asks for a PIN again, and the app cannot tell the router.
+    inside(PHONE, "echo on >/hub/api/hub");
+    until("the password is gone", 10, async || {
+        let page = in_window(APPLE);
+        page.contains("<body class=\"on\">") && !page.contains("test-voice")
+    })
+    .await;
 
     // The button lets this phone go, in this mode only.
     let page = in_window("http://slope.lan/release");
