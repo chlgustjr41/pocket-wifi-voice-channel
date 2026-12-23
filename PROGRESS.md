@@ -49,6 +49,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-22: All chat commands go through one place in the hub, so they work from Mumble, the page and the app. The answers are cards: a title, then one fact in each line. They go to everybody. The same command twice within 3 s gets one answer, so two riders cannot skip two songs by accident.
 - 2026-12-22: The host can record go, goal and cancel for a rider. The hub sends the start time once, and each device counts by itself. A muted rider never looks like talking.
 - 2026-12-22: The web page is as high as the part of the screen that the keyboard leaves free. Only the lists scroll, so the text field stays.
+- 2026-12-22: `/nextTrack` from Mumble needs no group PIN, because Mumble cannot send one. It only works while **Riders may control the music** is on, and nobody in Mumble counts as the host, whatever their name is.
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
@@ -109,7 +110,7 @@ All voices, songs and settings in these tests are generated test data.
 | Web page tests (76) | pass; page is 94 KB compressed |
 | Contrast in both themes | 7:1 or better |
 
-The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 13 runs passed, 6 of them on a quiet PC, each with no gap and no missed frame. On 2026-12-22 it failed again in the same place while other work ran on the PC, and then passed 5 times in a row alone.
+The song test failed once because more than 0.3 s of a 60 s song was missing. A game started on the PC in the same minute, which is the likely cause. The other 13 runs passed, 6 of them on a quiet PC, each with no gap and no missed frame. On 2026-12-22 it failed again in the same place while other work ran on the PC, and then passed 5 times in a row alone. After the chat commands it failed 2 times in 3 runs, and the test with the low server limit once in 3, while the PC was 50 to 68% busy. Right after, the version before the change and the new one ran in turns: each test passed 3 of 3 times on both, without a gap.
 
 ### Voice and music tests of the spec
 
