@@ -1,6 +1,9 @@
 // Makes the resort files of the app from public map data. See README.md in this folder.
-//   node tools/resorts/make.mjs            all resorts
-//   node tools/resorts/make.mjs --fresh    asks the servers again
+//   node tools/resorts/make.mjs                        all resorts
+//   node tools/resorts/make.mjs northstar-ca           only this one
+//   node tools/resorts/make.mjs northstar-ca --fresh   asks the servers again
+//   node tools/resorts/make.mjs --find "Sugar Mountain"
+//                                                      where it is, its size and its neighbors. Writes nothing.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -9,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const cache = join(here, '.cache');
 const output = join(here, '../../android/app/src/main/assets/resorts');
-const fresh = process.argv.includes('--fresh');
+const words = process.argv.slice(2);
+const fresh = words.includes('--fresh');
 
 const MAP = 'https://overpass-api.de/api/interpreter';
 const HEIGHTS = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples';
@@ -26,6 +30,10 @@ const JOIN_M = 30;
 const ROUGH_M = 3;
 /** Shorter pieces are crossings and leftovers of the drawing. */
 const SHORTEST_M = 30;
+/** A neighbor this near is worth a look. */
+const NEIGHBOR_M = 3_000;
+/** With more answers than this the name says too little to look around each. */
+const MOST_FOUND = 5;
 const LIFTS = ['chair_lift', 'gondola', 'cable_car', 'mixed_lift', 'drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet'];
 const LEVELS = { novice: 'easy', easy: 'easy', intermediate: 'intermediate', advanced: 'advanced', expert: 'expert', freeride: 'expert' };
 
@@ -43,13 +51,17 @@ async function ask(url, body) {
       });
       if (!answer.ok) throw new Error(`status ${answer.status}`);
       const json = await answer.json();
+      // A question that the server does not take gets no better answer later.
+      if (json.error?.code === 400) throw Object.assign(new Error(`${new URL(url).host}: ${json.error.message}`), { final: true });
       if (json.error) throw new Error(JSON.stringify(json.error));
       mkdirSync(cache, { recursive: true });
       writeFileSync(file, JSON.stringify(json));
       return json;
     } catch (e) {
-      if (round === 5) throw new Error(`${new URL(url).host} does not answer: ${e.message}`);
-      await new Promise((done) => setTimeout(done, 2_000 * round));
+      if (e.final) throw e;
+      if (round === 5) throw new Error(`${new URL(url).host} does not answer: ${e.message}. Try again in a few minutes.`);
+      // Twice as long each time. The map server asks for this when it is busy.
+      await new Promise((done) => setTimeout(done, 2_000 * 2 ** round));
     }
   }
 }
@@ -86,7 +98,9 @@ async function withHeights(lines) {
       for (let i = first; i < batches.length; i += 3) {
         const geometry = JSON.stringify({ points: batches[i].map(([lat, lon]) => [+lon.toFixed(6), +lat.toFixed(6)]), spatialReference: { wkid: 4326 } });
         const form = new URLSearchParams({ geometry, geometryType: 'esriGeometryMultipoint', returnFirstValueOnly: 'true', interpolation: 'RSP_BilinearInterpolation', f: 'json' });
-        const { samples } = await ask(HEIGHTS, form.toString());
+        const { samples } = await ask(HEIGHTS, form.toString()).catch((e) => {
+          throw e.final ? new Error(`no heights here. USGS only knows the USA. (${e.message})`) : e;
+        });
         for (const sample of samples) heights[i * size + sample.locationId] = Number(sample.value);
       }
     }),
@@ -95,7 +109,7 @@ async function withHeights(lines) {
   return lines.map((line) =>
     line.map(([lat, lon]) => {
       const height = heights[next++];
-      if (!Number.isFinite(height)) throw new Error(`no height at ${lat}, ${lon}`);
+      if (!Number.isFinite(height)) throw new Error(`no height at ${lat}, ${lon}. USGS only knows the USA.`);
       return [lat, lon, height];
     }),
   );
@@ -183,6 +197,8 @@ async function make(id) {
     if (all.length === 0 || plan.leaveOut?.includes(name)) named.delete(name);
   }
 
+  if (named.size === 0) throw new Error(`${id}: the map has no runs with names here. Look at the center and the radius.`);
+
   // Heights first, because they say which end is the top.
   const flatWays = [...named].flatMap(([name, all]) => all.map((way) => ({ name, level: way.tags['piste:difficulty'], line: dense(way.line) })));
   const high = await withHeights(flatWays.map((w) => w.line));
@@ -240,5 +256,40 @@ async function make(id) {
   if (notes.length) console.log(`  Look at these:\n${notes.map((note) => `  - ${note}`).join('\n')}`);
 }
 
-const plans = readdirSync(here).filter((file) => file.endsWith('.json'));
-for (const plan of plans) await make(plan.replace('.json', ''));
+/** The ski areas of the map with this name, and what else is so near that its lifts could come in. */
+async function find(name) {
+  const areas = (filter) => `nwr["landuse"="winter_sports"]${filter};nwr["site"="piste"]${filter};nwr["leisure"="ski_resort"]${filter};`;
+  const look = async (filter) => {
+    const query = `[out:json][timeout:60];(${areas(filter)});out tags bb;`;
+    const { elements } = await ask(MAP, new URLSearchParams({ data: query }).toString());
+    return elements.filter((one) => one.bounds).map(({ tags, bounds: b }) => ({
+      name: tags.name ?? '(no name)',
+      site: tags.website ?? tags['contact:website'],
+      center: [(b.minlat + b.maxlat) / 2, (b.minlon + b.maxlon) / 2],
+      // To the corner, so nothing of the area is outside.
+      radiusM: Math.ceil((flat([b.minlat, b.minlon], [b.maxlat, b.maxlon]) / 2 + 100) / 100) * 100,
+    }));
+  };
+  const escaped = name.replace(/[\\^$.*+?()[\]{}|"]/g, '.');
+  const found = await look(`["name"~"${escaped}",i]`);
+  if (found.length === 0) return console.log(`The map has no ski area with "${name}". Try a shorter name, or find the place in another way.`);
+  for (const area of found) {
+    const [lat, lon] = area.center;
+    console.log(`\n${area.name}${area.site ? `  ${area.site}` : ''}`);
+    console.log(`  "center": [${lat.toFixed(4)}, ${lon.toFixed(4)}],\n  "radiusM": ${area.radiusM}`);
+    if (found.length > MOST_FOUND) continue;
+    const near = (await look(`(around:${area.radiusM + NEIGHBOR_M},${lat},${lon})`)).filter((other) => flat(other.center, area.center) > 1);
+    for (const other of near) console.log(`  Near: ${other.name}, ${Math.round(flat(other.center, area.center))} m away`);
+  }
+}
+
+const plans = readdirSync(here).filter((file) => file.endsWith('.json')).map((file) => file.replace('.json', ''));
+const wanted = words.filter((word) => !word.startsWith('--'));
+if (words.includes('--find')) {
+  if (wanted.length !== 1) throw new Error('--find needs one name in quotes');
+  await find(wanted[0]);
+} else {
+  const unknown = wanted.filter((id) => !plans.includes(id));
+  if (unknown.length) throw new Error(`no such file here: ${unknown.map((id) => `${id}.json`).join(', ')}`);
+  for (const id of wanted.length ? wanted : plans) await make(id);
+}

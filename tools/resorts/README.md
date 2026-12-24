@@ -4,14 +4,24 @@
 and the internet, and no packages. The app itself needs no internet for them.
 
 ```powershell
-node tools/resorts/make.mjs
+node tools/resorts/make.mjs                  # all resorts
+node tools/resorts/make.mjs northstar-ca     # only this one
 ```
 
 It keeps the answers of the servers in `.cache/`, which is not in git. `--fresh` asks the servers again.
 
 ## A new resort
 
-Add a file such as `my-resort.json` here. The name of the file is the id.
+With Claude Code, say "add Sugar Mountain, NC" in this project. The skill `.claude/skills/add-resort` does the steps below and
+compares the result with the information of the resort.
+
+By hand, first ask where it is. This writes nothing:
+
+```powershell
+node tools/resorts/make.mjs --find "Sugar Mountain"
+```
+
+Then add a file such as `my-resort.json` here. The name of the file is the id.
 
 | Field | What |
 |---|---|

@@ -38,7 +38,7 @@ needs GPS and slope data**. Friends use `/go` and `/goal`, and see the name, the
 No length has been compared with a real run. So each one says "not checked" until somebody types a length or turns on
 **The length is right**.
 
-The files are in `android/app/src/main/assets/resorts/`. `tools/resorts/` makes them. A run has a line from the top to the
+The files are in `android/app/src/main/assets/resorts/`. `tools/resorts/` makes them, and the skill `.claude/skills/add-resort` adds new ones. A run has a line from the top to the
 bottom, and `metres` is the way along it with the height.
 The picture is next to it as `.jpg`, and `picture` has its corners. Pieces of one name with a gap between them are "X" and "X 2".
 

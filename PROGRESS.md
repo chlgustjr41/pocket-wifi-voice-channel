@@ -59,6 +59,7 @@ Spec: `android/PRODUCTION.md`. App name: **WiFiVC**, package `dev.wifivc.app`. T
 - 2026-12-23: The length of a run from the map is the way along its line, and not the straight line. Lengths from the public map say "not checked".
 - 2026-12-23 (Jacob's requests): An X next to **Goal** and `/cancel` throw the own run away, after a question. The notification always has the microphone and **Leave**, and the buttons for the music only while a song plays or waits. The map has a picture of the ground from USGS, which can be hidden. Own runs and saved slopes have a trash can in the lists.
 - 2026-12-23: The DJ has a tile on the Ride screen (Jacob's request), always the second one. The host sets the volume for everybody there, the lower music while somebody talks, and the control by riders. Everybody else sets the music for their own ears. This replaces the fixed 80% of 2026-12-22; 80 is now only the start value.
+- 2026-12-23: New resorts come in with the project skill `add-resort` (Jacob's choice): `tools/resorts/make.mjs` finds the place by name and builds one resort, and Claude compares it with the website of the resort. Tried with Sugar Mountain, NC, and taken out again. No lookup in the app for now. USA only, because the heights and pictures come from USGS.
 - The app is built with SDK 36, because SDK 37 is not installed.
 - The release is for 64-bit ARM phones only. That keeps the download at about 13 MB.
 
